@@ -1,7 +1,7 @@
 // F7 통합 검색 바: 입력창 하나에 AI CMD / GOOGLE 모드.
 import { get, updateSettings } from './storage.js';
 import { showResponse, hideResponse } from './response.js';
-import { runSkill } from './router.js';
+import { runCommand } from './actions.js';
 
 const form = document.querySelector('#search-form');
 const input = document.querySelector('#search-input');
@@ -38,19 +38,19 @@ function showKeyNotice(message = '설정에서 Gemini API 키를 입력하세요
 }
 
 // AI 명령 실행. 카드를 닫거나 새로 물으면 이전 요청은 취소한다.
-async function ask(query) {
+async function runAi(query) {
   running?.abort();
   const controller = new AbortController();
   running = controller;
   showResponse('생각하는 중…', { loading: true, onClose: () => controller.abort() });
   try {
-    const answer = await runSkill('ask', query, controller.signal);
-    if (!controller.signal.aborted) showResponse(answer);
+    const { message, error } = await runCommand(query, controller.signal);
+    if (!controller.signal.aborted) showResponse(message, { error });
   } catch (e) {
     if (controller.signal.aborted) return;
     if (e.kind === 'key') showKeyNotice(e.message, true);
     else if (e.kind === 'retry') {
-      showResponse(e.message, { error: true, actionLabel: '다시 시도', onClick: () => ask(query) });
+      showResponse(e.message, { error: true, actionLabel: '다시 시도', onClick: () => runAi(query) });
     } else if (e.kind) showResponse(e.message, { error: true });
     else {
       console.error(e);
@@ -77,7 +77,7 @@ async function submit(e) {
   const { geminiKey } = await get('settings');
   if (!geminiKey) return showKeyNotice();
   input.select(); // 바로 다음 질문을 칠 수 있게
-  ask(query); // 라우터(F1)가 생기면 스킬 고르기로 바꾼다.
+  runAi(query);
 }
 
 export async function initSearch() {

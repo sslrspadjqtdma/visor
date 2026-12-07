@@ -129,6 +129,16 @@ function tick() {
   if (form.elements.date.value === before) form.elements.date.value = today;
 }
 
+// AI가 다 채우지 못한 일정을 입력 폼에 옮겨 직접 고치게 한다.
+export function fillForm({ title, date, time }) {
+  const f = form.elements;
+  f.title.value = title;
+  f.date.value = date;
+  f.time.value = time ?? '';
+  const next = !title ? f.title : !date ? f.date : f.time;
+  next.focus();
+}
+
 async function submit(e) {
   e.preventDefault();
   const { title, date, time } = form.elements;

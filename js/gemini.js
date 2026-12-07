@@ -52,20 +52,26 @@ async function request(url, key, { signal, body } = {}) {
   }
 }
 
-// 지시문(system)과 입력(text)을 보내고 답변 글자를 받는다.
-export async function generate({ system, text, signal }) {
+// 지시문(system)과 입력(text)을 보내고 답변 글자를 받는다. json이면 파싱한 값을 돌려준다.
+export async function generate({ system, text, signal, json = false }) {
   const { geminiKey } = await get('settings');
   const data = await request(`${MODEL_URL}:generateContent`, geminiKey, {
     signal,
     body: {
       systemInstruction: { parts: [{ text: system }] },
       contents: [{ role: 'user', parts: [{ text }] }],
+      ...(json && { generationConfig: { responseMimeType: 'application/json' } }),
     },
   });
   const parts = data.candidates?.[0]?.content?.parts ?? [];
   const answer = parts.filter((p) => !p.thought).map((p) => p.text ?? '').join('').trim();
   if (!answer) throw new GeminiError('other', '답변을 받지 못했어요. 질문을 바꿔서 다시 물어보세요.');
-  return answer;
+  if (!json) return answer;
+  try {
+    return JSON.parse(answer);
+  } catch {
+    throw new GeminiError('retry', 'AI 답변을 읽지 못했어요. 다시 시도하세요.');
+  }
 }
 
 // 모델 정보를 조회해 키와 모델명을 함께 확인한다. 글을 생성하지 않는다.

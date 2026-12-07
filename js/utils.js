@@ -17,6 +17,32 @@ export function dateKey(d = new Date()) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
+// AI가 '내일', '다음 주 월요일'을 날짜로 바꿀 수 있게 함께 보내는 맥락.
+export function dateContext(now = new Date()) {
+  const timeZone = 'Asia/Seoul';
+  const [today, time] = now.toLocaleString('sv-SE', { timeZone }).split(' ');
+  const weekday = now.toLocaleDateString('ko-KR', { timeZone, weekday: 'long' });
+
+  // 월요일부터 시작하는 이번 주·다음 주 달력
+  const start = new Date(`${today}T00:00Z`);
+  const fromMonday = (start.getUTCDay() + 6) % 7;
+  const week = (offset) =>
+    Array.from({ length: 7 }, (_, i) => {
+      const day = new Date(start);
+      day.setUTCDate(start.getUTCDate() - fromMonday + offset + i);
+      return `${day.toISOString().slice(0, 10)}(${'월화수목금토일'[i]})`;
+    }).join(' ');
+
+  return [
+    '## 현재 시점',
+    `오늘: ${today} ${weekday}`,
+    `현재 시각: ${time.slice(0, 5)}`,
+    `시간대: ${timeZone}`,
+    `이번 주: ${week(0)}`,
+    `다음 주: ${week(7)}`,
+  ].join('\n');
+}
+
 // http(s) 주소만 통과시킨다. 쓸 수 없는 주소면 null.
 export function normalizeUrl(input) {
   const text = input.trim();
