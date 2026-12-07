@@ -20,17 +20,23 @@ function uniqueFile(list, base) {
   return file;
 }
 
-export async function saveDoc({ type, title, summary, body }) {
+// 파일 이름에 쓸 수 없는 글자와 공백을 -로 바꾼다.
+const fileName = (text) => text.replace(/[\\/:*?"<>|#^[\]\s.]+/g, '-').slice(0, 40).replace(/^-+|-+$/g, '');
+
+// name이 있으면 파일 이름 뒤에 붙인다: 날짜-type-name.md
+export async function saveDoc({ type, name = '', title, summary, body, tags = [], source = '' }) {
   const now = new Date();
+  const base = [dateKey(now), type, fileName(name)].filter(Boolean).join('-');
   await update('vault', (list) => [
     ...list,
     {
-      file: uniqueFile(list, `${dateKey(now)}-${type}`),
+      file: uniqueFile(list, base),
       title: oneLine(title, 80),
       type,
-      tags: [type],
+      tags: [type, ...tags],
       created: localIso(now),
       summary: oneLine(summary, 80),
+      ...(source && { source }),
       body,
     },
   ]);

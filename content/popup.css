@@ -1,0 +1,131 @@
+/* Shadow DOM 안에서만 쓰는 HUD 스타일 */
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.v,
+.popup {
+  position: fixed;
+  color: #e2f3fd;
+  font: 15px/1.5 'Pretendard', 'Malgun Gothic', system-ui, sans-serif;
+  text-align: left;
+}
+
+.v {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 2px solid #38bdf8;
+  border-radius: 50%;
+  background: #03080e;
+  box-shadow: 0 0 12px rgb(56 189 248 / 60%);
+  color: #38bdf8;
+  cursor: pointer;
+  font-weight: 700;
+  text-align: center;
+}
+
+.v:disabled {
+  cursor: progress;
+}
+
+.v:disabled::after {
+  content: '';
+  position: absolute;
+  inset: -5px;
+  border: 2px solid transparent;
+  border-top-color: #f87171;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .v:disabled::after {
+    animation-duration: 4s;
+  }
+}
+
+.popup {
+  width: min(380px, calc(100vw - 24px));
+  max-height: min(70vh, calc(100vh - 24px));
+  padding: 16px;
+  overflow-y: auto;
+  border: 1px solid #38bdf8;
+  border-radius: 6px;
+  background: #07131f;
+  box-shadow: 0 0 24px rgb(56 189 248 / 40%);
+  overflow-wrap: anywhere;
+}
+
+.popup.error {
+  border-color: #f87171;
+}
+
+.head {
+  color: #38bdf8;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+ol {
+  margin: 8px 0;
+  padding-left: 22px;
+}
+
+li {
+  margin: 4px 0;
+}
+
+p {
+  margin: 8px 0;
+}
+
+.keywords {
+  color: #38bdf8;
+}
+
+.hint {
+  color: #93b5c9;
+  font-size: 13px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.actions button {
+  padding: 6px 12px;
+  border: 1px solid #1d4a66;
+  border-radius: 4px;
+  background: #050d16;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+}
+
+.actions button:hover:enabled {
+  border-color: #38bdf8;
+}
+
+.actions button:disabled {
+  color: #93b5c9;
+  cursor: default;
+}
+
+button:focus-visible {
+  outline: 2px solid #38bdf8;
+  outline-offset: 2px;
+}
