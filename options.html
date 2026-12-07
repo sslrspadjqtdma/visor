@@ -4,6 +4,7 @@
     <meta charset="utf-8" />
     <title>VISOR 설정</title>
     <link rel="stylesheet" href="css/hud.css" />
+    <script defer src="js/voice.js"></script>
     <script type="module" src="options.js"></script>
   </head>
   <body>
@@ -29,9 +30,57 @@
       </section>
 
       <section class="panel">
+        <h2>날씨</h2>
+        <p class="hint">
+          <a href="https://home.openweathermap.org/api_keys" target="_blank" rel="noopener">OpenWeatherMap</a>에서
+          무료로 받은 API 키를 넣으면 날씨를 물어볼 수 있고, 아침 브리핑에도 날씨가 나옵니다. 키는 이 컴퓨터의 크롬에만 저장됩니다.
+        </p>
+        <div class="form-row">
+          <input id="weather-key" class="grow" type="password" autocomplete="off" spellcheck="false" aria-label="OpenWeatherMap API 키" />
+          <button id="test-weather" type="button">연결 테스트</button>
+          <button id="clear-weather" type="button" class="danger">지우기</button>
+        </div>
+        <p id="weather-status" role="status" hidden></p>
+        <label><span class="grow">도시</span><input id="city" maxlength="50" spellcheck="false" placeholder="Seoul" /></label>
+        <p class="hint">찾지 못하면 영어 이름으로 적어 보세요. 예: Busan, Tokyo</p>
+      </section>
+
+      <section class="panel">
         <h2>호칭</h2>
         <p class="hint">VISOR가 나를 부르는 이름입니다.</p>
         <input id="call-name" maxlength="20" aria-label="호칭" />
+      </section>
+
+      <section class="panel">
+        <h2>목소리</h2>
+        <p class="hint">
+          요약을 읽어 줄 목소리입니다. Google 목소리는 읽을 글을 Google 서버로 보내며 인터넷이 필요합니다.
+        </p>
+        <div class="form-row">
+          <select id="voice" class="grow" aria-label="목소리"></select>
+          <button id="voice-preview" type="button">▶ 미리듣기</button>
+        </div>
+        <label><input id="auto-read" type="checkbox" /> 자동 읽기: AI 명령 결과를 바로 읽습니다. 클릭으로 실행한 결과는 다 읽으면 닫습니다</label>
+        <p id="voice-status" class="error-text" role="status" hidden></p>
+      </section>
+
+      <section class="panel">
+        <h2>휴대폰 연동 (텔레그램)</h2>
+        <p class="hint">폰에서 텔레그램 봇에게 명령을 보내면 VISOR가 실행하고 답장합니다. 요약과 Vault 문서를 폰으로 보낼 수도 있습니다. 이 컴퓨터의 크롬이 켜져 있을 때만 동작합니다.</p>
+        <ol class="hint">
+          <li>텔레그램에서 <a href="https://t.me/BotFather" target="_blank" rel="noopener">@BotFather</a>에게 /newbot을 보내 봇을 만들고 토큰을 받습니다.</li>
+          <li>아래에 토큰을 넣고 [연결]을 누릅니다.</li>
+          <li>폰에서 내 봇에게 /start를 보냅니다.</li>
+        </ol>
+        <div class="form-row">
+          <input id="telegram-token" class="grow" type="password" autocomplete="off" spellcheck="false" aria-label="텔레그램 봇 토큰" />
+          <button id="telegram-connect" type="button">연결</button>
+          <button id="telegram-disconnect" type="button" class="danger">연결 끊기</button>
+        </div>
+        <p id="telegram-status" role="status" hidden></p>
+        <label><input id="telegram-alerts" type="checkbox" /> 일정 10분 전에 폰으로 알립니다</label>
+        <label><input id="telegram-brief" type="checkbox" /> 아침 브리핑 시각에 브리핑을 폰으로 보냅니다 (AI 호출 1회)</label>
+        <p class="hint">토큰은 이 컴퓨터의 크롬에만 저장됩니다. 주고받은 글은 텔레그램 서버를 거칩니다.</p>
       </section>
 
       <section class="panel">

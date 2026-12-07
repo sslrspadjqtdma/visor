@@ -1,9 +1,15 @@
-// 새 탭 초기화와 시계.
+// 새 탭 초기화와 F6 HUD 코어(시계·날짜).
 import { initResponse } from './response.js';
-import { initSearch } from './search.js';
+import { initSearch, runRoutine } from './search.js';
 import { initSchedule } from './schedule.js';
+import { initRhythm } from './rhythm.js';
 import { initShortcuts } from './shortcuts.js';
 import { initVault } from './vault-view.js';
+import { initVaultFeed } from './vault-feed.js';
+import { initDeck } from './deck.js';
+import { initLinkDrop } from './link-drop.js';
+import { initHud } from './hud.js';
+import { el } from './utils.js';
 
 const clock = document.querySelector('#clock');
 const dateLabel = document.querySelector('#date');
@@ -11,7 +17,8 @@ const dateFormat = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'full' });
 
 function tickClock() {
   const now = new Date();
-  clock.textContent = now.toLocaleTimeString('en-GB');
+  const chars = [...now.toLocaleTimeString('en-GB')];
+  clock.replaceChildren(...chars.map((c) => el('span', { className: c === ':' ? 'colon' : '', textContent: c })));
   dateLabel.textContent = dateFormat.format(now);
 }
 
@@ -19,8 +26,15 @@ tickClock();
 setInterval(tickClock, 1000);
 document.querySelector('#settings-button').addEventListener('click', () => chrome.runtime.openOptionsPage());
 
+document.querySelector('#core-button').addEventListener('click', () => runRoutine('brief'));
+
+initHud();
 initResponse();
 initSearch();
 initSchedule();
+initRhythm();
 initShortcuts();
 initVault();
+initVaultFeed();
+initDeck();
+initLinkDrop();

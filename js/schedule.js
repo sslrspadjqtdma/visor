@@ -1,12 +1,11 @@
 // F9 PRIORITY FEED: 시간이 있으면 일정, 없으면 할 일.
-import { get, update, onChange } from './storage.js';
+import { get, onChange } from './storage.js';
+import { addItem, byWhen, removeItem, setDone } from './schedule-data.js';
 import { el, dateKey } from './utils.js';
 
 const IMMINENT_MS = 10 * 60 * 1000;
 
 // ── 계산 (화면과 무관) ──────────────────────────────
-
-const byWhen = (a, b) => `${a.date} ${a.time ?? ''}`.localeCompare(`${b.date} ${b.time ?? ''}`);
 
 function groupItems(items, now) {
   const today = dateKey(now);
@@ -25,18 +24,6 @@ function isImminent(item, now) {
   const left = new Date(`${item.date}T${item.time}`) - now;
   return left >= 0 && left <= IMMINENT_MS;
 }
-
-// ── 저장 ────────────────────────────────────────────
-
-export function addItem({ title, date, time }) {
-  const item = { id: crypto.randomUUID(), title, date, time: time || null, done: false };
-  return update('schedules', (list) => [...list, item]);
-}
-
-const setDone = (id, done) =>
-  update('schedules', (list) => list.map((i) => (i.id === id ? { ...i, done } : i)));
-
-const removeItem = (id) => update('schedules', (list) => list.filter((i) => i.id !== id));
 
 // ── 화면 ────────────────────────────────────────────
 

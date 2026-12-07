@@ -1,3 +1,17 @@
+/* 글꼴은 확장 폴더에 포함 */
+@font-face {
+  font-family: 'Orbitron';
+  src: url('../assets/fonts/Orbitron.woff2') format('woff2');
+  font-weight: 400 900;
+}
+
+@font-face {
+  font-family: 'Pretendard';
+  src: url('../assets/fonts/Pretendard.woff2') format('woff2');
+  font-weight: 45 920;
+  font-display: swap;
+}
+
 /* 공통 (새 탭 + 설정 화면) */
 :root {
   color-scheme: dark;
@@ -9,7 +23,10 @@
   --text: #e2f3fd;
   --muted: #93b5c9;
   --font: 'Pretendard', 'Malgun Gothic', system-ui, sans-serif;
-  --font-hud: 'Orbitron', 'Consolas', 'Malgun Gothic', monospace;
+  --font-hud: 'Orbitron', var(--font); /* 영문·숫자는 Orbitron, 한글은 Pretendard */
+  --font-term: 'Consolas', 'D2Coding', 'Malgun Gothic', monospace;
+  --glow: 0 0 14px rgb(56 189 248 / 18%), inset 0 0 24px rgb(56 189 248 / 5%);
+  --glow-red: 0 0 14px rgb(248 113 113 / 25%), inset 0 0 24px rgb(248 113 113 / 6%);
 }
 
 *,
@@ -50,6 +67,7 @@ h2 {
 
 input,
 textarea,
+select,
 button {
   min-width: 0;
   padding: 8px 10px;
@@ -75,6 +93,11 @@ button {
 
 button:hover {
   border-color: var(--cyan);
+}
+
+button:disabled {
+  color: var(--muted);
+  cursor: default;
 }
 
 button.primary {
@@ -127,10 +150,13 @@ button.danger {
   background: var(--panel);
 }
 
-/* 새 탭 */
+/* 새 탭: 3단 + 하단 바 */
 .hud {
   display: grid;
-  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) clamp(340px, 26vw, 460px);
+  grid-template:
+    'vitals core feed' minmax(0, 1fr)
+    'deck vault shortcuts' auto
+    'bar bar bar' auto / clamp(220px, 19vw, 380px) minmax(0, 1fr) clamp(340px, 26vw, 460px);
   gap: 20px;
   height: 100vh;
   padding: 20px;
@@ -138,56 +164,271 @@ button.danger {
   background:
     linear-gradient(rgb(56 189 248 / 4%) 1px, transparent 1px) 0 0 / 40px 40px,
     linear-gradient(90deg, rgb(56 189 248 / 4%) 1px, transparent 1px) 0 0 / 40px 40px,
+    radial-gradient(circle at 48% 36%, #071a2b, transparent 60%),
     var(--bg);
 }
 
-#settings-button {
+/* 스캔라인: 글자를 가리지 않게 패널 뒤에 깐다 */
+.hud::before {
+  content: '';
   position: fixed;
-  top: 16px;
-  left: 16px;
-  font-size: 22px;
+  inset: 0;
+  z-index: -1;
+  background: repeating-linear-gradient(transparent 0 2px, rgb(0 0 0 / 14%) 2px 4px);
+  pointer-events: none;
 }
 
-.core {
-  align-self: center;
-  text-align: center;
-}
-
-.core h1 {
-  color: var(--cyan);
-  font: 600 22px/1.4 var(--font-hud);
-  letter-spacing: 0.4em;
-  text-indent: 0.4em;
-}
-
-#clock {
-  display: block;
-  font: 300 clamp(64px, 7vw, 120px) / 1.2 var(--font-hud);
-  font-variant-numeric: tabular-nums;
-  text-shadow: 0 0 24px rgb(56 189 248 / 50%);
-}
-
-#date {
-  color: var(--muted);
-}
-
-.side {
+.hud > .panel {
   display: flex;
   flex-direction: column;
-  gap: 20px;
   min-height: 0;
+  background: rgb(7 19 31 / 80%);
+  box-shadow: var(--glow);
 }
 
-.panel.alert {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-height: 0;
+.vitals {
+  grid-area: vitals;
+}
+
+.deck {
+  grid-area: deck;
+}
+
+.vault {
+  grid-area: vault;
+  font-family: var(--font-term);
+}
+
+.feed {
+  grid-area: feed;
+}
+
+.shortcuts {
+  grid-area: shortcuts;
+}
+
+.hud > .panel.alert {
   border-color: var(--red);
+  box-shadow: var(--glow-red);
 }
 
 .panel.alert h2 {
   color: var(--red);
+}
+
+.panel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+#settings-button {
+  margin: -6px -6px -6px 0;
+  font-size: 20px;
+}
+
+/* 커맨드 덱 */
+#deck {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 10px;
+}
+
+#deck button {
+  position: relative;
+  min-height: 40px;
+  padding: 8px 0 2px;
+  font: 12px var(--font-hud);
+}
+
+#deck small {
+  position: absolute;
+  top: 2px;
+  left: 5px;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+/* 고른 스킬: 다음 입력을 이 스킬로 실행한다 */
+#deck button.chosen {
+  border-color: var(--cyan);
+  color: var(--cyan);
+}
+
+/* 실행 중인 스킬 */
+#deck button.lit {
+  border-color: var(--cyan);
+  background: var(--cyan);
+  box-shadow: 0 0 16px rgb(56 189 248 / 70%);
+  color: var(--bg);
+}
+
+#deck button.lit small {
+  color: inherit;
+}
+
+/* Vault 피드: 글이 많아도 아래 칸이 커지지 않게 안에서 스크롤한다 */
+.vault-scroll {
+  position: relative;
+  flex: 1;
+  min-height: 160px;
+  margin-top: 8px;
+}
+
+#vault-feed {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+
+#vault-feed li {
+  display: flex;
+  align-items: center;
+}
+
+.feed-open {
+  display: flex;
+  flex: 1;
+  gap: 10px;
+  align-items: baseline;
+  padding: 3px 6px;
+  border-color: transparent;
+  background: none;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.feed-open:hover {
+  background: rgb(56 189 248 / 10%);
+}
+
+.feed-label {
+  flex: none;
+  color: var(--cyan);
+  font-size: 13px;
+}
+
+.feed-open .title,
+.feed-open .hint {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.feed-open .title {
+  flex: 0 1 auto;
+  max-width: 60%;
+  color: #fff;
+}
+
+.feed-open .hint {
+  flex: 1 1 0;
+  min-width: 0;
+  font-size: 13px;
+}
+
+/* 아직 기능이 없는 칸 */
+.placeholder {
+  margin: auto;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+.gear {
+  width: 96px;
+  margin-bottom: 12px;
+  fill: none;
+  stroke: #fff;
+  opacity: 0.6;
+}
+
+/* HUD 코어: 크기는 칸에 맞추고, 글자는 링 크기를 따른다 */
+.core {
+  display: grid;
+  grid-area: core;
+  place-items: center;
+  min-height: 0;
+  container-type: size;
+}
+
+#core-button {
+  position: relative;
+  display: grid;
+  gap: 1cqmin;
+  align-content: center;
+  justify-items: center;
+  width: min(100cqmin, 680px);
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(56 189 248 / 10%), transparent 62%);
+  font-size: min(1cqmin, 6.8px); /* 링 지름의 1% */
+}
+
+#core-button:hover {
+  background: radial-gradient(circle, rgb(56 189 248 / 20%), transparent 62%);
+}
+
+.rings,
+.rings svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  pointer-events: none;
+}
+
+.rings circle {
+  stroke: var(--cyan);
+  filter: drop-shadow(0 0 5px rgb(56 189 248 / 60%));
+}
+
+.rings .ticks {
+  stroke: #fff;
+  opacity: 0.6;
+}
+
+.rings .faint {
+  opacity: 0.35;
+}
+
+.core-title {
+  color: var(--cyan);
+  font: 600 max(4.6em, 13px) / 1.4 var(--font-hud);
+  letter-spacing: 0.35em;
+  text-indent: 0.35em;
+}
+
+#clock {
+  display: flex;
+  font: 500 10.5em / 1.2 var(--font-hud);
+  text-shadow: 0 0 0.25em rgb(56 189 248 / 60%);
+}
+
+/* Orbitron은 숫자마다 폭이 달라, 칸을 고정해 시계가 흔들리지 않게 한다 */
+#clock span {
+  width: 0.86em;
+  text-align: center;
+}
+
+#clock .colon {
+  width: 0.36em;
+}
+
+#date {
+  color: var(--text);
+  font: max(3em, 13px) / 1.4 var(--font-hud);
+}
+
+.core-hint {
+  color: var(--muted);
+  font-size: max(2.4em, 12px);
 }
 
 /* 피드 */
@@ -232,10 +473,14 @@ button.danger {
   cursor: pointer;
 }
 
+.feed-item input {
+  flex: none;
+}
+
 .feed-item .when {
   flex: none;
   color: var(--cyan);
-  font-variant-numeric: tabular-nums;
+  font: 13px var(--font-hud);
 }
 
 .feed-item .when:empty {
@@ -278,6 +523,32 @@ button.danger {
   flex: none;
 }
 
+/* 하루 리듬 배지 */
+#rhythm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.badge {
+  display: grid;
+  flex: 1 0 max-content;
+  padding: 4px 6px;
+  border-color: var(--red);
+  line-height: 1.35;
+}
+
+.badge-name {
+  font: 11px/1.5 var(--font-hud);
+  white-space: nowrap;
+}
+
+.badge .hint {
+  color: var(--red);
+  font-size: 12px;
+}
+
 /* 즐겨찾기 */
 #shortcut-count {
   color: var(--muted);
@@ -292,7 +563,7 @@ button.danger {
 
 .shortcut {
   position: relative;
-  height: 74px;
+  height: 80px;
   border: 1px solid transparent;
   border-radius: 6px;
 }
@@ -327,6 +598,22 @@ button.danger {
   white-space: nowrap;
 }
 
+/* 레드·시안 링 */
+.shortcut img {
+  box-sizing: content-box;
+  width: 22px;
+  height: 22px;
+  padding: 6px;
+  border: 1px solid var(--cyan);
+  border-radius: 50%;
+  box-shadow: 0 0 8px rgb(56 189 248 / 35%);
+}
+
+.shortcut:nth-child(even) img {
+  border-color: var(--red);
+  box-shadow: 0 0 8px rgb(248 113 113 / 35%);
+}
+
 .shortcut .edit {
   position: absolute;
   top: 0;
@@ -347,19 +634,27 @@ button.danger {
   font-size: 24px;
 }
 
+/* 좁은 창: 패널 제목이 한 줄에 들어가게 줄인다 */
+.hud h2 {
+  white-space: nowrap;
+}
+
+@media (max-width: 1300px) {
+  .hud h2 {
+    font-size: 13px;
+    letter-spacing: 0.02em;
+  }
+}
+
 /* 세로가 짧은 화면(1366×768 등): 즐겨찾기를 두 줄로 줄여 피드 자리를 넓힌다 */
 @media (max-height: 850px) {
   .hud {
-    grid-template-columns: minmax(0, 1fr) 430px;
+    grid-template-columns: clamp(200px, 17vw, 300px) minmax(0, 1fr) 430px;
     gap: 14px;
     padding: 14px;
   }
 
-  .side {
-    gap: 14px;
-  }
-
-  .side .panel {
+  .hud > .panel {
     padding: 12px;
   }
 
@@ -369,7 +664,7 @@ button.danger {
   }
 
   .shortcut {
-    height: 62px;
+    height: 70px;
   }
 }
 
@@ -377,14 +672,14 @@ button.danger {
 .bar {
   position: relative;
   display: flex;
-  grid-column: 1 / -1;
+  grid-area: bar;
   gap: 10px;
 }
 
 #vault-button {
-  flex: none;
+  padding: 2px 10px;
   color: var(--cyan);
-  font: 600 13px var(--font-hud);
+  font: 13px var(--font);
 }
 
 #search-form {
@@ -433,11 +728,12 @@ button.danger {
 #response {
   position: absolute;
   bottom: calc(100% + 12px);
-  left: 0;
+  left: 50%;
   display: flex;
   gap: 12px;
   align-items: flex-start;
   width: min(760px, 100%);
+  transform: translateX(-50%);
   padding: 14px 16px;
   border: 1px solid var(--cyan);
   border-radius: 6px;
@@ -487,8 +783,66 @@ button.danger {
   white-space: nowrap;
 }
 
+#response > button {
+  flex: none;
+}
+
+/* brief·plan·close 결과 */
+.routine ol,
+.routine ul {
+  margin: 8px 0;
+}
+
+.routine ol {
+  padding-left: 22px;
+}
+
+.routine li {
+  margin: 4px 0;
+}
+
+.routine h3 {
+  margin-top: 8px;
+  color: var(--cyan);
+  font-size: 14px;
+}
+
+.routine label {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  cursor: pointer;
+}
+
+.routine label input {
+  flex: none;
+}
+
+.search-more,
+.send-phone {
+  margin-top: 10px;
+}
+
 .doc-body {
   margin-top: 10px;
+  color: #fff;
+  font-family: var(--font-term);
+}
+
+/* 링크를 끌어오는 동안 */
+.link-drag::after {
+  content: '여기에 놓으면 요약해요';
+  position: fixed;
+  inset: 8px;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  border: 2px dashed var(--cyan);
+  border-radius: 8px;
+  background: rgb(3 8 14 / 75%);
+  color: var(--cyan);
+  font-size: 24px;
+  pointer-events: none;
 }
 
 /* 즐겨찾기 창 */
@@ -580,4 +934,173 @@ dialog form {
   border: 1px solid var(--cyan);
   border-radius: 4px;
   background: var(--panel);
+}
+
+/* ── 애니메이션: transform과 opacity만 쓴다. 상태 클래스는 js/hud.js가 붙인다 ── */
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes pulse {
+  50% {
+    transform: scale(1.04);
+  }
+}
+
+@keyframes blink {
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes type {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes boot {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+@keyframes boot-core {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}
+
+/* 바이탈 레드 점멸 (오류) */
+.vitals {
+  position: relative;
+}
+
+.vitals::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border: 2px solid var(--red);
+  border-radius: 6px;
+  background: rgb(248 113 113 / 15%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* 실행 중·읽는 중 글로우 (움직임을 줄인 화면용) */
+.rings::before {
+  content: '';
+  position: absolute;
+  inset: 12%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(56 189 248 / 30%), transparent 70%);
+  opacity: 0;
+}
+
+/* 즐겨찾기 레이더 */
+.shortcut img,
+.shortcut a::before {
+  grid-area: 1 / 1;
+}
+
+.shortcut a::before {
+  content: '';
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: conic-gradient(transparent 60%, rgb(56 189 248 / 70%));
+}
+
+.shortcut:nth-child(even) a::before {
+  background: conic-gradient(transparent 60%, rgb(248 113 113 / 70%));
+}
+
+.shortcut a > * {
+  position: relative; /* 레이더 위에 그린다 */
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ring {
+    animation: spin 40s linear infinite;
+    will-change: transform;
+  }
+
+  .ring.middle {
+    animation-duration: 28s;
+    animation-direction: reverse;
+  }
+
+  .ring.inner {
+    animation-duration: 60s;
+  }
+
+  .gear {
+    animation: spin 90s linear infinite;
+  }
+
+  .shortcut a::before {
+    animation: spin 4s linear infinite;
+  }
+
+  .speaking:not(.voice-synced) .rings {
+    animation: pulse 0.9s ease-in-out infinite;
+  }
+
+  .vitals.blink::after {
+    animation: blink 0.6s ease-in-out 4;
+  }
+
+  /* 새 결과 타자 효과 */
+  .typed {
+    animation: type 1ms backwards;
+  }
+
+  /* 부팅 연출: 1초 안에 끝나고, 그동안에도 입력할 수 있다 */
+  .hud > .panel,
+  .hud > .bar {
+    animation: boot 0.5s ease-out backwards;
+  }
+
+  .hud > .core {
+    animation: boot-core 0.7s ease-out backwards;
+  }
+
+  .hud > .vitals,
+  .hud > .feed {
+    animation-delay: 0.2s;
+  }
+
+  .hud > .deck,
+  .hud > .shortcuts {
+    animation-delay: 0.35s;
+  }
+
+  .hud > .vault {
+    animation-delay: 0.5s;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shortcut a::before {
+    opacity: 0;
+  }
+
+  .vitals.blink::after,
+  .running .rings::before,
+  .speaking .rings::before {
+    opacity: 1;
+  }
+}
+
+/* 탭이 백그라운드일 때 */
+.paused,
+.paused *,
+.paused *::before,
+.paused *::after {
+  animation-play-state: paused !important;
 }

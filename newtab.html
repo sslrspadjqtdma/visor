@@ -5,40 +5,88 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>새 탭 · VISOR</title>
     <link rel="stylesheet" href="css/hud.css" />
+    <script defer src="lib/readability.js"></script>
+    <script defer src="js/voice.js"></script>
+    <script defer src="content/popup.js"></script>
     <script type="module" src="js/main.js"></script>
   </head>
   <body class="hud">
-    <button id="settings-button" type="button" class="icon-button" aria-label="설정" title="설정">⚙</button>
+    <section class="panel vitals" aria-labelledby="vitals-title">
+      <div class="panel-head">
+        <h2 id="vitals-title">SYSTEM VITALS</h2>
+        <button id="settings-button" type="button" class="icon-button" aria-label="설정" title="설정">⚙</button>
+      </div>
+      <div class="placeholder">
+        <svg class="gear" viewBox="0 0 100 100" aria-hidden="true">
+          <circle cx="50" cy="50" r="44" stroke-width="8" pathLength="48" stroke-dasharray="1 1" />
+          <circle cx="50" cy="50" r="39" stroke-width="2" />
+          <circle cx="50" cy="50" r="26" stroke-width="1" pathLength="60" stroke-dasharray="0.5 1.5" />
+          <path d="M50 11v16M50 73v16M11 50h16M73 50h16" stroke-width="2" />
+        </svg>
+        <p>준비 중</p>
+      </div>
+    </section>
 
     <main class="core">
-      <h1>V.I.S.O.R</h1>
-      <time id="clock">--:--:--</time>
-      <p id="date"></p>
+      <button id="core-button" type="button" aria-label="아침 브리핑" aria-describedby="date">
+        <span class="rings" aria-hidden="true">
+          <svg viewBox="0 0 200 200">
+            <circle class="ticks" cx="100" cy="100" r="90" stroke-width="3" pathLength="360" stroke-dasharray="0.6 5.4" />
+            <circle class="faint" cx="100" cy="100" r="79" stroke-width="0.6" />
+          </svg>
+          <svg class="ring outer" viewBox="0 0 200 200">
+            <circle cx="100" cy="100" r="95" stroke-width="1.2" pathLength="360" stroke-dasharray="100 20" />
+          </svg>
+          <svg class="ring middle" viewBox="0 0 200 200">
+            <circle cx="100" cy="100" r="84" stroke-width="3" pathLength="360" stroke-dasharray="50 10 20 40" />
+          </svg>
+          <svg class="ring inner" viewBox="0 0 200 200">
+            <circle cx="100" cy="100" r="75" stroke-width="1" pathLength="360" stroke-dasharray="4 2" />
+          </svg>
+        </span>
+        <span class="core-title">V.I.S.O.R</span>
+        <time id="clock"></time>
+        <span id="date"></span>
+        <span class="core-hint">클릭 · 아침 브리핑</span>
+      </button>
     </main>
 
-    <aside class="side">
-      <section class="panel alert" aria-labelledby="feed-title">
-        <h2 id="feed-title">PRIORITY FEED</h2>
-        <div id="feed"></div>
-        <form id="feed-form" autocomplete="off">
-          <input name="title" required maxlength="100" placeholder="일정 또는 할 일" aria-label="제목" />
-          <div class="form-row">
-            <input name="date" type="date" required aria-label="날짜" />
-            <input name="time" type="time" aria-label="시간 (비우면 할 일)" title="비우면 할 일로 들어갑니다" />
-            <button type="submit">추가</button>
-          </div>
-        </form>
-      </section>
+    <section class="panel alert feed" aria-labelledby="feed-title">
+      <h2 id="feed-title">PRIORITY FEED</h2>
+      <div id="feed"></div>
+      <form id="feed-form" autocomplete="off">
+        <input name="title" required maxlength="100" placeholder="일정 또는 할 일" aria-label="제목" />
+        <div class="form-row">
+          <input name="date" type="date" required aria-label="날짜" />
+          <input name="time" type="time" aria-label="시간 (비우면 할 일)" title="비우면 할 일로 들어갑니다" />
+          <button type="submit">추가</button>
+        </div>
+      </form>
+      <div id="rhythm" aria-label="하루 리듬" role="group" hidden></div>
+    </section>
 
-      <section class="panel" aria-labelledby="shortcuts-title">
-        <h2 id="shortcuts-title">SHORTCUTS <small id="shortcut-count"></small></h2>
-        <div id="shortcuts"></div>
-      </section>
-    </aside>
+    <section class="panel deck" aria-labelledby="deck-title">
+      <h2 id="deck-title">COMMAND DECK</h2>
+      <div id="deck"></div>
+    </section>
+
+    <section class="panel vault" aria-labelledby="vault-title">
+      <div class="panel-head">
+        <h2 id="vault-title">VAULT FEED</h2>
+        <button id="vault-button" type="button" title="저장한 문서 보기">전체 보기</button>
+      </div>
+      <div class="vault-scroll"><ul id="vault-feed"></ul></div>
+    </section>
+
+    <section class="panel shortcuts" aria-labelledby="shortcuts-title">
+      <h2 id="shortcuts-title">SHORTCUTS <small id="shortcut-count"></small></h2>
+      <div id="shortcuts"></div>
+    </section>
 
     <footer class="bar">
       <section id="response" aria-live="polite" hidden>
         <div id="response-text"></div>
+        <button id="response-read" type="button" hidden>▶ 읽기</button>
         <button id="response-action" type="button" hidden></button>
         <button id="response-close" type="button" class="icon-button" aria-label="닫기">✕</button>
       </section>
@@ -46,7 +94,6 @@
         <button id="mode-button" type="button" title="모드 전환 (Tab)">GOOGLE</button>
         <input id="search-input" aria-label="검색어 또는 명령" placeholder="검색어 입력 · Tab으로 전환" autofocus />
       </form>
-      <button id="vault-button" type="button" title="저장한 문서 보기">VAULT</button>
     </footer>
 
     <dialog id="shortcut-dialog" aria-labelledby="shortcut-dialog-title">

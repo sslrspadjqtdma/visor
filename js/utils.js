@@ -23,7 +23,7 @@ export function dateContext(now = new Date()) {
   const [today, time] = now.toLocaleString('sv-SE', { timeZone }).split(' ');
   const weekday = now.toLocaleDateString('ko-KR', { timeZone, weekday: 'long' });
 
-  // 월요일부터 시작하는 이번 주·다음 주 달력
+  // 월요일부터 시작하는 지난주·이번 주·다음 주 달력
   const start = new Date(`${today}T00:00Z`);
   const fromMonday = (start.getUTCDay() + 6) % 7;
   const week = (offset) =>
@@ -38,6 +38,7 @@ export function dateContext(now = new Date()) {
     `오늘: ${today} ${weekday}`,
     `현재 시각: ${time.slice(0, 5)}`,
     `시간대: ${timeZone}`,
+    `지난주: ${week(-7)}`,
     `이번 주: ${week(0)}`,
     `다음 주: ${week(7)}`,
   ].join('\n');

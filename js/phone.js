@@ -1,0 +1,69 @@
+// F20 폰에서 명령: 폰이 보낸 문장을 스킬로 실행하고 답장할 글을 만든다.
+import { pickSkill } from './router.js';
+import { addSchedules, answerQuestion, searchVault, tellWeather } from './skills.js';
+import { docText } from './telegram.js';
+import { ROUTINES } from './routines.js';
+
+const MAX_DOCS = 10;
+
+export const HELP = [
+  '이렇게 보내 보세요.',
+  '- 내일 3시 회의 추가',
+  '- 오늘 일정 알려줘',
+  '- 내일 비 와?',
+  '- 지난주 계획 보여줘',
+  'PC의 크롬이 켜져 있을 때 1분 안에 답해요. 꺼져 있으면 켰을 때 처리해요(24시간 안).',
+].join('\n');
+
+const PHONE_CONTEXT =
+  '## 폰에서 온 질문\n답은 텔레그램 메시지로 간다. [Vault에 저장], [GOOGLE에서 검색] 버튼이 없으므로 버튼을 안내하지 않는다. 저장은 PC에서 하고, 실시간 정보는 직접 검색해 달라고 말한다.';
+
+const routine = (name) => async (text, signal) => {
+  const { reply, message } = await ROUTINES[name](text, signal);
+  return reply ?? message;
+};
+
+const SKILLS = {
+  ask: async (text, signal) => (await answerQuestion(text, signal, PHONE_CONTEXT)).answer,
+  async schedule(text, signal, sentAt) {
+    const { lines, bad } = await addSchedules(text, signal, sentAt);
+    return [...lines, ...(bad.length ? ['날짜와 시간을 함께 적어 다시 보내 주세요.'] : [])].join('\n');
+  },
+  async vault(text, signal, sentAt) {
+    const { docs, conditions } = await searchVault(text, signal, sentAt);
+    if (!docs.length) return `찾는 문서가 없어요. (${conditions})`;
+    if (docs.length === 1) return docText(docs[0]);
+    const rows = docs.slice(0, MAX_DOCS).map((doc) => `- ${doc.created.slice(0, 10)} ${doc.title}`);
+    const more = docs.length > MAX_DOCS ? [`그 밖에 ${docs.length - MAX_DOCS}개가 더 있어요.`] : [];
+    return [`${conditions} · ${docs.length}개`, ...rows, ...more].join('\n');
+  },
+  weather: tellWeather,
+  open: async () => '폰에서는 사이트 열기를 쓸 수 없어요. PC에서 실행해 주세요.',
+  brief: routine('brief'),
+  plan: routine('plan'),
+  close: routine('close'),
+};
+
+const noCancel = () => new AbortController().signal;
+
+// sentAt은 폰에서 보낸 시각. 늦게 처리해도 '내일'을 보낸 날 기준으로 본다.
+export async function runPhoneCommand(text, sentAt) {
+  if (/^\/(start|help)(\s|@|$)/.test(text)) return HELP;
+  const signal = noCancel();
+  try {
+    const { skill } = await pickSkill(text, signal);
+    return await SKILLS[skill](text, signal, sentAt);
+  } catch (e) {
+    if (!e.kind) console.error(e);
+    return e.kind ? e.message : '명령을 실행하지 못했어요.';
+  }
+}
+
+export async function morningBrief() {
+  try {
+    return await routine('brief')('', noCancel());
+  } catch (e) {
+    if (!e.kind) console.error(e);
+    return `아침 브리핑을 만들지 못했어요. ${e.kind ? e.message : ''}`.trim();
+  }
+}

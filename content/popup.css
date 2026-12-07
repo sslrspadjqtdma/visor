@@ -67,6 +67,11 @@
   overflow-wrap: anywhere;
 }
 
+/* 새 탭 HUD: 코어를 가리지 않게 낮고 넓게 */
+.popup.wide {
+  width: min(640px, calc(100vw - 24px));
+}
+
 .popup.error {
   border-color: #f87171;
 }

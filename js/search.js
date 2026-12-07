@@ -1,25 +1,41 @@
 // F7 통합 검색 바: 입력창 하나에 AI CMD / GOOGLE 모드.
 import { get, updateSettings } from './storage.js';
 import { showResponse, hideResponse } from './response.js';
-import { runCommand } from './actions.js';
+import { runCommand, runAction } from './actions.js';
+import { searchWeb } from './sites.js';
 import { saveDoc } from './vault.js';
+import { setLatest } from './vault-feed.js';
+import { startRun, lightSkill, pulse, flashError } from './hud.js';
 
 const form = document.querySelector('#search-form');
 const input = document.querySelector('#search-input');
 const modeButton = document.querySelector('#mode-button');
 
+// 커맨드 덱에서 고른 스킬의 입력 안내
+const HINTS = {
+  ask: '질문을 입력하세요 · 예: 리액트랑 뷰 차이가 뭐야?',
+  schedule: '일정이나 할 일을 입력하세요 · 예: 내일 3시 팀 회의',
+  open: '열 사이트를 입력하세요 · 예: 유튜브',
+  vault: '찾을 문서를 입력하세요 · 예: 지난주 계획',
+};
+
 let mode = 'GOOGLE';
+let chosen = ''; // 커맨드 덱에서 고른 스킬. 다음 입력은 라우터 없이 이 스킬로 실행한다
 let running = null; // 실행 중인 AI 요청
+let runningRoutine = ''; // 실행 중인 하루 리듬 스킬
 
 function renderMode() {
   const ai = mode === 'AI';
   modeButton.textContent = ai ? 'AI CMD' : 'GOOGLE';
   modeButton.classList.toggle('ai', ai);
-  input.placeholder = ai ? 'AI에게 명령하거나 질문하기 · Tab으로 전환' : '검색어 입력 · Tab으로 전환';
+  input.placeholder = HINTS[chosen] ?? (ai ? 'AI에게 명령하거나 질문하기 · Tab으로 전환' : '검색어 입력 · Tab으로 전환');
+  for (const button of document.querySelectorAll('#deck button')) {
+    button.classList.toggle('chosen', button.dataset.skill === chosen);
+  }
 }
 
-async function toggleMode() {
-  mode = mode === 'AI' ? 'GOOGLE' : 'AI';
+async function setMode(next) {
+  mode = next;
   renderMode();
   input.focus();
   hideResponse();
@@ -30,6 +46,24 @@ async function toggleMode() {
   }
 }
 
+function toggleMode() {
+  chosen = '';
+  setMode(mode === 'AI' ? 'GOOGLE' : 'AI');
+}
+
+function unchoose() {
+  if (!chosen) return;
+  chosen = '';
+  renderMode();
+}
+
+// 커맨드 덱: AI CMD 입력창으로 커서를 옮긴다. 같은 버튼을 또 누르면 고르기를 취소한다.
+export function focusSkill(skill) {
+  chosen = chosen === skill ? '' : skill;
+  setMode('AI');
+  input.select();
+}
+
 function showKeyNotice(message = '설정에서 Gemini API 키를 입력하세요.', error = false) {
   showResponse(message, {
     error,
@@ -38,27 +72,81 @@ function showKeyNotice(message = '설정에서 Gemini API 키를 입력하세요
   });
 }
 
-// AI 명령 실행. 카드를 닫거나 새로 물으면 이전 요청은 취소한다.
-async function runAi(query) {
+// 저장할 글(doc)이 있는 결과의 [Vault에 저장] 버튼
+function saveButton({ doc }, onSaved) {
+  if (!doc) return {};
+  const save = async () => onSaved(await saveDoc(doc));
+  return { actionLabel: 'Vault에 저장', doneLabel: '저장됨', onClick: save };
+}
+
+// Vault 피드 맨 위에 방금 실행한 결과를 올린다. 누르면 카드를 다시 연다.
+function showLatest(skill, query, { message, doc, title, file }, options) {
+  const text = typeof message === 'string' ? message : message.textContent;
+  const latest = {
+    skill,
+    title: title ?? (query || text),
+    summary: (doc?.summary ?? (title ? '' : text)).replace(/\s+/g, ' '),
+    file,
+    // 이미 저장했으면 다시 저장하는 버튼을 빼고 연다.
+    reopen: () => showResponse(message, doc && latest.file ? { ...options, actionLabel: '', onClick: null } : options),
+  };
+  return setLatest(latest);
+}
+
+// AI 명령 실행. task(signal, onSkill)은 보여 줄 결과를 돌려주고, 스킬이 정해지면 onSkill을 부른다.
+// clicked는 글을 치지 않고 클릭으로 실행했는지. 이때만 다 읽은 카드를 저절로 닫는다.
+// 카드를 닫거나 새로 물으면 이전 요청은 취소한다.
+async function runAi(task, { clicked = false, query = '' } = {}) {
   running?.abort();
   const controller = new AbortController();
   running = controller;
+  const endRun = startRun();
+  let skill = '';
+  const onSkill = (name) => {
+    if (controller.signal.aborted) return;
+    skill = name;
+    lightSkill(name);
+  };
+  lightSkill('');
   showResponse('생각하는 중…', { loading: true, onClose: () => controller.abort() });
   try {
-    const { message, error, doc } = await runCommand(query, controller.signal);
+    const result = await task(controller.signal, onSkill);
     if (controller.signal.aborted) return;
-    const save = doc && { actionLabel: 'Vault에 저장', doneLabel: '저장됨', onClick: () => saveDoc(doc) };
-    showResponse(message, { error, ...save });
+    const { message, error = false, speech, file } = result;
+    const plain = !error && typeof message === 'string' ? message : '';
+    let onSaved = () => {};
+    const save = saveButton(result, (savedFile) => onSaved(savedFile));
+    const options = { error, speech: speech ?? plain, speechKey: file, ...save, ...result.action };
+    if (!error) onSaved = showLatest(skill, query, result, options);
+    showResponse(message, { ...options, autoRead: !error, autoClose: clicked });
+    if (error) flashError();
+    else pulse();
   } catch (e) {
     if (controller.signal.aborted) return;
+    flashError();
     if (e.kind === 'key') showKeyNotice(e.message, true);
     else if (e.kind === 'retry') {
-      showResponse(e.message, { error: true, actionLabel: '다시 시도', onClick: () => runAi(query) });
+      showResponse(e.message, { error: true, actionLabel: '다시 시도', onClick: () => runAi(task, { clicked, query }) });
     } else if (e.kind) showResponse(e.message, { error: true });
     else {
       console.error(e);
       showResponse('명령을 실행하지 못했어요.', { error: true });
     }
+  } finally {
+    endRun();
+  }
+}
+
+// 코어·리듬 배지·커맨드 덱: 라우터 없이 바로 실행한다. 실행 중에 또 누르면 무시한다.
+export async function runRoutine(name) {
+  if (runningRoutine === name) return;
+  runningRoutine = name;
+  try {
+    const { geminiKey } = await get('settings');
+    if (geminiKey) await runAi((signal, onSkill) => runAction(name, '', signal, onSkill), { clicked: true });
+    else showKeyNotice();
+  } finally {
+    if (runningRoutine === name) runningRoutine = '';
   }
 }
 
@@ -67,20 +155,17 @@ async function submit(e) {
   const query = input.value.trim();
   if (!query) return;
 
-  if (mode === 'GOOGLE') {
-    // 검색 주소를 직접 만들지 않고 크롬의 기본 검색엔진을 따른다.
-    try {
-      await chrome.search.query({ text: query, disposition: 'CURRENT_TAB' });
-    } catch {
-      showResponse('검색을 열지 못했어요. 다시 시도하세요.', { error: true });
-    }
-    return;
-  }
+  if (mode === 'GOOGLE') return searchWeb(query);
 
   const { geminiKey } = await get('settings');
   if (!geminiKey) return showKeyNotice();
   input.select(); // 바로 다음 질문을 칠 수 있게
-  runAi(query);
+  const skill = chosen;
+  unchoose();
+  const task = skill
+    ? (signal, onSkill) => runAction(skill, query, signal, onSkill)
+    : (signal, onSkill) => runCommand(query, signal, onSkill);
+  runAi(task, { query });
 }
 
 export async function initSearch() {
@@ -92,6 +177,7 @@ export async function initSearch() {
     e.preventDefault();
     toggleMode();
   });
+  document.addEventListener('keydown', (e) => e.key === 'Escape' && !e.isComposing && unchoose());
   mode = (await get('settings')).lastMode;
   renderMode();
 }

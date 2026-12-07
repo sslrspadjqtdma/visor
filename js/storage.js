@@ -4,13 +4,32 @@ const DEFAULTS = {
   schedules: [],
   shortcuts: [],
   vault: [],
+  weather: null, // 최근에 받은 날씨 { city, at, data }
   settings: {
     geminiKey: '',
     callName: '보스',
+    weatherKey: '', // OpenWeatherMap API 키
+    city: 'Seoul', // 날씨를 볼 도시
     lastMode: 'GOOGLE', // 'GOOGLE' | 'AI'
     openIn: 'current', // 'current' | 'new'
     blockedSites: [], // V 버튼을 끄는 사이트(호스트 이름)
     trustedSites: [], // 한 번 확인하고 연 사이트(호스트 이름)
+    autoRead: true, // AI 명령 결과를 바로 읽는다
+    voiceName: '', // 읽어 줄 목소리. ''이면 자동
+    // 폰 연동. owner는 연결한 사람 이름, lastBrief는 아침 브리핑을 보낸 날짜
+    telegram: {
+      token: '',
+      bot: '',
+      chatId: '',
+      owner: '',
+      error: '',
+      alerts: true, // 일정 10분 전 알림
+      alerted: [], // 이미 알린 일정
+      morningBrief: false,
+      lastBrief: '',
+      lastUpdateId: 0,
+      lastUpdateAt: 0,
+    },
     rhythm: { brief: '07:00', plan: '09:00', close: '19:00' },
   },
 };
@@ -20,7 +39,12 @@ function withDefaults(key, value) {
   const base = structuredClone(DEFAULTS[key]);
   if (value === undefined) return base;
   if (key !== 'settings') return value;
-  return { ...base, ...value, rhythm: { ...base.rhythm, ...value.rhythm } };
+  return {
+    ...base,
+    ...value,
+    rhythm: { ...base.rhythm, ...value.rhythm },
+    telegram: { ...base.telegram, ...value.telegram },
+  };
 }
 
 export async function get(key) {
