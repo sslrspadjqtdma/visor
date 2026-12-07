@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <title>VISOR 설정</title>
+    <link rel="stylesheet" href="css/hud.css" />
+    <script type="module" src="options.js"></script>
+  </head>
+  <body>
+    <main class="options">
+      <h1>VISOR 설정</h1>
+      <p class="hint">바꾼 내용은 자동으로 저장됩니다.</p>
+
+      <section class="panel">
+        <h2>Gemini API 키</h2>
+        <p class="hint">
+          <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>에서
+          무료로 받을 수 있습니다. 키는 이 컴퓨터의 크롬에만 저장됩니다.
+        </p>
+        <div class="form-row">
+          <input id="gemini-key" class="grow" type="password" autocomplete="off" spellcheck="false" aria-label="Gemini API 키" />
+          <button id="test-key" type="button">연결 테스트</button>
+          <button id="clear-key" type="button" class="danger">지우기</button>
+        </div>
+        <p id="key-status" role="status" hidden></p>
+        <p class="hint">
+          무료 등급에서 Gemini에 보낸 내용은 Google 제품 개선에 쓰일 수 있습니다. 비밀번호나 개인정보가 담긴 글은 요약하지 마세요.
+        </p>
+      </section>
+
+      <section class="panel">
+        <h2>호칭</h2>
+        <p class="hint">VISOR가 나를 부르는 이름입니다.</p>
+        <input id="call-name" maxlength="20" aria-label="호칭" />
+      </section>
+
+      <section class="panel">
+        <h2>하루 리듬</h2>
+        <label><span class="grow">아침 브리핑</span><input type="time" data-rhythm="brief" required /></label>
+        <label><span class="grow">오늘 계획</span><input type="time" data-rhythm="plan" required /></label>
+        <label><span class="grow">하루 마감</span><input type="time" data-rhythm="close" required /></label>
+      </section>
+
+      <section class="panel">
+        <h2>사이트 여는 위치</h2>
+        <label><input type="radio" name="openIn" value="current" /> 지금 탭</label>
+        <label><input type="radio" name="openIn" value="new" /> 새 탭</label>
+      </section>
+
+      <section class="panel">
+        <h2>V 버튼을 끄는 사이트</h2>
+        <p class="hint">은행이나 메일처럼 요약 버튼을 띄우지 않을 사이트를 한 줄에 하나씩 적으세요.</p>
+        <textarea id="blocked" rows="4" placeholder="mail.google.com" spellcheck="false" aria-label="V 버튼을 끄는 사이트"></textarea>
+        <p id="blocked-error" class="error-text" role="alert" hidden></p>
+      </section>
+
+      <section class="panel">
+        <h2>한 번 확인한 사이트</h2>
+        <p class="hint">AI 명령으로 열 때 다시 묻지 않는 사이트입니다. 지우면 다음에 다시 묻습니다.</p>
+        <ul id="trusted"></ul>
+      </section>
+    </main>
+    <p id="saved" role="status" hidden>저장했습니다</p>
+  </body>
+</html>

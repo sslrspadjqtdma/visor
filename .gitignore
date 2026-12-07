@@ -1,0 +1,8 @@
+# 비밀 값·로컬 설정
+.env*
+*.pem
+*.crx
+*.zip
+.claude/
+.vscode/
+Thumbs.db
