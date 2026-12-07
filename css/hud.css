@@ -426,11 +426,9 @@ button.danger {
   left: 0;
   display: flex;
   gap: 12px;
-  align-items: center;
+  align-items: flex-start;
   width: min(760px, 100%);
-  max-height: 50vh;
   padding: 14px 16px;
-  overflow-y: auto;
   border: 1px solid var(--cyan);
   border-radius: 6px;
   background: var(--panel);
@@ -442,6 +440,17 @@ button.danger {
 
 #response-text {
   flex: 1;
+  min-width: 0;
+  max-height: 50vh;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+
+#response.loading #response-text {
+  color: var(--muted);
 }
 
 /* 즐겨찾기 창 */

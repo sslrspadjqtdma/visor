@@ -1,12 +1,14 @@
 // F7 통합 검색 바: 입력창 하나에 AI CMD / GOOGLE 모드.
 import { get, updateSettings } from './storage.js';
 import { showResponse, hideResponse } from './response.js';
+import { runSkill } from './router.js';
 
 const form = document.querySelector('#search-form');
 const input = document.querySelector('#search-input');
 const modeButton = document.querySelector('#mode-button');
 
 let mode = 'GOOGLE';
+let running = null; // 실행 중인 AI 요청
 
 function renderMode() {
   const ai = mode === 'AI';
@@ -27,11 +29,34 @@ async function toggleMode() {
   }
 }
 
-function showKeyNotice() {
-  showResponse('설정에서 Gemini API 키를 입력하세요.', {
+function showKeyNotice(message = '설정에서 Gemini API 키를 입력하세요.', error = false) {
+  showResponse(message, {
+    error,
     actionLabel: '설정 열기',
     onClick: () => chrome.runtime.openOptionsPage(),
   });
+}
+
+// AI 명령 실행. 카드를 닫거나 새로 물으면 이전 요청은 취소한다.
+async function ask(query) {
+  running?.abort();
+  const controller = new AbortController();
+  running = controller;
+  showResponse('생각하는 중…', { loading: true, onClose: () => controller.abort() });
+  try {
+    const answer = await runSkill('ask', query, controller.signal);
+    if (!controller.signal.aborted) showResponse(answer);
+  } catch (e) {
+    if (controller.signal.aborted) return;
+    if (e.kind === 'key') showKeyNotice(e.message, true);
+    else if (e.kind === 'retry') {
+      showResponse(e.message, { error: true, actionLabel: '다시 시도', onClick: () => ask(query) });
+    } else if (e.kind) showResponse(e.message, { error: true });
+    else {
+      console.error(e);
+      showResponse('명령을 실행하지 못했어요.', { error: true });
+    }
+  }
 }
 
 async function submit(e) {
@@ -50,8 +75,9 @@ async function submit(e) {
   }
 
   const { geminiKey } = await get('settings');
-  if (!geminiKey) showKeyNotice();
-  else showResponse('AI 명령은 아직 준비 중이에요.'); // 2단계에서 스킬 라우터로 바꾼다.
+  if (!geminiKey) return showKeyNotice();
+  input.select(); // 바로 다음 질문을 칠 수 있게
+  ask(query); // 라우터(F1)가 생기면 스킬 고르기로 바꾼다.
 }
 
 export async function initSearch() {

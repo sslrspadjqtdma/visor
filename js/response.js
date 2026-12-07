@@ -1,21 +1,27 @@
-// 검색 바 위 응답 카드. 안내와 오류를 보여 준다.
+// F21 AI 응답 영역: 검색 바 위 카드에 답변·안내·오류를 보여 준다.
 
 const card = document.querySelector('#response');
 const text = document.querySelector('#response-text');
 const action = document.querySelector('#response-action');
 let onAction = null;
+let onClosed = null;
 
-export function showResponse(message, { error = false, actionLabel = '', onClick = null } = {}) {
+export function showResponse(message, { error = false, loading = false, actionLabel = '', onClick = null, onClose = null } = {}) {
   text.textContent = message;
+  text.scrollTop = 0;
+  card.classList.toggle('loading', loading);
   card.classList.toggle('error', error);
   action.textContent = actionLabel;
   action.hidden = !actionLabel;
   onAction = onClick;
+  onClosed = onClose;
   card.hidden = false;
 }
 
 export function hideResponse() {
   card.hidden = true;
+  onClosed?.();
+  onClosed = null;
 }
 
 export function initResponse() {
