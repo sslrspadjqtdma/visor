@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "VISOR 새 탭 HUD",
+  "version": "0.1.0",
+  "description": "새 탭을 헬멧 HUD로 바꾸는 나만의 비서",
+  "minimum_chrome_version": "120",
+  "chrome_url_overrides": { "newtab": "newtab.html" },
+  "options_ui": { "page": "options.html", "open_in_tab": true },
+  "permissions": ["storage", "unlimitedStorage", "favicon", "search"],
+  "host_permissions": ["https://generativelanguage.googleapis.com/*"]
+}

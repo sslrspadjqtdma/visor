@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>새 탭 · VISOR</title>
+    <link rel="stylesheet" href="css/hud.css" />
+    <script type="module" src="js/main.js"></script>
+  </head>
+  <body class="hud">
+    <button id="settings-button" type="button" class="icon-button" aria-label="설정" title="설정">⚙</button>
+
+    <main class="core">
+      <h1>V.I.S.O.R</h1>
+      <time id="clock">--:--:--</time>
+      <p id="date"></p>
+    </main>
+
+    <aside class="side">
+      <section class="panel alert" aria-labelledby="feed-title">
+        <h2 id="feed-title">PRIORITY FEED</h2>
+        <div id="feed"></div>
+        <form id="feed-form" autocomplete="off">
+          <input name="title" required maxlength="100" placeholder="일정 또는 할 일" aria-label="제목" />
+          <div class="form-row">
+            <input name="date" type="date" required aria-label="날짜" />
+            <input name="time" type="time" aria-label="시간 (비우면 할 일)" title="비우면 할 일로 들어갑니다" />
+            <button type="submit">추가</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="panel" aria-labelledby="shortcuts-title">
+        <h2 id="shortcuts-title">SHORTCUTS <small id="shortcut-count"></small></h2>
+        <div id="shortcuts"></div>
+      </section>
+    </aside>
+
+    <footer class="bar">
+      <section id="response" aria-live="polite" hidden>
+        <p id="response-text"></p>
+        <button id="response-action" type="button" hidden></button>
+        <button id="response-close" type="button" class="icon-button" aria-label="닫기">✕</button>
+      </section>
+      <form id="search-form" autocomplete="off">
+        <button id="mode-button" type="button" title="모드 전환 (Tab)">GOOGLE</button>
+        <input id="search-input" aria-label="검색어 또는 명령" placeholder="검색어 입력 · Tab으로 전환" autofocus />
+      </form>
+    </footer>
+
+    <dialog id="shortcut-dialog" aria-labelledby="shortcut-dialog-title">
+      <form id="shortcut-form" autocomplete="off">
+        <h2 id="shortcut-dialog-title">즐겨찾기 추가</h2>
+        <label>이름 <input name="siteName" maxlength="20" placeholder="유튜브" /></label>
+        <label>주소 <input name="siteUrl" placeholder="youtube.com" /></label>
+        <p id="shortcut-error" class="error-text" role="alert" hidden></p>
+        <div class="form-row">
+          <button id="shortcut-delete" type="button" class="danger">삭제</button>
+          <span class="spacer"></span>
+          <button id="shortcut-cancel" type="button">취소</button>
+          <button type="submit" class="primary">저장</button>
+        </div>
+      </form>
+    </dialog>
+  </body>
+</html>
