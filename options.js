@@ -2,8 +2,9 @@
 import { get, update, updateSettings, onChange } from './js/storage.js';
 import { testKey } from './js/gemini.js';
 import { testWeather } from './js/weather.js';
+import { makeBackup, readBackup, restoreBackup } from './js/backup.js';
 import { connect, disconnect } from './js/telegram.js';
-import { el, toHost } from './js/utils.js';
+import { dateKey, el, toHost } from './js/utils.js';
 
 const $ = (selector) => document.querySelector(selector);
 const keyInput = $('#gemini-key');
@@ -89,6 +90,9 @@ cityInput.addEventListener('change', () => {
   cityInput.value = cityName();
   save({ city: cityInput.value });
 });
+
+// ── 키 동기화 ── 실제 동기화는 서비스 워커(js/key-sync.js)가 한다.
+$('#sync-keys').addEventListener('change', (e) => save({ syncKeys: e.target.checked }));
 
 // ── 호칭 ──
 $('#call-name').addEventListener('change', (e) => {
@@ -269,25 +273,67 @@ function renderTrusted(hosts) {
   trusted.replaceChildren(...rows);
 }
 
-// ── 처음 채우기 ──
-const settings = await get('settings');
-keyInput.value = settings.geminiKey;
-weatherInput.value = settings.weatherKey;
-cityInput.value = settings.city;
-$('#call-name').value = settings.callName;
-voiceName = settings.voiceName;
-$('#auto-read').checked = settings.autoRead;
-renderVoices();
-speechSynthesis.addEventListener('voiceschanged', renderVoices); // 목록은 늦게 채워진다
-for (const input of document.querySelectorAll('[data-rhythm]')) {
-  input.value = settings.rhythm[input.dataset.rhythm];
+// ── 백업·복원 ──
+function setBackupStatus(message, className) {
+  const status = $('#backup-status');
+  status.textContent = message;
+  status.className = className;
+  status.hidden = false;
 }
-$(`[name=openIn][value=${settings.openIn}]`).checked = true;
-blocked.value = settings.blockedSites.join('\n');
-renderTrusted(settings.trustedSites);
-tokenInput.value = settings.telegram.token;
+
+$('#backup').addEventListener('click', async () => {
+  const url = URL.createObjectURL(new Blob([await makeBackup()], { type: 'application/json' }));
+  el('a', { href: url, download: `visor-backup-${dateKey()}.json` }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  setBackupStatus('백업 파일을 내려받았어요.', 'ok-text');
+});
+
+$('#restore').addEventListener('click', () => $('#restore-file').click());
+
+$('#restore-file').addEventListener('change', async (e) => {
+  const [file] = e.target.files;
+  if (!file) return;
+  const backup = readBackup(await file.text());
+  e.target.value = ''; // 같은 파일을 다시 골라도 동작하게
+  if (!backup) return setBackupStatus('VISOR 백업 파일이 아니거나 내용이 깨졌어요. 아무것도 바꾸지 않았어요.', 'error-text');
+  const { schedules, shortcuts, vault } = backup;
+  const counts = `일정·할 일 ${schedules.length}개, 즐겨찾기 ${shortcuts.length}개, Vault 문서 ${vault.length}개`;
+  if (!confirm(`지금 데이터를 지우고 백업 내용으로 바꿀까요?\n${counts}`)) return;
+  await restoreBackup(backup);
+  fillForm(await get('settings'));
+  setBackupStatus(`복원했어요. ${counts}`, 'ok-text');
+});
+
+// ── 처음 채우기 ──
+function fillForm(s) {
+  $('#sync-keys').checked = s.syncKeys;
+  $('#call-name').value = s.callName;
+  cityInput.value = s.city;
+  $('#auto-read').checked = s.autoRead;
+  voiceName = s.voiceName;
+  renderVoices();
+  for (const input of document.querySelectorAll('[data-rhythm]')) input.value = s.rhythm[input.dataset.rhythm];
+  $(`[name=openIn][value=${s.openIn}]`).checked = true;
+  blocked.value = s.blockedSites.join('\n');
+  renderTrusted(s.trustedSites);
+}
+
+// 다른 PC에서 키가 바뀌면 입력칸도 바꾼다. 저장된 키가 그대로면 입력 중인 글을 건드리지 않는다.
+let shownKeys = {};
+function fillKeys({ geminiKey, weatherKey, telegram: { token } }) {
+  for (const [input, value] of [[keyInput, geminiKey], [weatherInput, weatherKey], [tokenInput, token]]) {
+    if (shownKeys[input.id] !== value) input.value = value;
+    shownKeys[input.id] = value;
+  }
+}
+
+const settings = await get('settings');
+fillForm(settings);
+fillKeys(settings);
 syncTelegram(settings);
+speechSynthesis.addEventListener('voiceschanged', renderVoices); // 목록은 늦게 채워진다
 onChange('settings', (s) => {
+  fillKeys(s);
   renderTrusted(s.trustedSites);
   syncTelegram(s);
 });

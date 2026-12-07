@@ -2,6 +2,7 @@
   "manifest_version": 3,
   "name": "VISOR 새 탭 HUD",
   "version": "0.1.0",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAmGNhamWIgH9klF1MsbblH61Ephc1GzcLIKpD+R67XSKo6XCKMEiJiJWruXZ6BI9apVLuHmzXfbYS6Q7E5ynqJJXbT9yd7Zcg4mRn/bGxE2d/u/n34cat54hYLh0HPpg9j1NtrbFJXDPhFuFMC5KJ4NTiGxM9J3Dd/71nW96VDhr3jH9hgYlQJJ6hhIJ4hyUKX6v9JjU/myG6CA2UsR1fy80riAdQzh00VuImZOrAG/3dYJqnDEais8DQGpgIlnW/HHuSfUYtFAOoUed7UjqKgtEsLRn6K2c1Yh3CmuM1Tv5hSE+mz5oUzq4hwjiRlP8DYHrRKRkrDTNKchTvY+LoxwIDAQAB",
   "description": "새 탭을 헬멧 HUD로 바꾸는 나만의 비서",
   "minimum_chrome_version": "120",
   "chrome_url_overrides": { "newtab": "newtab.html" },

@@ -167,6 +167,10 @@ async function checkCommands(runCommand) {
     return;
   }
   if (error) await patch(token, { error: '' });
+  // 키를 동기화한 다른 PC가 같은 명령을 또 실행하지 않게, 읽은 메시지를 서버에서 바로 지운다.
+  if (updates.length) {
+    await call(token, 'getUpdates', { offset: updates.at(-1).update_id + 1, limit: 1 }).catch(() => {});
+  }
 
   for (const { update_id, message } of updates) {
     // 먼저 읽음으로 표시해, 도중에 꺼져도 같은 명령을 두 번 실행하지 않는다.

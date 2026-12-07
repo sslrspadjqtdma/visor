@@ -8,6 +8,7 @@ const DEFAULTS = {
   settings: {
     geminiKey: '',
     callName: '보스',
+    syncKeys: false, // 키를 다른 PC와 동기화
     weatherKey: '', // OpenWeatherMap API 키
     city: 'Seoul', // 날씨를 볼 도시
     lastMode: 'GOOGLE', // 'GOOGLE' | 'AI'
@@ -65,11 +66,11 @@ export function updateSettings(patch) {
   return update('settings', (s) => ({ ...s, ...patch }));
 }
 
-// 다른 탭·설정 화면에서 바뀐 내용도 바로 받는다.
+// 다른 탭·설정 화면에서 바뀐 내용도 바로 받는다. callback(새 값, 이전 값)
 export function onChange(key, callback) {
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'local' && changes[key]) {
-      callback(withDefaults(key, changes[key].newValue));
+      callback(withDefaults(key, changes[key].newValue), withDefaults(key, changes[key].oldValue));
     }
   });
 }

@@ -4,13 +4,17 @@ import { runSkill } from './js/router.js';
 import { GeminiError } from './js/gemini.js';
 import { saveDoc } from './js/vault.js';
 import { check, docText, sendToPhone } from './js/telegram.js';
+import { initKeySync } from './js/key-sync.js';
 import { morningBrief, runPhoneCommand } from './js/phone.js';
 
 const MAX_TEXT = 15000;
 
 // 콘텐츠 스크립트가 저장소(API 키 포함)를 직접 읽지 못하게 한다.
-const lockStorage = () => chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' });
+function lockStorage() {
+  for (const area of [chrome.storage.local, chrome.storage.sync]) area.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' });
+}
 lockStorage();
+initKeySync();
 chrome.runtime.onStartup.addListener(lockStorage);
 
 // V 버튼을 띄워도 되는 사이트인지 확인하고, 버튼·팝업 스타일을 준다.

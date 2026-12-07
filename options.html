@@ -16,7 +16,7 @@
         <h2>Gemini API 키</h2>
         <p class="hint">
           <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>에서
-          무료로 받을 수 있습니다. 키는 이 컴퓨터의 크롬에만 저장됩니다.
+          무료로 받을 수 있습니다. 키 동기화를 켜지 않으면 키는 이 컴퓨터의 크롬에만 저장됩니다.
         </p>
         <div class="form-row">
           <input id="gemini-key" class="grow" type="password" autocomplete="off" spellcheck="false" aria-label="Gemini API 키" />
@@ -33,7 +33,7 @@
         <h2>날씨</h2>
         <p class="hint">
           <a href="https://home.openweathermap.org/api_keys" target="_blank" rel="noopener">OpenWeatherMap</a>에서
-          무료로 받은 API 키를 넣으면 날씨를 물어볼 수 있고, 아침 브리핑에도 날씨가 나옵니다. 키는 이 컴퓨터의 크롬에만 저장됩니다.
+          무료로 받은 API 키를 넣으면 날씨를 물어볼 수 있고, 아침 브리핑에도 날씨가 나옵니다. 키 동기화를 켜지 않으면 키는 이 컴퓨터의 크롬에만 저장됩니다.
         </p>
         <div class="form-row">
           <input id="weather-key" class="grow" type="password" autocomplete="off" spellcheck="false" aria-label="OpenWeatherMap API 키" />
@@ -43,6 +43,16 @@
         <p id="weather-status" role="status" hidden></p>
         <label><span class="grow">도시</span><input id="city" maxlength="50" spellcheck="false" placeholder="Seoul" /></label>
         <p class="hint">찾지 못하면 영어 이름으로 적어 보세요. 예: Busan, Tokyo</p>
+      </section>
+
+      <section class="panel">
+        <h2>키 동기화</h2>
+        <label><input id="sync-keys" type="checkbox" /> 키를 다른 PC와 동기화</label>
+        <p class="hint">
+          Gemini·날씨·텔레그램 키를 구글 계정의 크롬 동기화에 저장해, 같은 계정으로 로그인한 다른 PC에서도 씁니다.
+          두 PC 모두 크롬 동기화의 '확장 프로그램'과 이 스위치를 켜야 합니다. 올려 둔 키가 있으면 이 PC의 키 대신 씁니다.
+          끄면 구글 계정에 올려 둔 키를 지우고, 이 PC의 키는 남깁니다.
+        </p>
       </section>
 
       <section class="panel">
@@ -80,7 +90,7 @@
         <p id="telegram-status" role="status" hidden></p>
         <label><input id="telegram-alerts" type="checkbox" /> 일정 10분 전에 폰으로 알립니다</label>
         <label><input id="telegram-brief" type="checkbox" /> 아침 브리핑 시각에 브리핑을 폰으로 보냅니다 (AI 호출 1회)</label>
-        <p class="hint">토큰은 이 컴퓨터의 크롬에만 저장됩니다. 주고받은 글은 텔레그램 서버를 거칩니다.</p>
+        <p class="hint">키 동기화를 켜지 않으면 토큰은 이 컴퓨터의 크롬에만 저장됩니다. 주고받은 글은 텔레그램 서버를 거칩니다.</p>
       </section>
 
       <section class="panel">
@@ -107,6 +117,17 @@
         <h2>한 번 확인한 사이트</h2>
         <p class="hint">AI 명령으로 열 때 다시 묻지 않는 사이트입니다. 지우면 다음에 다시 묻습니다.</p>
         <ul id="trusted"></ul>
+      </section>
+
+      <section class="panel">
+        <h2>백업·복원</h2>
+        <p class="hint">일정·즐겨찾기·Vault·설정을 파일 하나로 내려받고 되돌립니다. API 키와 텔레그램 연결은 백업하지 않습니다.</p>
+        <div class="form-row">
+          <button id="backup" type="button">백업 내려받기</button>
+          <button id="restore" type="button">백업에서 복원</button>
+          <input id="restore-file" type="file" accept=".json,application/json" aria-label="백업 파일" hidden />
+        </div>
+        <p id="backup-status" role="status" hidden></p>
       </section>
     </main>
     <p id="saved" role="status" hidden>저장했습니다</p>
