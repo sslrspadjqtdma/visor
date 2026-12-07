@@ -2,6 +2,7 @@
 import { get, updateSettings } from './storage.js';
 import { showResponse, hideResponse } from './response.js';
 import { runCommand } from './actions.js';
+import { saveDoc } from './vault.js';
 
 const form = document.querySelector('#search-form');
 const input = document.querySelector('#search-input');
@@ -44,8 +45,10 @@ async function runAi(query) {
   running = controller;
   showResponse('생각하는 중…', { loading: true, onClose: () => controller.abort() });
   try {
-    const { message, error } = await runCommand(query, controller.signal);
-    if (!controller.signal.aborted) showResponse(message, { error });
+    const { message, error, doc } = await runCommand(query, controller.signal);
+    if (controller.signal.aborted) return;
+    const save = doc && { actionLabel: 'Vault에 저장', doneLabel: '저장됨', onClick: () => saveDoc(doc) };
+    showResponse(message, { error, ...save });
   } catch (e) {
     if (controller.signal.aborted) return;
     if (e.kind === 'key') showKeyNotice(e.message, true);

@@ -376,11 +376,21 @@ button.danger {
 /* 하단 바 + 응답 카드 */
 .bar {
   position: relative;
+  display: flex;
   grid-column: 1 / -1;
+  gap: 10px;
+}
+
+#vault-button {
+  flex: none;
+  color: var(--cyan);
+  font: 600 13px var(--font-hud);
 }
 
 #search-form {
   display: flex;
+  flex: 1;
+  min-width: 0;
   border: 1px solid var(--cyan);
   border-radius: 6px;
   background: var(--panel);
@@ -451,6 +461,34 @@ button.danger {
 
 #response.loading #response-text {
   color: var(--muted);
+}
+
+.doc-list button {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  width: 100%;
+  border-color: transparent;
+  background: none;
+  text-align: left;
+}
+
+.doc-list button:hover {
+  background: rgb(56 189 248 / 10%);
+}
+
+.doc-list .hint {
+  flex: none;
+}
+
+.doc-list .title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.doc-body {
+  margin-top: 10px;
 }
 
 /* 즐겨찾기 창 */

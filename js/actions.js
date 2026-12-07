@@ -45,8 +45,15 @@ async function schedule(text, signal) {
   return { message: lines.join('\n'), error: bad.length > 0 };
 }
 
+// doc은 사용자가 저장 버튼을 눌렀을 때 Vault에 남길 내용이다.
+async function ask(text, signal) {
+  const answer = await runSkill('ask', text, { signal });
+  const doc = { type: 'ask', title: text, summary: answer, body: `## 질문\n${text}\n\n## 답변\n${answer}` };
+  return { message: answer, doc };
+}
+
 const ACTIONS = {
-  ask: async (text, signal) => ({ message: await runSkill('ask', text, { signal }) }),
+  ask,
   schedule,
 };
 

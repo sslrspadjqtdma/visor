@@ -3,6 +3,7 @@ import { initResponse } from './response.js';
 import { initSearch } from './search.js';
 import { initSchedule } from './schedule.js';
 import { initShortcuts } from './shortcuts.js';
+import { initVault } from './vault-view.js';
 
 const clock = document.querySelector('#clock');
 const dateLabel = document.querySelector('#date');
@@ -22,3 +23,4 @@ initResponse();
 initSearch();
 initSchedule();
 initShortcuts();
+initVault();

@@ -3,6 +3,7 @@
 const DEFAULTS = {
   schedules: [],
   shortcuts: [],
+  vault: [],
   settings: {
     geminiKey: '',
     callName: '보스',
