@@ -52,17 +52,16 @@ const notify = ({ id, title, at }) =>
   });
 
 // 서비스 워커는 소리를 낼 수 없어, 보이지 않는 페이지(offscreen.html)가 읽는다. 여러 개면 차례로 읽는다.
-// localOnly면 PC에 설치된 목소리로만 읽고, 그런 목소리가 없으면 대신 plain을 읽는다.
-export const speak = (text, voiceName, options = {}) =>
+const speak = (text, voiceName) =>
   navigator.locks.request('visor:offscreen', async () => {
     await chrome.offscreen.closeDocument().catch(() => {}); // 지난번에 남은 것
     await chrome.offscreen.createDocument({
       url: 'offscreen.html',
       reasons: ['AUDIO_PLAYBACK'],
-      justification: '리마인더와 새 메일을 음성으로 읽습니다.',
+      justification: '리마인더를 음성으로 읽습니다.',
     });
     try {
-      const error = await chrome.runtime.sendMessage({ type: 'offscreen-speak', text, voiceName, ...options });
+      const error = await chrome.runtime.sendMessage({ type: 'offscreen-speak', text, voiceName });
       if (error) console.warn('리마인더 음성:', error);
     } finally {
       await chrome.offscreen.closeDocument().catch(() => {});

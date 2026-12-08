@@ -5,7 +5,6 @@ import { initResponse } from './js/response.js';
 import { initSearch } from './js/search.js';
 import { initSchedule } from './js/schedule.js';
 import { initVaultFeed } from './js/vault-feed.js';
-import { initMailCard } from './js/mail-view.js';
 import { initPanelSummary, summarizePage } from './js/panel-summary.js';
 
 const RECONNECT_MS = 200;
@@ -34,6 +33,5 @@ initSearch({ aiOnly: true });
 initSchedule({ todayOnly: true });
 initVaultFeed({ recent: 3 });
 initPanelSummary();
-initMailCard();
 
 chrome.windows.getCurrent().then(({ id }) => connect(id));
