@@ -53,10 +53,13 @@ export function docView(doc, onDeleted = () => {}) {
 // 제목 목록. 문서를 열었다가 [목록]을 누르면 이 목록으로 돌아온다.
 export function listView(docs, heading = '') {
   let left = docs; // 지우지 않은 문서
-  const again = () => listView(left, heading.replace(/\d+개$/, `${left.length}개`));
-  const drop = (doc) => (left = left.filter((d) => d !== doc));
-  const back = () => (heading ? showResponse(again()) : showVault());
-  const rows = docs.map((doc) =>
+  const view = el('div');
+  const drop = (doc) => {
+    left = left.filter((d) => d !== doc);
+    draw();
+  };
+  const back = () => (heading ? showResponse(view) : showVault());
+  const row = (doc) =>
     el(
       'li',
       {},
@@ -66,14 +69,19 @@ export function listView(docs, heading = '') {
         el('span', { className: 'hint', textContent: doc.created.slice(0, 10) }),
         el('span', { className: 'title', textContent: doc.title }),
       ),
-      ...(doc.type === 'memo' ? [deleteButton(doc, () => (drop(doc), view.replaceWith(again())))] : []),
-    ),
-  );
+      ...(doc.type === 'memo' ? [deleteButton(doc, () => drop(doc))] : []),
+    );
   // heading이 있으면 찾은 문서만, 없으면 전체 목록이다.
-  const label = `${heading ? '찾은' : '전체'} 문서 ${docs.length}개 .md로 내려받기`;
-  const head = el('div', { className: 'doc-actions' }, exportButton(label, docs));
-  if (heading) head.prepend(el('span', { className: 'hint', textContent: heading }));
-  const view = el('div', {}, head, el('ul', { className: 'doc-list' }, ...rows));
+  function draw() {
+    const top = heading && heading.replace(/\d+개$/, `${left.length}개`);
+    const label = `${heading ? '찾은' : '전체'} 문서 ${left.length}개 .md로 내려받기`;
+    const head = el('div', { className: 'doc-actions' });
+    if (heading) head.append(el('span', { className: 'hint', textContent: top }));
+    if (left.length) head.append(exportButton(label, left));
+    if (heading) view.dataset.summary = top; // Vault 피드에 적을 글
+    view.replaceChildren(head, el('ul', { className: 'doc-list' }, ...left.map(row)));
+  }
+  draw();
   return view;
 }
 

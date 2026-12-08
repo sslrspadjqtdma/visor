@@ -72,9 +72,9 @@ async function open(text, signal) {
   };
 }
 
-// 저장한 문서를 찾는다. 하나면 바로 펼치고, 여러 개면 목록을 보여 준다.
+// 저장한 문서를 찾는다. 하나면 바로 펼치고, 여러 개거나 메모면 목록을 보여 준다.
 async function vault(text, signal) {
-  const { docs, words, conditions } = await searchVault(text, signal);
+  const { type, docs, words, conditions } = await searchVault(text, signal);
   if (words) {
     const all = { actionLabel: '전체 단어장', onClick: () => showVault('words') };
     if (!words.length) return { message: `찾는 단어가 없어요. (${conditions})`, action: all };
@@ -82,7 +82,7 @@ async function vault(text, signal) {
   }
   const action = { actionLabel: '전체 목록', onClick: showVault };
   if (!docs.length) return { message: `찾는 문서가 없어요. (${conditions})`, action };
-  if (docs.length === 1) return { message: docView(docs[0]), action };
+  if (docs.length === 1 && type !== 'memo') return { message: docView(docs[0]), action };
   return { message: listView(docs, `${conditions} · ${docs.length}개`), action };
 }
 

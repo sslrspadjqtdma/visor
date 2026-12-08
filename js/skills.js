@@ -58,17 +58,25 @@ export async function answerQuestion(text, signal, context = '') {
 
 const DOC_TYPES = { ask: '답변', summary: '요약', translate: '번역', brief: '브리핑', plan: '계획', close: '마감', feed: '소식', memo: '메모' };
 
+// '메모 보여줘'처럼 다른 조건이 없는 문장. 메모를 모두 보여 준다.
+const ALL_MEMOS = /^(?:내|저장한|전체|모든)?\s*메모(?:들|장)?\s*(?:목록)?[을를]?\s*(?:전체|전부|모두|다|좀)?\s*(?:보여|찾아|알려|열어)\s*(?:줘|주세요|줄래)?요?\s*[.!?~]*$/;
+
+// '메모', '메모들'처럼 문서 종류를 뜻하는 낱말인지. 제목이나 태그에 없는 말이라 검색어로 쓰면 아무것도 찾지 못한다.
+const isTypeWord = (word, type) => ['', '들', '장', '목록'].some((end) => word === DOC_TYPES[type] + end || word === type);
+
 // 저장한 문서(단어를 찾으면 words)를 찾는다. conditions는 무엇으로 찾았는지 보여 줄 글.
 export async function searchVault(text, signal, now = new Date()) {
+  if (ALL_MEMOS.test(text.trim())) return { type: 'memo', docs: await findDocs({ type: 'memo' }), conditions: DOC_TYPES.memo };
   const data = await runSkill('vault', text, { signal, json: true, dates: now });
   const [from, to] = [data?.from, data?.to].map((d) => (isDate(d) ? d : ''));
-  const type = Object.hasOwn(DOC_TYPES, data?.type) ? data.type : '';
-  const words = Array.isArray(data?.keywords) ? data.keywords : [];
-  const keywords = words.map((w) => (typeof w === 'string' ? w.trim() : '')).filter(Boolean);
+  const words = (Array.isArray(data?.keywords) ? data.keywords : []).map((w) => (typeof w === 'string' ? w.trim() : '')).filter(Boolean);
+  const isMemo = data?.type !== 'word' && words.some((w) => isTypeWord(w, 'memo')); // 종류 대신 검색어에 담았다
+  const type = Object.hasOwn(DOC_TYPES, data?.type) ? data.type : isMemo ? 'memo' : '';
+  const keywords = words.filter((w) => !type || !isTypeWord(w, type));
   const period = from === to ? from : `${from} ~ ${to}`;
   const label = (kind) => [period, kind, ...keywords].filter(Boolean).join(' · ') || '전체';
   if (data?.type === 'word') return { words: await findWords({ from, to, keywords }), conditions: label('단어장') };
-  return { docs: await findDocs({ from, to, type, keywords }), conditions: label(DOC_TYPES[type]) };
+  return { type, docs: await findDocs({ from, to, type, keywords }), conditions: label(DOC_TYPES[type]) };
 }
 
 export async function tellWeather(text, signal) {

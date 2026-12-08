@@ -86,11 +86,14 @@ function saveButton({ doc }, onSaved) {
 
 // Vault 피드 맨 위에 방금 실행한 결과를 올린다. 누르면 카드를 다시 연다.
 function showLatest(skill, query, { message, doc, title, file }, options) {
-  const text = typeof message === 'string' ? message : message.textContent;
+  const readText = () => (typeof message === 'string' ? message : (message.dataset.summary ?? message.textContent));
   const latest = {
     skill,
-    title: title ?? (query || text),
-    summary: (doc?.summary ?? (title ? '' : text)).replace(/\s+/g, ' '),
+    title: title ?? (query || readText()),
+    // 카드의 목록에서 메모를 지우면 따라 바뀐다.
+    get summary() {
+      return (doc?.summary ?? (title ? '' : readText())).replace(/\s+/g, ' ');
+    },
     file,
     // 이미 저장했으면 다시 저장하는 버튼을 빼고 연다.
     reopen: () => showResponse(message, doc && latest.file ? { ...options, actionLabel: '', onClick: null } : options),
