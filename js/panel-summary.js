@@ -1,4 +1,4 @@
-// F19 사이드 패널의 요약·번역(F23) 결과: V 버튼으로 고르거나 끌어다 놓은 글을 요약해 보여 주고 읽는다. 페이지를 옮겨도 남는다.
+// F19 사이드 패널의 요약·번역(F23) 결과: V 버튼으로 고르거나 끌어다 놓은 글을 요약해 보여 주고 읽는다. 떠 있는 창은 마지막 결과를 저장해, 페이지를 옮겨 다시 뜨면 이어서 보여 준다.
 import { resultDoc } from './summary-doc.js';
 import { saveMemo } from './memo.js';
 import { saveDoc } from './vault.js';
@@ -7,6 +7,7 @@ import { phoneButton } from './phone-button.js';
 import { findVoice, isReading, onReading, startReading, stopReading } from './reader.js';
 import { saveWord } from './words.js';
 import { lensUrl } from './lens.js';
+import { summaryKey } from './float.js';
 import { isProductTab, productKey, tabCard, textCard } from './price.js';
 import { showCardHere } from './mail-view.js';
 import { el } from './utils.js';
@@ -24,6 +25,7 @@ let turn = 0; // 닫거나 새로 요약하면 올라가, 늦게 온 결과를 �
 let busy = false;
 let shown = null; // 지금 보여 주는 글 { text, title, url, mode, tab: 상품 페이지의 탭, data: 결과 }. 가격만 보는 중이면 text가 없다
 let onClosed = () => {};
+let savedKey = ''; // 마지막 결과를 저장할 이름. 사이드 패널이면 ''
 let renderRead = () => {};
 
 const button = (textContent, onclick) => el('button', { type: 'button', textContent, onclick });
@@ -48,6 +50,20 @@ function close() {
   if (isReading(KEY)) stopReading();
   showEmpty();
   onClosed();
+  if (savedKey) chrome.storage.session.remove(savedKey);
+}
+
+// 떠 있는 창의 마지막 결과를 저장한다. card가 있으면 가격 비교. 크롬을 끄면 지워진다.
+function remember({ tab, ...page }, card = null) {
+  const saved = { page: { ...page, tab: tab && { id: tab.id, url: tab.url } }, card };
+  if (savedKey) chrome.storage.session.set({ [savedKey]: saved }).catch((e) => console.warn('요약 저장:', e.message));
+}
+
+async function restore() {
+  const saved = (await chrome.storage.session.get(savedKey))[savedKey];
+  if (!saved || turn) return; // 그사이 새로 요약하고 있다
+  if (saved.card) showPriceCard(saved.page, saved.card, turn);
+  else showResult(saved.page, saved.page.data, { silent: true });
 }
 
 // F29 고른 글을 AI 없이 출처와 함께 메모로 저장한다.
@@ -121,8 +137,17 @@ function sceneRow({ time, text, url }) {
     if (e.ctrlKey || e.metaKey || e.shiftKey) return;
     e.preventDefault();
     const tab = await activeTab();
-    if (videoId(tab?.url ?? '') === videoId(url)) chrome.tabs.update(tab.id, { url });
-    else chrome.tabs.create({ url });
+    if (videoId(tab?.url ?? '') !== videoId(url)) return chrome.tabs.create({ url });
+    // 떠 있는 창이 닫히지 않게 페이지를 새로 열지 않고 재생 위치만 옮긴다.
+    const seek = (at) => {
+      const video = document.querySelector('video.html5-main-video, video');
+      if (video) video.currentTime = at;
+      video?.play();
+      return Boolean(video);
+    };
+    const at = Number(new URL(url).searchParams.get('t'));
+    const [moved] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: seek, args: [at] }).catch(() => []);
+    if (!moved?.result) chrome.tabs.update(tab.id, { url });
   });
   return el('li', {}, link, ` ${text}`);
 }
@@ -142,8 +167,10 @@ function contents(mode, { lines, keywords, translation, words = [], cut, scenes 
   return [...nodes, ...words.map((w) => wordRow(w, url))];
 }
 
-async function showResult(page, data) {
+// silent면 바로 읽지 않는다.
+async function showResult(page, data, { silent = false } = {}) {
   shown = page;
+  remember(page);
   const { title, url, mode } = page;
   const id = turn;
   const source = url ? new URL(url).hostname || url : '';
@@ -187,7 +214,7 @@ async function showResult(page, data) {
   if (id !== turn) return; // 기다리는 동안 닫혔다
   if (!voice) return setHint('한국어 음성이 없어 읽지 못해요. Windows 설정에서 한국어 음성을 추가하세요.');
   play.hidden = stop.hidden = false;
-  read();
+  if (!silent) read();
 }
 
 const LOADING = { summarize: '요약하는 중…', translate: '번역하는 중…', word: '단어 뜻을 찾는 중…' };
@@ -323,7 +350,12 @@ async function showPrice(page, getCard) {
   }
   if (id !== turn) return;
   busy = false;
+  showPriceCard(page, card, id);
+}
 
+async function showPriceCard(page, card, id) {
+  shown = page;
+  remember(page, card);
   const best = card.seen?.rows.find((r) => r.best);
   const speech = [card.heading, ...card.lines, best ? `내가 본 최저가는 ${best.shop} ${best.price}` : ''].filter(Boolean).join('\n');
   const play = button('▶ 읽기', () => startReading(KEY, speech));
@@ -360,9 +392,7 @@ function isTextDrag({ dataTransfer: { types } }) {
 const isImageDrag = ({ dataTransfer: { types } }) => !ownDrag && types.includes('text/uri-list');
 
 // F30 끌어온 이미지를 Google 렌즈에서 찾는다.
-function findImage(data) {
-  const doc = new DOMParser().parseFromString(data.getData('text/html'), 'text/html'); // 스크립트도 이미지도 불러오지 않는다
-  const src = doc.querySelector('img[src]')?.getAttribute('src') ?? '';
+function findImage(src) {
   const url = lensUrl(src);
   if (url) chrome.tabs.create({ url });
   const hint = src ? '인터넷 주소(http·https)가 있는 이미지만 찾을 수 있어요.' : '글이나 이미지, 유튜브 영상 링크를 놓아 주세요.';
@@ -407,20 +437,30 @@ function endDrag() {
   document.body.classList.remove('text-drag');
 }
 
-async function onDrop(e) {
-  const image = isImageDrag(e) && inSummary(e);
-  const ok = isTextDrag(e) && inSummary(e) && !busy;
+function onDrop(e) {
+  const isLink = isImageDrag(e);
+  const ok = inSummary(e) && (isLink || isTextDrag(e));
   endDrag();
   if (e.target.closest?.('input, textarea')) return;
   e.preventDefault();
-  const link = e.dataTransfer.getData('text/uri-list').split(/\r?\n/).find((l) => l && !l.startsWith('#')) ?? '';
-  if (image && videoId(link)) {
+  if (!ok) return;
+  const data = e.dataTransfer;
+  const doc = new DOMParser().parseFromString(data.getData('text/html'), 'text/html'); // 스크립트도 이미지도 불러오지 않는다
+  const image = doc.querySelector('img[src]')?.getAttribute('src') ?? '';
+  takeDrop({ text: data.getData('text/plain'), links: data.getData('text/uri-list'), image, isLink });
+}
+
+// 놓은 것을 처리한다. 떠 있는 창에서는 페이지(content/float.js)가 대신 받아 넘긴다.
+// text: 글, links: text/uri-list, image: 이미지 주소, isLink: 링크나 이미지를 끌었는지
+export async function takeDrop({ text: raw, links, image, isLink }) {
+  const link = links.split(/\r?\n/).find((l) => l && !l.startsWith('#')) ?? '';
+  if (isLink && videoId(link)) {
     showHint('');
     return summarizeVideoPage(videoId(link));
   }
-  if (image) return findImage(e.dataTransfer);
-  if (!ok) return;
-  const text = e.dataTransfer.getData('text/plain').trim();
+  if (isLink) return findImage(image);
+  if (busy) return;
+  const text = raw.trim();
   if (videoId(text)) return summarizeVideoPage(videoId(text)); // 주소만 골라 놓았다
   const tab = text && text.length <= MAX_PRODUCT_TEXT ? await productTab() : undefined;
   if (busy) return;
@@ -446,10 +486,14 @@ function initDrop() {
   document.addEventListener('drop', onDrop);
 }
 
-export function initPanelSummary() {
+// tabId: 떠 있는 창이면 그 창이 뜬 탭
+export function initPanelSummary(tabId) {
   initDrop();
   initPriceCheck();
   initVideo();
   onReading(() => renderRead());
   showEmpty();
+  if (tabId === null) return;
+  savedKey = summaryKey(tabId);
+  restore();
 }

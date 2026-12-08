@@ -1,0 +1,139 @@
+/* F19 떠 있는 VISOR 창의 틀 (content/float.js). 안쪽 화면은 sidepanel.html이 그린다. 색은 css/hud.css의 변수와 같은 값이다 */
+:host {
+  --cyan-rgb: 56 189 248;
+  --cyan: rgb(var(--cyan-rgb));
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.win {
+  position: fixed;
+  box-sizing: border-box;
+  border-radius: 2px;
+  background: rgb(3 8 14 / 35%);
+  box-shadow: 0 0 34px rgb(var(--cyan-rgb) / 38%), 0 12px 40px rgb(0 0 0 / 55%);
+  backdrop-filter: blur(12px) saturate(130%);
+}
+
+.frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  color-scheme: dark; /* 안쪽 화면과 같아야 투명하게 비친다 */
+}
+
+.moving .frame {
+  pointer-events: none;
+}
+
+/* 테두리와 모서리 꺾쇠 */
+.edge {
+  --bracket: linear-gradient(var(--cyan) 0 0);
+  position: absolute;
+  inset: -1px;
+  border: 1px solid rgb(var(--cyan-rgb) / 40%);
+  background:
+    var(--bracket) 0 0 / 26px 3px no-repeat border-box,
+    var(--bracket) 0 0 / 3px 26px no-repeat border-box,
+    var(--bracket) 100% 0 / 26px 3px no-repeat border-box,
+    var(--bracket) 100% 0 / 3px 26px no-repeat border-box,
+    var(--bracket) 0 100% / 26px 3px no-repeat border-box,
+    var(--bracket) 0 100% / 3px 26px no-repeat border-box,
+    var(--bracket) 100% 100% / 26px 3px no-repeat border-box,
+    var(--bracket) 100% 100% / 3px 26px no-repeat border-box;
+  pointer-events: none;
+}
+
+/* 윗부분 손잡이: 안쪽 제목 줄을 덮되 오른쪽의 ✕는 비워 둔다 */
+.grip {
+  position: absolute;
+  top: 0;
+  right: 60px;
+  left: 0;
+  height: 46px;
+  cursor: move;
+  touch-action: none;
+}
+
+.size {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 20px;
+  height: 20px;
+  background: repeating-linear-gradient(135deg, transparent 0 3px, rgb(var(--cyan-rgb) / 80%) 3px 4px);
+  clip-path: polygon(100% 20%, 100% 100%, 20% 100%);
+  cursor: nwse-resize;
+  touch-action: none;
+}
+
+/* 페이지에서 무언가를 끄는 동안 창을 덮는다 */
+.drop {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 24px;
+  border: 2px dashed rgb(var(--cyan-rgb) / 60%);
+  color: var(--cyan);
+  font: 600 15px/1.5 'Malgun Gothic', system-ui, sans-serif;
+  text-shadow: 0 0 8px #000, 0 0 4px #000;
+}
+
+.drop.over {
+  border-color: var(--cyan);
+  background: rgb(12 42 64 / 70%);
+}
+
+/* 스캔 등장 */
+.line {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 2px;
+  background: var(--cyan);
+  box-shadow: 0 0 18px 4px rgb(var(--cyan-rgb) / 80%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+@keyframes scan-in {
+  from {
+    clip-path: inset(0 -60px 100%);
+  }
+
+  to {
+    clip-path: inset(-60px);
+  }
+}
+
+@keyframes scan-line {
+  from {
+    top: 0;
+    opacity: 1;
+  }
+
+  90% {
+    opacity: 1;
+  }
+
+  to {
+    top: 100%;
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .win:not([data-holo='off']) {
+    animation: scan-in 0.5s ease-out;
+  }
+
+  .win:not([data-holo='off']) .line {
+    animation: scan-line 0.5s ease-out;
+  }
+}

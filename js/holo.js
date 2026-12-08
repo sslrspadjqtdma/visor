@@ -1,4 +1,4 @@
-// 홀로그램 효과(꾸밈 전용): 효과 세기, 새 탭 등장 연출, 패널 기울기, 빛 입자, 빈 게이지의 STANDBY. 모양은 css/hud.css에 있다.
+// 홀로그램 효과(꾸밈 전용): 효과 세기, 새 탭 등장 연출, 패널 기울기, 빛 입자, 빈 게이지의 STANDBY. 떠 있는 창과 사이드 패널(.mini)은 기울기와 입자만 쓴다. 모양은 css/hud.css에 있다.
 // 첫 화면부터 세기를 맞추려고 <head>에서 바로 실행한다(모듈이 아님).
 (() => {
   const LEVELS = {
@@ -21,7 +21,11 @@
   const BOOT_MS = { full: 2400, slide: 400 };
   const FRAME_MS = 33; // 입자는 초당 30번만 그린다
 
+  const MINI_DOTS = 0.5; // 좁은 화면에서는 입자를 줄인다
+
   const root = document.documentElement;
+  // 페이지 위에 떠 있는 창. VISOR가 띄운 것인지 확인할 때까지 잠근다(sidepanel.js).
+  if (window !== window.top) root.classList.add('float', 'locked');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const valid = (level) => (Object.hasOwn(LEVELS, level ?? '') ? level : DEFAULT);
   let refresh = () => {}; // 새 탭의 움직임을 지금 세기에 맞춘다
@@ -127,7 +131,7 @@
 
   // ── 패널 기울기 ── 기울어진 모양이 아니라 원래 자리로 판단해, 가장자리에서 떨리지 않는다.
   function initTilt() {
-    const panels = [...document.querySelectorAll('.hud > .panel')];
+    const panels = [...document.querySelectorAll(':is(.hud, .mini) > .panel')];
     const flatten = () => panels.forEach((p) => (p.style.transform = ''));
     const typing = (p) => p.contains(document.activeElement) && document.activeElement.matches('input, textarea');
 
@@ -135,8 +139,8 @@
       const { tilt } = current();
       if (!tilt || pointerType !== 'mouse' || buttons) return flatten();
       for (const p of panels) {
-        const x = (clientX - p.offsetLeft) / p.offsetWidth;
-        const y = (clientY - p.offsetTop) / p.offsetHeight;
+        const x = (clientX + scrollX - p.offsetLeft) / p.offsetWidth;
+        const y = (clientY + scrollY - p.offsetTop) / p.offsetHeight;
         const inside = x >= 0 && x <= 1 && y >= 0 && y <= 1 && !typing(p);
         p.style.transform = inside
           ? `perspective(1200px) rotateX(${((0.5 - y) * 2 * tilt).toFixed(2)}deg) rotateY(${((x - 0.5) * 2 * tilt).toFixed(2)}deg)`
@@ -192,7 +196,7 @@
     addEventListener('resize', resize);
     return () => {
       cancelAnimationFrame(frame);
-      dots = Array.from({ length: current().dots }, (_, i) => dots[i] ?? create());
+      dots = Array.from({ length: current().dots * (document.body.classList.contains('mini') ? MINI_DOTS : 1) }, (_, i) => dots[i] ?? create());
       if (dots.length) frame = requestAnimationFrame(draw);
       else ctx.clearRect(0, 0, canvas.width, canvas.height);
     };
@@ -244,10 +248,13 @@
   if (current().tilt && (preview || cachedBoot('bootMode') !== 'off')) root.dataset.boot = 'wait'; // 연출을 고를 때까지 새 탭의 섹션을 숨긴다
 
   document.addEventListener('DOMContentLoaded', async () => {
-    if (!document.body.classList.contains('hud')) endBoot();
-    else {
+    const isHud = document.body.classList.contains('hud');
+    if (isHud) {
       initBoot();
       if (preview) history.replaceState(null, '', location.pathname); // 새로고침하면 다시 틀지 않는다
+      initStandby();
+    } else endBoot();
+    if (isHud || document.body.classList.contains('mini')) {
       const flatten = initTilt();
       const syncDots = initDots();
       refresh = () => {
@@ -255,7 +262,6 @@
         syncDots();
       };
       refresh();
-      initStandby();
     }
     reduced.addEventListener('change', () => {
       if (reduced.matches) endBoot();

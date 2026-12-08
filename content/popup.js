@@ -306,7 +306,11 @@ globalThis.VisorPopup = (() => {
     }
   }
 
-  window.addEventListener('keydown', (e) => e.key === 'Escape' && host && close(), true);
+  window.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !host) return;
+    if (!popup.hidden) e.visorUsed = true; // 이 Esc로 떠 있는 창(float.js)까지 닫지 않게
+    close();
+  }, true);
 
   return {
     send,

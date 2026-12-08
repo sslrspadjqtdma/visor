@@ -13,6 +13,7 @@ const DEFAULTS = {
   priceCategories: [], // 상품마다 직접 고른 카테고리(F30) [{ url, category }] 최근 200개
   priceQueries: [], // 상품마다 AI가 정한 검색어·카테고리(F30) [{ url, query, category }] 최근 200개
   videos: [], // 요약한 유튜브 영상(F31) [{ id, title, channels, lines, keywords, scenes, at }] 최근 100개
+  floatBox: null, // 떠 있는 창(F19)의 자리와 크기 { left, top, width, height }
   fx: null, // 최근에 받은 환율 { at, date, rates }
   weather: null, // 최근에 받은 날씨 { city, at, data }
   settings: {

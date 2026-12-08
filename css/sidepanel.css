@@ -1,4 +1,4 @@
-/* F19 사이드 패널 미니 HUD: 세로 한 줄. 색·글꼴·부품은 hud.css를 쓰고 자리만 바꾼다. 폭 320px까지 */
+/* F19 미니 HUD(떠 있는 창·사이드 패널): 세로 한 줄. 색·글꼴·부품은 hud.css를 쓰고 자리만 바꾼다. 폭 320px까지 */
 html:has(> .mini) {
   scrollbar-width: thin;
   scrollbar-color: var(--line) transparent;
@@ -19,13 +19,74 @@ html:has(> .mini) {
   letter-spacing: 0.25em;
 }
 
+/* 제목 줄은 위에 붙여 둔다. 떠 있는 창에서는 여기를 잡고 옮긴다 */
+.mini > header {
+  order: -2;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  margin: -12px -12px 0;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--frame);
+  background: linear-gradient(90deg, rgb(var(--cyan-rgb) / 16%), transparent 70%), var(--glass-solid);
+  backdrop-filter: var(--glass-blur);
+}
+
+/* ── 떠 있는 창 ── 뒤의 페이지가 비치는 유리. 흐림과 바깥 테두리는 content/float.css가 그린다 */
+:root.float,
+.float body {
+  background: transparent;
+}
+
+.float body {
+  background:
+    linear-gradient(var(--grid) 1px, transparent 1px) 0 0 / 40px 40px fixed,
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px) 0 0 / 40px 40px fixed,
+    radial-gradient(ellipse 90% 70% at 50% 35%, rgb(13 63 99 / 55%), transparent) fixed,
+    rgb(var(--bg-rgb) / 84%);
+}
+
+/* VISOR가 띄운 창인지 확인하기 전 */
+.locked body {
+  display: none;
+}
+
+/* 크기 조절 손잡이 자리 */
+.float .mini {
+  padding-bottom: 28px;
+}
+
+/* 위에서부터 차례로 켜진다 */
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-holo='off'], .back) .mini > section {
+    --from-y: 14px;
+    animation: slide-in 0.35s ease-out backwards;
+  }
+
+  :root:not([data-holo='off'], .back) .mini > section:nth-of-type(1) {
+    animation-delay: 0.15s;
+  }
+
+  :root:not([data-holo='off'], .back) .mini > section:nth-of-type(2) {
+    animation-delay: 0.25s;
+  }
+
+  :root:not([data-holo='off'], .back) .mini > section:nth-of-type(3) {
+    animation-delay: 0.35s;
+  }
+
+  :root:not([data-holo='off'], .back) .mini > section:nth-of-type(4) {
+    animation-delay: 0.45s;
+  }
+}
+
 .mini .panel {
   padding: 12px;
   box-shadow: var(--glow);
 }
 
 .mini .panel.alert {
-  border-color: var(--red);
+  border-color: var(--frame-red);
   box-shadow: var(--glow-red);
 }
 
@@ -199,10 +260,10 @@ html:has(> .mini) {
   margin-top: 0;
 }
 
-/* 음성 상태: 버튼을 가리지 않게 맨 위에 붙인다 */
+/* 음성 상태: 제목 줄 바로 아래에 붙인다 */
 .mini #voice-pill {
   position: sticky;
-  top: 8px;
+  top: 54px;
   left: auto;
   order: -1;
   max-width: none;

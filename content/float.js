@@ -1,0 +1,177 @@
+// F19 떠 있는 VISOR 창: 사이드 패널 화면(sidepanel.html)을 페이지 위에 iframe으로 띄운다.
+// 서비스 워커(js/float.js)가 Alt+V나 툴바 아이콘을 눌렀을 때 맨 바깥 페이지에만 넣는다. 저장소는 서비스 워커를 거쳐 쓴다.
+globalThis.VisorFloat ??= (() => {
+  const MIN = { width: 300, height: 260 };
+  const DEFAULT = { width: 380, height: 680 };
+  const GAP = 16; // 처음 띄울 때 화면 가장자리 여백
+
+  let host = null;
+  let win = null; // 창
+  let box = null; // 사용자가 정한 { left, top, width, height }. 화면이 좁아져도 그대로 기억한다
+  let stop = null; // 닫을 때 페이지에 건 이벤트를 모두 푼다
+
+  const isOpen = () => Boolean(host?.isConnected);
+  const send = (type, data) => chrome.runtime.sendMessage({ type, ...data }).catch(() => {}); // 확장프로그램을 새로고침했으면 받는 곳이 없다
+
+  function node(tag, className) {
+    const n = document.createElement(tag);
+    n.className = className;
+    return n;
+  }
+
+  // ── 자리 ── 언제나 화면 안에 놓는다.
+  const clamp = (value, min, max) => Math.max(min, Math.min(value, Math.max(min, max)));
+
+  function fit({ left, top, width, height }) {
+    const w = clamp(width, MIN.width, innerWidth);
+    const h = clamp(height, MIN.height, innerHeight);
+    return { left: clamp(left, 0, innerWidth - w), top: clamp(top, 0, innerHeight - h), width: w, height: h };
+  }
+
+  function place() {
+    for (const [name, value] of Object.entries(fit(box))) win.style[name] = `${value}px`;
+  }
+
+  // 손잡이를 끄는 동안 change(처음 자리, 움직인 거리)로 자리를 바꾸고, 놓으면 저장한다.
+  function draggable(handle, change) {
+    handle.addEventListener('pointerdown', (e) => {
+      if (!e.isTrusted || e.button !== 0) return;
+      e.preventDefault();
+      const start = fit(box);
+      const { clientX, clientY } = e;
+      handle.setPointerCapture(e.pointerId);
+      win.classList.add('moving'); // iframe이 마우스를 가로채지 않게
+      const move = (m) => {
+        box = fit(change(start, m.clientX - clientX, m.clientY - clientY));
+        place();
+      };
+      const end = () => {
+        win.classList.remove('moving');
+        handle.removeEventListener('pointermove', move);
+        handle.removeEventListener('lostpointercapture', end);
+        send('floatBox', { box });
+      };
+      handle.addEventListener('pointermove', move);
+      handle.addEventListener('lostpointercapture', end); // 놓거나 취소되면 온다
+    });
+  }
+
+  // ── 놓기 ── 크롬은 같은 탭의 다른 출처 iframe에 끌어다 놓는 것을 막는다. 끄는 동안 창 위에 투명한 판을 덮어 대신 받아 넘긴다.
+  function initDrop(drop, on) {
+    const show = (visible) => (drop.hidden = !visible);
+    on('dragenter', (e) => e.isTrusted && show(true));
+    on('dragleave', (e) => !e.relatedTarget && show(false));
+    on('dragend', () => show(false));
+    on('drop', () => show(false));
+    const accept = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      e.dataTransfer.dropEffect = 'copy';
+      drop.classList.add('over');
+    };
+    drop.addEventListener('dragenter', accept);
+    drop.addEventListener('dragover', accept);
+    drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+    drop.addEventListener('drop', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      show(false);
+      drop.classList.remove('over');
+      if (!e.isTrusted) return;
+      const data = e.dataTransfer;
+      // 스크립트도 이미지도 불러오지 않는 문서에서 이미지 주소만 꺼낸다.
+      const image = new DOMParser().parseFromString(data.getData('text/html'), 'text/html').querySelector('img[src]');
+      send('floatDrop', { text: data.getData('text/plain'), links: data.getData('text/uri-list'), image: image?.getAttribute('src') ?? '', isLink: data.types.includes('text/uri-list') });
+    });
+  }
+
+  // ── 열고 닫기 ──
+
+  function remove() {
+    stop?.abort();
+    host?.remove();
+    host = null;
+  }
+
+  // 사용자가 닫았다. 페이지를 옮겨도 다시 띄우지 않는다.
+  function close() {
+    remove();
+    send('floatClosed');
+  }
+
+  // src: token이 붙은 sidepanel.html 주소. back이면 페이지를 옮겨 다시 띄우는 것이라, 조용히 나타나고 초점도 가져가지 않는다.
+  // 띄우지 못하면 false.
+  function open({ src, css, holo, saved, back }) {
+    const root = document.documentElement;
+    if (!(root instanceof HTMLElement) || document.contentType === 'application/pdf') return false;
+    for (const old of document.querySelectorAll('visor-float')) old.remove(); // 확장프로그램을 새로고침하기 전의 창
+
+    stop = new AbortController();
+    const on = (type, listener) => window.addEventListener(type, listener, { capture: true, signal: stop.signal });
+
+    host = document.createElement('visor-float');
+    host.style.cssText = 'all: initial !important; position: fixed !important; top: 0 !important; left: 0 !important; z-index: 2147483647 !important;';
+    const shadow = host.attachShadow({ mode: 'closed' }); // 페이지가 iframe 주소를 읽지 못하게
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(css);
+    shadow.adoptedStyleSheets = [sheet];
+
+    win = node('div', 'win');
+    win.dataset.holo = back ? 'off' : holo;
+    const frame = node('iframe', 'frame');
+    frame.title = 'VISOR';
+    frame.allow = 'autoplay; clipboard-write'; // 페이지에서 누른 것만으로도 결과를 읽을 수 있게
+    frame.src = src;
+    if (!back) frame.addEventListener('load', () => frame.focus(), { once: true });
+    const grip = node('div', 'grip');
+    grip.title = '끌어서 옮기기';
+    const size = node('div', 'size');
+    size.title = '끌어서 크기 바꾸기';
+    const drop = node('div', 'drop');
+    drop.textContent = 'SUMMARY에 놓기';
+    drop.hidden = true;
+    win.append(frame, node('div', 'edge'), node('div', 'line'), grip, size, drop);
+    shadow.append(win);
+
+    box = saved ?? { ...DEFAULT, left: innerWidth - DEFAULT.width - GAP, top: GAP, height: Math.min(DEFAULT.height, innerHeight - GAP * 2) };
+    place();
+    draggable(grip, (b, x, y) => ({ ...b, left: b.left + x, top: b.top + y }));
+    // 왼쪽 위는 그대로 두고 키운다.
+    draggable(size, (b, x, y) => ({
+      ...b,
+      width: clamp(b.width + x, MIN.width, innerWidth - b.left),
+      height: clamp(b.height + y, MIN.height, innerHeight - b.top),
+    }));
+    on('resize', place);
+    on('pagehide', (e) => e.isTrusted && remove()); // 뒤로 가기로 되살아난 페이지에 옛 창이 남지 않게
+    initDrop(drop, on);
+    on('keydown', (e) => {
+      // 요약 팝업을 닫은 Esc(popup.js)나 전체 화면을 끝내는 Esc로는 닫지 않는다.
+      if (e.isTrusted && e.key === 'Escape' && !e.isComposing && !e.visorUsed && !document.fullscreenElement) close();
+    });
+
+    root.append(host);
+    try {
+      host.popover = 'manual';
+      host.showPopover(); // 페이지의 어떤 요소보다 위에
+    } catch {
+      // 올리지 못해도 z-index로 보인다
+    }
+    return true;
+  }
+
+  return {
+    close,
+    remove,
+    isOpen,
+    open,
+    // → 'open' | 'closed' | 'refused'
+    toggle(options) {
+      if (isOpen()) {
+        close();
+        return 'closed';
+      }
+      return open(options) ? 'open' : 'refused';
+    },
+  };
+})();
