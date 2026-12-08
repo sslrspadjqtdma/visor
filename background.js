@@ -16,6 +16,7 @@ import { initMailAlert, MAIL_HANDLERS } from './js/mail-alert.js';
 import { initWeekly } from './js/weekly-alarm.js';
 import { initPrice, PRICE_HANDLERS } from './js/price-alert.js';
 import { initReminders } from './js/reminder-alarm.js';
+import { SPEECH_HANDLERS } from './js/speech.js';
 import { initTabHistory } from './js/tab-history.js';
 import { initKeySync } from './js/key-sync.js';
 import { morningBrief, runPhoneCommand } from './js/phone.js';
@@ -174,6 +175,7 @@ const HANDLERS = {
   ...MAIL_HANDLERS,
   ...DOWNLOAD_HANDLERS,
   ...PRICE_HANDLERS,
+  ...SPEECH_HANDLERS,
   prepare,
   aiBanReason: ({ url }) => aiBanReason(url),
   summarize: summarizeAnywhere,

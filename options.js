@@ -231,6 +231,8 @@ function stopPreview() {
   preview.textContent = '▶ 미리듣기';
 }
 
+voice.watch(({ state }) => state === 'stop' && (preview.textContent = '▶ 미리듣기')); // 다른 화면에서 멈췄을 수 있다
+
 voiceSelect.addEventListener('change', () => {
   stopPreview();
   voiceName = voiceSelect.value;

@@ -207,6 +207,7 @@ globalThis.VisorPopup = (() => {
     const id = job;
     showSound = (status) => {
       if (id !== job) return;
+      if (status.state === 'stop') toggle.textContent = '▶ 읽기'; // 다른 화면에서 멈췄을 수 있다
       sound.textContent = tts.describe(status);
       sound.dataset.state = status.state;
       sound.hidden = !sound.textContent;

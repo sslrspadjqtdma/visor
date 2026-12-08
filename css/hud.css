@@ -2036,11 +2036,18 @@ dialog form {
   pointer-events: none;
 }
 
-#voice-pill span:last-child {
+#voice-pill > span:not(.bars) {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
+}
+
+#voice-pill button {
+  flex: none;
+  padding: 2px 10px;
+  font-size: 12px;
+  pointer-events: auto;
 }
 
 #voice-pill[data-state='sound'] {

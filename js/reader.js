@@ -42,8 +42,7 @@ export async function startReading(key, text, onEnd = () => {}, { english = fals
   if (english) voice = tts.english() ?? voice;
   if (id !== turn) return;
   if (!voice || !text) return setCurrent(null);
-  tts.play(text, voice, onEnd);
-  setCurrent(key); // 앞선 소리가 끝나면서 지워졌을 수 있다
+  tts.play(text, voice, onEnd, key);
 }
 
 export function stopReading() {
@@ -52,5 +51,8 @@ export function stopReading() {
   setCurrent(null);
 }
 
-// 다 읽었거나 요약 팝업이 소리를 가져갔다.
-document.addEventListener('visor-voice', (e) => e.detail === 'end' && setCurrent(null));
+// 다 읽었거나, 다른 화면에서 읽기 시작했거나 멈췄다.
+tts.watch(({ state, key }) => {
+  const next = ['end', 'error', 'stop'].includes(state) ? null : key || null;
+  if (next !== current) setCurrent(next);
+});
