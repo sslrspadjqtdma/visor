@@ -56,7 +56,7 @@ export async function answerQuestion(text, signal, context = '') {
   return { answer, search: data.search === true };
 }
 
-const DOC_TYPES = { ask: '답변', summary: '요약', translate: '번역', brief: '브리핑', plan: '계획', close: '마감', feed: '소식' };
+const DOC_TYPES = { ask: '답변', summary: '요약', translate: '번역', brief: '브리핑', plan: '계획', close: '마감', feed: '소식', memo: '메모' };
 
 // 저장한 문서(단어를 찾으면 words)를 찾는다. conditions는 무엇으로 찾았는지 보여 줄 글.
 export async function searchVault(text, signal, now = new Date()) {

@@ -133,6 +133,17 @@ globalThis.VisorPopup = (() => {
     return row;
   }
 
+  // F29 고른 글을 AI 없이 출처와 함께 메모로 저장한다. getPage()는 { text, url }을 준다.
+  function memoAction(getPage) {
+    return action('메모', async (b) => {
+      const { text, url } = getPage();
+      b.disabled = true;
+      const res = await send('saveMemo', { text, url });
+      b.textContent = res?.ok ? '메모됨' : '다시 시도';
+      b.disabled = Boolean(res?.ok);
+    });
+  }
+
   // 결과의 내용
   function contents({ lines, keywords, translation, words = [], cut }, url) {
     const nodes = [];
@@ -147,11 +158,12 @@ globalThis.VisorPopup = (() => {
     return nodes;
   }
 
-  // again(할 일): 같은 글로 요약 ↔ 번역. 없으면 버튼을 두지 않는다.
-  async function showResult(at, { title, url }, data, again) {
+  // again(할 일): 같은 글로 요약 ↔ 번역. 없으면(고른 글이 아니면) 그 버튼과 [메모]를 두지 않는다.
+  async function showResult(at, { text, title, url }, data, again) {
     const { hostname } = new URL(url);
     const source = node('p', 'hint', `출처: ${hostname}`);
-    if (mode === 'word') return show(at, [...contents(data, url), source], [action('닫기', close)]);
+    const memo = again ? [memoAction(() => ({ text, url }))] : [];
+    if (mode === 'word') return show(at, [...contents(data, url), source], [...memo, action('닫기', close)]);
 
     const speech = mode === 'translate' ? data.translation : data.lines.join('\n');
     const hint = node('p', 'hint');
@@ -210,7 +222,7 @@ globalThis.VisorPopup = (() => {
     show(
       at,
       [...contents(data, url), source, sound, hint],
-      [toggle, save, ...(other ? [other] : []), phone, action('닫기', close)],
+      [toggle, save, ...memo, ...(other ? [other] : []), phone, action('닫기', close)],
     );
 
     const setting = await send('getVoiceName');
@@ -264,6 +276,7 @@ globalThis.VisorPopup = (() => {
   return {
     send,
     action,
+    memoAction,
     mount,
     place,
     close,

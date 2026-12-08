@@ -445,7 +445,6 @@ button.danger {
   box-shadow: var(--glow-red);
 }
 
-#vital-google,
 #vital-set-limit {
   padding: 3px 8px;
   font-size: 13px;
@@ -915,8 +914,19 @@ button.danger {
   color: var(--muted);
 }
 
-.doc-list button {
+.doc-list li {
   display: flex;
+  align-items: baseline;
+}
+
+.doc-list .delete {
+  flex: none;
+  padding: 2px 10px;
+}
+
+.doc-list .doc-open {
+  display: flex;
+  min-width: 0;
   gap: 12px;
   align-items: baseline;
   width: 100%;
@@ -925,7 +935,7 @@ button.danger {
   text-align: left;
 }
 
-.doc-list button:hover {
+.doc-list .doc-open:hover {
   background: rgb(56 189 248 / 10%);
 }
 

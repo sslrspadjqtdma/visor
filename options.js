@@ -3,7 +3,6 @@ import { get, update, updateSettings, onChange } from './js/storage.js';
 import { testKey } from './js/gemini.js';
 import { GEMINI_MODELS } from './js/config.js';
 import { testWeather } from './js/weather.js';
-import * as google from './js/google.js';
 import { addFeed, removeFeed, TYPES, updateFeed } from './js/feeds.js';
 import { makeBackup, readBackup, restoreBackup } from './js/backup.js';
 import { connect, disconnect } from './js/telegram.js';
@@ -328,51 +327,10 @@ for (const input of document.querySelectorAll('[data-mail]')) {
   });
 }
 
-// ── Google 연결 ──
-const googleConnect = $('#google-connect');
-const googleDisconnect = $('#google-disconnect');
-
-function setGoogleStatus(message, className = '') {
-  $('#google-status').textContent = message;
-  $('#google-status').className = className;
-}
-
-let shownGoogle = '';
-function renderGoogle({ google: { connected, needsReconnect } }) {
-  const state = `${connected} ${needsReconnect}`;
-  if (state === shownGoogle) return; // 다른 설정이 바뀌어도 안내 문구를 지우지 않는다
-  shownGoogle = state;
-  googleDisconnect.disabled = !connected;
-  if (!google.isConfigured) setGoogleStatus('manifest.json의 oauth2에 client_id를 넣고 확장프로그램을 새로고침하세요.', 'error-text');
-  else if (needsReconnect) setGoogleStatus('다시 연결 필요', 'error-text');
-  else if (connected) setGoogleStatus('연결됨', 'ok-text');
-  else setGoogleStatus('연결 안 됨');
-  googleConnect.disabled = !google.isConfigured;
-}
-
-async function refreshGoogle() {
-  shownGoogle = '';
-  renderGoogle(await get('settings'));
-}
-
-googleConnect.addEventListener('click', async () => {
-  googleConnect.disabled = true; // 동의 화면이 두 번 뜨지 않게
-  setGoogleStatus('동의 화면에서 허용해 주세요…');
-  try {
-    await google.connect();
-    await refreshGoogle();
-  } catch (e) {
-    if (!e.kind) console.error(e);
-    await refreshGoogle();
-    setGoogleStatus(e.kind ? e.message : '연결하지 못했어요. 다시 시도하세요.', 'error-text');
-  }
-});
-
-googleDisconnect.addEventListener('click', async () => {
-  googleDisconnect.disabled = true;
-  const revoked = await google.disconnect();
-  await refreshGoogle();
-  if (!revoked) setGoogleStatus('이 PC에서는 끊었어요. Google 계정의 동의는 취소하지 못했으니 myaccount.google.com/connections에서 VISOR를 지워 주세요.', 'error-text');
+// ── 다운로드 알림 ──
+$('#download-alert').addEventListener('change', async (e) => {
+  await updateSettings({ downloadAlert: e.target.checked });
+  flashSaved();
 });
 
 // ── 하루 리듬 ──
@@ -488,6 +446,7 @@ function fillForm(s) {
   $('#call-name').value = s.callName;
   cityInput.value = s.city;
   $('#auto-read').checked = s.autoRead;
+  $('#download-alert').checked = s.downloadAlert;
   voiceName = s.voiceName;
   renderVoices();
   for (const input of document.querySelectorAll('[data-rhythm]')) input.value = s.rhythm[input.dataset.rhythm];
@@ -515,13 +474,10 @@ const settings = await get('settings');
 fillForm(settings);
 fillKeys(settings);
 syncTelegram(settings);
-renderGoogle(settings);
-google.check();
 speechSynthesis.addEventListener('voiceschanged', renderVoices); // 목록은 늦게 채워진다
 onChange('settings', (s) => {
   fillKeys(s);
   renderFeeds(s.feeds);
   renderTrusted(s.trustedSites);
   syncTelegram(s);
-  renderGoogle(s);
 });

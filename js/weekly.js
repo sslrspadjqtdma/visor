@@ -53,7 +53,7 @@ function replay(log) {
 }
 
 // 한 주의 집계. 미완료는 로그에 없던 일도 빠지지 않게 지금 남은 일에서 찾는다.
-export function tally({ log, schedules, words }, now) {
+export function tally({ log, schedules, words, vault }, now) {
   const { from, to } = weekOf(now);
   const [today, time] = seoul(now);
   const inWeek = (day) => day >= from && day <= to;
@@ -69,7 +69,8 @@ export function tally({ log, schedules, words }, now) {
   const docs = new Set(
     log.map((text) => text.match(DOC)).filter((m) => m && inWeek(m[1]) && inWeek(m[3]) && !/-weekly\.md$/.test(m[2])).map((m) => m[2]),
   );
-  return { from, to, done, open, moved, docs: docs.size, words: words.filter((w) => inWeek(w.saved)).length };
+  const memos = vault.filter((doc) => doc.type === 'memo' && inWeek(seoul(Date.parse(doc.created))[0])).length;
+  return { from, to, done, open, moved, docs: docs.size, memos, words: words.filter((w) => inWeek(w.saved)).length };
 }
 
 // ── 리포트 ──
@@ -94,12 +95,12 @@ async function writeReview(text, counts, { done, open, moved }, signal) {
 
 export async function weekly(text, signal) {
   const now = Date.now();
-  const [log, schedules, { words }] = await Promise.all([get('changelog'), get('schedules'), get('settings')]);
-  const result = tally({ log, schedules, words }, now);
+  const [log, schedules, vault, { words }] = await Promise.all([get('changelog'), get('schedules'), get('vault'), get('settings')]);
+  const result = tally({ log, schedules, words, vault }, now);
   const { from, to, done, open, moved } = result;
-  if (!done.length && !open.length && !moved.length && !result.docs && !result.words) return { message: '이번 주에 정리할 기록이 없어요.' };
+  if (!done.length && !open.length && !moved.length && !result.docs && !result.memos && !result.words) return { message: '이번 주에 정리할 기록이 없어요.' };
 
-  const counts = `완료 ${done.length}개, 미완료 ${open.length}개, 미룬 일 ${moved.length}개, Vault 저장 ${result.docs}개, 저장한 단어 ${result.words}개`;
+  const counts = `완료 ${done.length}개, 미완료 ${open.length}개, 미룬 일 ${moved.length}개, Vault 저장 ${result.docs}개, 메모 ${result.memos}개, 저장한 단어 ${result.words}개`;
   const review = await writeReview(text, counts, result, signal);
   signal.throwIfAborted(); // 그사이 카드를 닫았으면 저장하지 않는다
 

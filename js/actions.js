@@ -4,6 +4,7 @@ import { addSchedules, answerQuestion, searchVault, tellWeather } from './skills
 import { readFx, tellFx } from './fx.js';
 import { feedDoc, feedReply, tellFeed } from './feeds.js';
 import { NO_REMINDERS, cancelReminders, listReminders, remindReply, runRemind, whenLabel } from './reminders.js';
+import { runMemo } from './memo.js';
 import { session } from './session-view.js';
 import { fillForm } from './schedule.js';
 import { ROUTINES } from './routines.js';
@@ -172,6 +173,7 @@ const ACTIONS = {
   remind,
   fx: tellFx,
   session,
+  memo: (text, signal, args) => runMemo(text, args),
   brief: routine('brief'),
   plan: routine('plan'),
   close: routine('close'),

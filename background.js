@@ -6,10 +6,12 @@ import { GeminiError } from './js/gemini.js';
 import { resultDoc } from './js/summary-doc.js';
 import { translate, lookUp } from './js/translate.js';
 import { saveDoc } from './js/vault.js';
+import { saveMemo } from './js/memo.js';
 import { saveWord } from './js/words.js';
 import { check, docText, sendToPhone } from './js/telegram.js';
 import { recordRate } from './js/vitals-data.js';
 import { initChangelog } from './js/changelog.js';
+import { DOWNLOAD_HANDLERS, initDownloadAlert } from './js/download-alert.js';
 import { initMailAlert, MAIL_HANDLERS } from './js/mail-alert.js';
 import { initWeekly } from './js/weekly-alarm.js';
 import { initReminders } from './js/reminder-alarm.js';
@@ -58,15 +60,14 @@ async function aiBanReason(url) {
   return guard.isReserved(await guardRules(origin), url) ? '③ tdmrep.json' : '';
 }
 
-// V 버튼을 띄워도 되는 사이트인지 확인하고, 버튼·팝업 스타일을 준다.
+// V 버튼을 띄워도 되는 사이트인지, AI를 막는 이유가 있는지 확인하고, 버튼·팝업 스타일을 준다.
 async function prepare({ hosts, url }) {
   const { blockedSites } = await get('settings');
   const blocked = hosts.some((host) => blockedSites.some((b) => host === b || host.endsWith(`.${b}`)));
   if (blocked) return { show: false };
-  const reason = await aiBanReason(url);
-  if (reason) return { show: false, reason };
+  const reason = await aiBanReason(url); // 있으면 AI를 쓰지 않는 [메모] 버튼만 띄운다
   const css = await (await fetch(chrome.runtime.getURL('content/popup.css'))).text();
-  return { show: true, css };
+  return { show: true, css, reason };
 }
 
 // 설치하거나 새로고침하기 전에 열려 있던 탭에도 V 버튼을 넣는다. 크롬은 새로 여는 페이지에만 넣어 준다.
@@ -120,6 +121,7 @@ get('settings').then(syncAlarm);
 
 initReminders(); // 리마인더 (F22)
 initMailAlert(); // 새 메일 알림 (F27)
+initDownloadAlert(); // 다운로드 알림 (F28)
 initWeekly(); // 주간 리포트 (F26)
 initTabHistory(); // 탭 세션 (F25)
 initChangelog(); // 변경 로그 (F4)
@@ -168,11 +170,13 @@ async function summarizeAnywhere(message, sender) {
 
 const HANDLERS = {
   ...MAIL_HANDLERS,
+  ...DOWNLOAD_HANDLERS,
   prepare,
   aiBanReason: ({ url }) => aiBanReason(url),
   summarize: summarizeAnywhere,
   saveSummary: (message) => saveDoc(resultDoc(message)),
   saveWord: async ({ word, url }) => void (await saveWord(word, url)),
+  saveMemo: async ({ text, url }) => void (await saveMemo({ text, url })), // AI를 쓰지 않으므로 차단 규칙을 거치지 않는다 (F29)
   sendSummary: (message) => sendToPhone(docText(resultDoc(message))),
   // 콘텐츠 스크립트는 저장소를 읽지 못하므로 목소리 이름만 알려 준다.
   getVoiceName: async () => (await get('settings')).voiceName,

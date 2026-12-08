@@ -4,6 +4,7 @@ import { runSkill } from './router.js';
 import { GeminiError } from './gemini.js';
 import { todayItems, moveItems } from './schedule-data.js';
 import { listDocs, saveDoc } from './vault.js';
+import { countMemos } from './memo.js';
 import { weatherLine } from './weather.js';
 import { weekly } from './weekly.js';
 import { el, dateKey } from './utils.js';
@@ -17,9 +18,10 @@ const line = ({ date, time, title }, today) =>
   `- ${[date === today ? '' : date, time].filter(Boolean).join(' ')} ${title}`.replace('-  ', '- ');
 
 // 오늘 일정과 최근 결과물 3개. 'AI 정리 허용'을 켜지 않은 출처의 제목이 Gemini로 가지 않게 소식 문서는 뺀다.
+// 메모(F29)는 AI 이용을 막은 페이지의 글일 수 있어 뺀다.
 // firstType이 있으면 오늘 만든 그 종류의 문서를 먼저 넣는다.
 async function buildContext({ open, done }, today, firstType) {
-  const docs = (await listDocs()).filter((doc) => doc.type !== 'feed');
+  const docs = (await listDocs()).filter((doc) => !['feed', 'memo'].includes(doc.type));
   const isFirst = (doc) => doc.type === firstType && doc.created.slice(0, 10) === today;
   const recent = [...docs.filter(isFirst).slice(0, 1), ...docs.filter((doc) => !isFirst(doc))].slice(0, RECENT_DOCS);
   const list = (items) => items.map((i) => line(i, today)).join('\n') || '- 없음';
@@ -45,14 +47,14 @@ const savedHint = () => el('p', { className: 'hint', textContent: 'Vault에 저�
 const heading = (textContent) => el('strong', { textContent });
 
 // brief와 plan은 고른 일 3개와 이유라는 같은 모양이다.
-// getWeather가 있으면 날씨 한 줄을 맨 앞에 둔다.
-async function pickThree({ name, slug, label, intro, request, getWeather = async () => '' }, text, signal) {
+// getWeather가 있으면 날씨 한 줄을, getMemo가 있으면 메모 수 한 줄을 맨 앞에 둔다.
+async function pickThree({ name, slug, label, intro, request, getWeather = async () => '', getMemo = async () => '' }, text, signal) {
   const now = new Date();
   const today = dateKey(now);
   const items = await todayItems(now);
   const weatherReady = getWeather(signal);
   const nothing = async () => ({
-    message: [await weatherReady, '오늘 남은 일정이나 할 일이 없어요. 먼저 추가해 주세요.'].filter(Boolean).join('\n'),
+    message: [await weatherReady, await getMemo(), '오늘 남은 일정이나 할 일이 없어요. 먼저 추가해 주세요.'].filter(Boolean).join('\n'),
   });
   if (!text && !items.open.length) return nothing(); // 고를 것이 없으면 Gemini를 부르지 않는다
 
@@ -67,6 +69,7 @@ async function pickThree({ name, slug, label, intro, request, getWeather = async
   }
 
   const weather = await weatherReady;
+  const memo = await getMemo();
   signal.throwIfAborted(); // 날씨를 기다리는 사이 닫았으면 저장하지 않는다
   const title = `${monthDay(now)} ${label}`;
   const file = await saveDoc({
@@ -75,13 +78,13 @@ async function pickThree({ name, slug, label, intro, request, getWeather = async
     slug,
     title,
     summary: picks.map((i) => i.title).join(', '),
-    body: `${weather ? `## 날씨\n${weather}\n\n` : ''}## ${intro}\n${picks.map((i, n) => `${n + 1}. ${i.title}${i.reason ? ` — ${i.reason}` : ''}`).join('\n')}`,
+    body: `${weather ? `## 날씨\n${weather}\n\n` : ''}${memo ? `## 메모\n${memo}\n\n` : ''}## ${intro}\n${picks.map((i, n) => `${n + 1}. ${i.title}${i.reason ? ` — ${i.reason}` : ''}`).join('\n')}`,
   });
   const view = () => {
     const rows = picks.map((i) =>
       el('li', {}, el('span', { textContent: i.title }), el('div', { className: 'hint', textContent: i.reason })),
     );
-    const note = weather ? [el('p', { textContent: weather })] : [];
+    const note = [weather, memo].filter(Boolean).map((textContent) => el('p', { textContent }));
     return el('article', { className: 'routine' }, heading(title), ...note, el('ol', {}, ...rows), savedHint());
   };
   const list = picks.map((i, n) => `${n + 1}. ${i.title}${i.reason ? ` — ${i.reason}` : ''}`).join('\n');
@@ -91,9 +94,14 @@ async function pickThree({ name, slug, label, intro, request, getWeather = async
     title,
     file,
     view,
-    reply: [title, weather, list, rest].filter(Boolean).join('\n\n'),
-    speech: [weather, `${intro} ${picks.length}가지예요.`, ...picks.map((i, n) => `${ORDER[n]}, ${i.title}. ${i.reason}`)].filter(Boolean).join('\n'),
+    reply: [title, weather, memo, list, rest].filter(Boolean).join('\n\n'),
+    speech: [weather, memo, `${intro} ${picks.length}가지예요.`, ...picks.map((i, n) => `${ORDER[n]}, ${i.title}. ${i.reason}`)].filter(Boolean).join('\n'),
   };
+}
+
+async function memoLine() {
+  const count = await countMemos();
+  return count ? `오늘 메모는 ${count}개예요.` : '';
 }
 
 const brief = (text, signal) =>
@@ -105,6 +113,7 @@ const brief = (text, signal) =>
       intro: '오늘 챙길 일',
       request: '오늘 아침 브리핑을 해 줘.',
       getWeather: weatherLine,
+      getMemo: memoLine,
     },
     text,
     signal,

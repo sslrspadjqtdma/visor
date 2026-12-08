@@ -1,4 +1,4 @@
-// F15 ① 글 선택 → V 버튼 → 요약 팝업. F23: 옆의 [번역] 버튼, 단어만 고르면 단어 뜻. 팝업·TTS·저장은 popup.js가 맡는다.
+// F15 ① 글 선택 → V 버튼 → 요약 팝업. F23: 옆의 [번역] 버튼, 단어만 고르면 단어 뜻. F29: [메모] 버튼. 팝업·TTS·저장은 popup.js가 맡는다.
 {
   const MIN_TEXT = 50;
   const MAX_TEXT = 15000;
@@ -9,9 +9,10 @@
   const ui = globalThis.VisorPopup;
   const guard = globalThis.VisorGuard;
 
-  let bar = null; // V 버튼과 [번역] 버튼
+  let bar = null; // V·[번역]·[메모] 버튼
   let vButton = null;
   let translateButton = null;
+  let memoButton = null;
   let selected = ''; // V 버튼을 누르면 요약할 글
 
   function mount(css) {
@@ -22,9 +23,12 @@
     translateButton = ui.action('번역', () => run('translate', translateButton));
     translateButton.className = 'translate';
     translateButton.title = 'VISOR로 번역';
+    memoButton = ui.memoAction(() => ({ text: selected, url: pageUrl() }));
+    memoButton.className = 'translate';
+    memoButton.title = 'VISOR 메모로 저장 (AI를 쓰지 않음)';
     bar = document.createElement('div');
     bar.className = 'bar';
-    bar.append(vButton, translateButton);
+    bar.append(vButton, translateButton, memoButton);
     bar.addEventListener('mousedown', (e) => e.preventDefault()); // 선택이 풀리지 않게
     bar.hidden = true;
     root.prepend(bar);
@@ -96,10 +100,9 @@
     return { x: right, y: bottom };
   }
 
-  // AI 이용을 금지한 페이지. 이유는 페이지마다 한 번만 콘솔에 적는다.
+  // AI 이용을 금지한 페이지에서는 [메모]만 띄운다. 이유는 페이지마다 한 번만 콘솔에 적는다.
   let logged = '';
-  function block(reason) {
-    hide();
+  function logBan(reason) {
     if (logged === location.href + reason) return;
     logged = location.href + reason;
     guard.log(reason);
@@ -111,14 +114,17 @@
     if (!text) return hide();
     if (text === selected && bar?.isConnected && !bar.hidden) return; // 이미 떠 있다
     const id = ++turn;
-    const reason = guard.listReason(new URL(pageUrl()).hostname) || guard.pageReason(document); // 바깥 페이지가 아니라 글이 있는 프레임을 본다
-    if (reason) return block(reason);
-    const res = await ui.send('prepare', { hosts: siteHosts(), url: pageUrl() });
-    if (id === turn && res?.data?.reason) return block(res.data.reason);
+    const ban = guard.listReason(new URL(pageUrl()).hostname) || guard.pageReason(document); // 바깥 페이지가 아니라 글이 있는 프레임을 본다
+    const res = await ui.send('prepare', { hosts: siteHosts(), url: ban ? '' : pageUrl() }); // 이미 막힌 페이지면 더 확인하지 않는다
     if (id !== turn || !res?.ok || !res.data.show || ui.busy || readSelection() !== text) return;
     mount(res.data.css);
     selected = text;
-    translateButton.hidden = isWord(text);
+    const reason = ban || res.data.reason;
+    if (reason) logBan(reason);
+    vButton.hidden = Boolean(reason);
+    translateButton.hidden = Boolean(reason) || isWord(text);
+    memoButton.textContent = '메모';
+    memoButton.disabled = false;
     vButton.title = isWord(text) ? 'VISOR로 단어 뜻 보기' : 'VISOR로 요약';
     vButton.setAttribute('aria-label', vButton.title);
     const { x, y } = buttonPlace();

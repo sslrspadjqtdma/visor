@@ -1,5 +1,5 @@
 // F3 Vault 보기: 응답 영역에 제목 목록 → 클릭하면 전문.
-import { listDocs } from './vault.js';
+import { deleteDoc, listDocs } from './vault.js';
 import { showResponse, hideResponse } from './response.js';
 import { docText } from './telegram.js';
 import { exportButton } from './export.js';
@@ -7,40 +7,74 @@ import { phoneButton } from './phone-button.js';
 import { deleteWord, findWords } from './words.js';
 import { el } from './utils.js';
 
-// 문서 전문
-export function docView(doc) {
+// F29 메모의 [삭제] 버튼
+function deleteButton(doc, onDeleted) {
+  const button = el('button', {
+    type: 'button',
+    className: 'delete',
+    textContent: '삭제',
+    'aria-label': `${doc.title} 메모 삭제`,
+    onclick: async () => {
+      button.disabled = true;
+      try {
+        await deleteDoc(doc);
+        onDeleted();
+      } catch (e) {
+        console.error(e);
+        button.disabled = false;
+        button.textContent = '다시 시도';
+      }
+    },
+  });
+  return button;
+}
+
+// 문서 전문. 메모를 지우면 onDeleted를 부른다.
+export function docView(doc, onDeleted = () => {}) {
   const day = doc.created.slice(0, 16).replace('T', ' ');
-  return el(
+  const actions = el('div', { className: 'doc-actions' }, exportButton('.md 내려받기', [doc]), phoneButton(docText(doc)));
+  const view = el(
     'article',
     {},
     el('strong', { textContent: doc.title }),
     el('div', { className: 'hint', textContent: `${day} · ${doc.file}` }),
     // 글자 그대로 보여 주므로 제목 기호(##)만 뺀다.
     el('div', { className: 'doc-body', textContent: doc.body.replace(/^#{1,6} /gm, '') }),
-    el('div', { className: 'doc-actions' }, exportButton('.md 내려받기', [doc]), phoneButton(docText(doc))),
+    actions,
   );
+  const deleted = () => {
+    onDeleted();
+    view.replaceChildren('메모를 지웠어요.');
+  };
+  if (doc.type === 'memo') actions.append(deleteButton(doc, deleted));
+  return view;
 }
 
 // 제목 목록. 문서를 열었다가 [목록]을 누르면 이 목록으로 돌아온다.
 export function listView(docs, heading = '') {
-  const back = () => (heading ? showResponse(listView(docs, heading)) : showVault());
+  let left = docs; // 지우지 않은 문서
+  const again = () => listView(left, heading.replace(/\d+개$/, `${left.length}개`));
+  const drop = (doc) => (left = left.filter((d) => d !== doc));
+  const back = () => (heading ? showResponse(again()) : showVault());
   const rows = docs.map((doc) =>
     el(
       'li',
       {},
       el(
         'button',
-        { type: 'button', onclick: () => showResponse(docView(doc), { actionLabel: '목록', onClick: back }) },
+        { type: 'button', className: 'doc-open', onclick: () => showResponse(docView(doc, () => drop(doc)), { actionLabel: '목록', onClick: back }) },
         el('span', { className: 'hint', textContent: doc.created.slice(0, 10) }),
         el('span', { className: 'title', textContent: doc.title }),
       ),
+      ...(doc.type === 'memo' ? [deleteButton(doc, () => (drop(doc), view.replaceWith(again())))] : []),
     ),
   );
   // heading이 있으면 찾은 문서만, 없으면 전체 목록이다.
   const label = `${heading ? '찾은' : '전체'} 문서 ${docs.length}개 .md로 내려받기`;
   const head = el('div', { className: 'doc-actions' }, exportButton(label, docs));
   if (heading) head.prepend(el('span', { className: 'hint', textContent: heading }));
-  return el('div', {}, head, el('ul', { className: 'doc-list' }, ...rows));
+  const view = el('div', {}, head, el('ul', { className: 'doc-list' }, ...rows));
+  return view;
 }
 
 // F23 단어장: 단어·품사·뜻·저장 날짜·출처·[삭제]
