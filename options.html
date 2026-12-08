@@ -3,6 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>VISOR 설정</title>
+    <script src="js/holo.js"></script>
     <link rel="stylesheet" href="css/hud.css" />
     <script defer src="js/voice.js"></script>
     <script type="module" src="options.js"></script>
@@ -177,6 +178,46 @@
           <span class="grow">지금 단축키: <strong id="panel-key"></strong></span>
           <button id="change-key" type="button">단축키 바꾸기</button>
         </div>
+      </section>
+
+      <section class="panel">
+        <h2>홀로그램 효과</h2>
+        <label><input type="radio" name="holo" value="off" /> 끔</label>
+        <label><input type="radio" name="holo" value="weak" /> 약하게</label>
+        <label><input type="radio" name="holo" value="strong" /> 강하게</label>
+        <p class="hint">Windows에서 애니메이션 효과를 꺼 두면 세기와 상관없이 움직이지 않습니다.</p>
+      </section>
+
+      <section class="panel">
+        <h2>부팅 연출</h2>
+        <label>
+          <span class="grow">부팅 연출</span>
+          <select data-boot-option="bootMode">
+            <option value="always">항상 전체</option>
+            <option value="first" selected>처음만 전체</option>
+            <option value="short">짧게만</option>
+            <option value="off">끔</option>
+          </select>
+        </label>
+        <label>
+          <span class="grow">다시 전체 연출까지</span>
+          <select data-boot-option="bootAgain">
+            <option value="10">10분</option>
+            <option value="30" selected>30분</option>
+            <option value="60">1시간</option>
+            <option value="day">하루 한 번</option>
+          </select>
+        </label>
+        <label>
+          <span class="grow">속도</span>
+          <select data-boot-option="bootSpeed">
+            <option value="normal" selected>보통</option>
+            <option value="fast">빠르게</option>
+          </select>
+        </label>
+        <div class="form-row"><button id="boot-preview" type="button">미리 보기</button></div>
+        <p id="boot-status" class="error-text" role="status" hidden></p>
+        <p class="hint">다음 새 탭부터 바뀝니다. '다시 전체 연출까지'는 '처음만 전체'에서 쓰고, 크롬을 다시 켜면 전체 연출부터 시작합니다('하루 한 번'은 제외). 홀로그램 효과가 '끔'이면 연출이 없습니다.</p>
       </section>
 
       <section class="panel">

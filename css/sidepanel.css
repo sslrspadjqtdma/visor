@@ -101,7 +101,7 @@ html:has(> .mini) {
 
 #summary.active {
   border-color: var(--cyan);
-  box-shadow: 0 0 20px rgb(56 189 248 / 40%);
+  box-shadow: 0 0 20px rgb(var(--cyan-rgb) / 40%);
 }
 
 /* 글을 끌어오는 동안 화면 아래에 붙여, 스크롤하지 않아도 놓을 수 있게 한다 */
@@ -113,7 +113,7 @@ html:has(> .mini) {
 }
 
 #summary.drop-target {
-  background: #0c2a40;
+  background: var(--drop);
 }
 
 #summary.error {
