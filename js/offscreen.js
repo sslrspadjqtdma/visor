@@ -9,7 +9,9 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
     reply(error);
   };
   VisorVoice.find(message.voiceName).then((voice) => {
-    if (voice) VisorVoice.play(message.text, voice, done);
+    const local = voice?.localService ? voice : VisorVoice.list().find((v) => v.localService);
+    if (message.localOnly && local) VisorVoice.play(message.text, local, done);
+    else if (voice) VisorVoice.play(message.localOnly ? message.plain : message.text, voice, done);
     else done('한국어 목소리 없음');
   });
   return true; // 답을 나중에 보낸다

@@ -8,6 +8,7 @@
 }
 
 .bar,
+.mail,
 .popup {
   position: fixed;
   color: #e2f3fd;
@@ -75,6 +76,10 @@
   .v.busy::after {
     animation-duration: 4s;
   }
+
+  .mail {
+    animation: none;
+  }
 }
 
 .popup {
@@ -96,6 +101,41 @@
 
 .popup.error {
   border-color: #f87171;
+}
+
+/* 새 메일 알림 카드 (F27) */
+.mail {
+  top: 16px;
+  right: 16px;
+  width: min(340px, calc(100vw - 32px));
+  padding: 14px 16px;
+  border: 1px solid #38bdf8;
+  border-radius: 6px;
+  background: #07131f;
+  box-shadow: 0 0 24px rgb(56 189 248 / 50%);
+  overflow-wrap: anywhere;
+  animation: mail-in 0.25s ease-out;
+}
+
+@keyframes mail-in {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+}
+
+.mail-head {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 6px;
+  color: #38bdf8;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
+.mail p {
+  margin: 4px 0;
 }
 
 .head {

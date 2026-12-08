@@ -10,6 +10,7 @@ import { saveWord } from './js/words.js';
 import { check, docText, sendToPhone } from './js/telegram.js';
 import { recordRate } from './js/vitals-data.js';
 import { initChangelog } from './js/changelog.js';
+import { initMailAlert, MAIL_HANDLERS } from './js/mail-alert.js';
 import { initWeekly } from './js/weekly-alarm.js';
 import { initReminders } from './js/reminder-alarm.js';
 import { initTabHistory } from './js/tab-history.js';
@@ -70,13 +71,14 @@ async function prepare({ hosts, url }) {
 
 // 설치하거나 새로고침하기 전에 열려 있던 탭에도 V 버튼을 넣는다. 크롬은 새로 여는 페이지에만 넣어 준다.
 async function refreshTabs() {
-  const [{ js }] = chrome.runtime.getManifest().content_scripts;
-  for (const { id } of await chrome.tabs.query({ url: ['http://*/*', 'https://*/*'], discarded: false })) {
+  const [{ js }, gmail] = chrome.runtime.getManifest().content_scripts;
+  for (const { id, url } of await chrome.tabs.query({ url: ['http://*/*', 'https://*/*'], discarded: false })) {
     const inject = (details) => chrome.scripting.executeScript({ injectImmediately: true, ...details });
     try {
       const frames = await inject({ target: { tabId: id, allFrames: true }, func: () => Boolean(globalThis.VisorPopup) });
       const frameIds = frames.filter((f) => f.result === false).map((f) => f.frameId); // 이미 있으면 두 번 넣지 않는다
       if (frameIds.length) await inject({ target: { tabId: id, frameIds }, files: js });
+      if (url.startsWith('https://mail.google.com/mail/')) await inject({ target: { tabId: id }, files: gmail.js }); // 스스로 두 번 실행을 막는다
     } catch {
       // 웹스토어처럼 넣을 수 없는 페이지
     }
@@ -117,6 +119,7 @@ onChange('settings', syncAlarm);
 get('settings').then(syncAlarm);
 
 initReminders(); // 리마인더 (F22)
+initMailAlert(); // 새 메일 알림 (F27)
 initWeekly(); // 주간 리포트 (F26)
 initTabHistory(); // 탭 세션 (F25)
 initChangelog(); // 변경 로그 (F4)
@@ -164,6 +167,7 @@ async function summarizeAnywhere(message, sender) {
 }
 
 const HANDLERS = {
+  ...MAIL_HANDLERS,
   prepare,
   aiBanReason: ({ url }) => aiBanReason(url),
   summarize: summarizeAnywhere,

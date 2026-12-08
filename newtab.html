@@ -9,6 +9,7 @@
     <script defer src="js/voice.js"></script>
     <script defer src="content/ai-guard.js"></script>
     <script defer src="content/popup.js"></script>
+    <script defer src="content/mail-card.js"></script>
     <script type="module" src="js/main.js"></script>
   </head>
   <body class="hud">
@@ -28,10 +29,15 @@
         </div>
         <div id="vital-meter" class="meter" aria-hidden="true" hidden></div>
         <button id="vital-set-limit" type="button" hidden>하루 한도 설정하기</button>
+        <button id="vital-google" type="button" class="danger" hidden>Google 다시 연결 필요</button>
         <p id="vital-warning" class="error-text" role="status"></p>
         <div class="vital">
           <span class="vital-name">Vault 문서</span>
           <span class="vital-value"><b id="vital-docs">–</b> <span id="vital-docs-diff" class="diff" role="img"></span></span>
+        </div>
+        <div id="vital-mail-row" class="vital" hidden>
+          <span class="vital-name">안 읽은 메일</span>
+          <span class="vital-value"><b id="vital-mail">–</b></span>
         </div>
         <div class="dial">
           <svg class="gear" viewBox="0 0 100 100" aria-hidden="true">
