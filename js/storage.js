@@ -46,6 +46,7 @@ const DEFAULTS = {
     },
     // 새 메일 알림. 방해 금지 시간은 둘 다 적었을 때만 쓴다
     mail: { enabled: false, speak: false, quietFrom: '', quietTo: '' },
+    downloadAlert: true, // 다운로드가 끝나면 알린다
     rhythm: { brief: '07:00', plan: '09:00', close: '19:00', weekly: '19:00' }, // weekly는 일요일에만
     lastWeekly: '', // 주간 리포트를 자동으로 만든 날짜
   },

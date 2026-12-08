@@ -327,6 +327,12 @@ for (const input of document.querySelectorAll('[data-mail]')) {
   });
 }
 
+// ── 다운로드 알림 ──
+$('#download-alert').addEventListener('change', async (e) => {
+  await updateSettings({ downloadAlert: e.target.checked });
+  flashSaved();
+});
+
 // ── 하루 리듬 ──
 for (const input of document.querySelectorAll('[data-rhythm]')) {
   const name = input.dataset.rhythm;
@@ -440,6 +446,7 @@ function fillForm(s) {
   $('#call-name').value = s.callName;
   cityInput.value = s.city;
   $('#auto-read').checked = s.autoRead;
+  $('#download-alert').checked = s.downloadAlert;
   voiceName = s.voiceName;
   renderVoices();
   for (const input of document.querySelectorAll('[data-rhythm]')) input.value = s.rhythm[input.dataset.rhythm];

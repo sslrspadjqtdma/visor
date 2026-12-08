@@ -1,11 +1,13 @@
 // F27 새 메일 알림 (서비스 워커): Gmail 탭(content/gmail-watch.js)이 알려 온 새 메일을 카드·크롬 알림·음성으로 알린다.
 // 메일 내용은 저장하지 않고 Gemini·텔레그램·백업으로 보내지 않는다. 안 읽은 수만 크롬을 끌 때까지 남긴다(storage.session).
 import { get, onChange } from './storage.js';
+import { activeTab, clock, isQuiet, showCard } from './hud-alert.js';
 import { speak } from './reminder-alarm.js';
 
 const GMAIL = 'https://mail.google.com/mail/';
 const KEY = 'mail'; // { 계정 번호: { tabId, unread } }
 const PREFIX = 'mail:';
+const MAX_LINES = 3;
 
 const isGmail = (url) => url?.startsWith(GMAIL) ?? false;
 const isFrom = (sender) => sender.frameId === 0 && isGmail(sender.url);
@@ -57,50 +59,23 @@ async function openMail(account) {
 
 // ── 알리기 ──
 
-// 방해 금지 시간인지. 22:00~07:00처럼 자정을 넘길 수 있다.
-export function isQuiet({ quietFrom, quietTo }, time) {
-  if (!quietFrom || !quietTo || quietFrom === quietTo) return false;
-  return quietFrom < quietTo ? time >= quietFrom && time < quietTo : time >= quietFrom || time < quietTo;
-}
-
-// 보고 있는 웹페이지에 카드를 띄운다. 넣을 수 없는 페이지면 오류를 던진다.
-async function showOnTab(tabId, mail) {
-  const target = { tabId, frameIds: [0] };
-  const inject = (details) => chrome.scripting.executeScript({ target, injectImmediately: true, ...details });
-  const [{ result: ready }] = await inject({ func: () => Boolean(globalThis.VisorPopup) });
-  if (!ready) throw new Error('VISOR가 없는 탭');
-  const css = await (await fetch(chrome.runtime.getURL('content/popup.css'))).text();
-  await inject({ files: ['content/mail-card.js'] });
-  await inject({ func: (text, data) => globalThis.VisorMailCard.show(text, data), args: [css, mail] });
-}
-
-function notify({ account, count, items, time }) {
+// 한 통이 아니거나 내용을 읽지 못했으면 수를 앞세운다.
+async function alertMail({ account, count, items }, settings) {
+  if (isGmail((await activeTab())?.url)) return; // 이미 Gmail을 보고 있다
+  const title = 'INCOMING MAIL';
   const one = count === 1 && items[0];
-  return chrome.notifications.create(PREFIX + account, {
-    type: 'basic',
-    iconUrl: chrome.runtime.getURL('assets/icons/visor-128.png'),
-    title: one ? one.from : `새 메일 ${count}통`,
-    message: one ? one.subject : `INCOMING MAIL · ${time}`,
-  });
-}
-
-async function isVisorTab(tabId) {
-  const tabs = await chrome.runtime.getContexts({ contextTypes: ['TAB'], documentUrls: [chrome.runtime.getURL('newtab.html')] });
-  return tabs.some((t) => t.tabId === tabId);
-}
-
-async function alertMail(mail, settings) {
-  const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
-  if (isGmail(tab?.url)) return; // 이미 Gmail을 보고 있다
-  chrome.runtime.sendMessage({ type: 'mail-card', mail }).catch(() => {}); // 새 탭과 사이드 패널. 없으면 받는 곳이 없다
-  if (!tab) await notify(mail);
-  else if (!(await isVisorTab(tab.id))) await showOnTab(tab.id, mail).catch(() => notify(mail));
+  const heading = one ? one.from : `새 메일 ${count}통`;
+  const lines = one ? [one.subject] : items.slice(0, MAX_LINES).map((i) => `${i.from} · ${i.subject}`);
+  const buttons = [{ label: '열기', type: 'openMail', data: { account } }];
+  await showCard(
+    { title, time: clock(), heading, lines, buttons },
+    { id: PREFIX + account, title: heading, message: one ? one.subject : `${title} · ${clock()}` },
+  );
 
   if (!settings.mail.speak) return;
-  const { count, items } = mail;
   const plain = count > 1 ? `새 메일 ${count}통이 왔어요.` : '새 메일이 왔어요.';
   // 보낸 사람이 밖으로 나가지 않게 PC에 설치된 목소리로만 읽는다.
-  await speak(count === 1 && items.length ? `${items[0].from}님의 메일이 왔어요.` : plain, settings.voiceName, { localOnly: true, plain });
+  await speak(one ? `${one.from}님의 메일이 왔어요.` : plain, settings.voiceName, { localOnly: true, plain });
 }
 
 // ── 메시지 ──
@@ -117,10 +92,9 @@ export const MAIL_HANDLERS = {
     if (!isFrom(sender) || !Number.isInteger(count) || count < 1) return;
     const settings = await get('settings');
     if (!settings.mail.enabled || !(await claim(account, sender.tab.id))) return;
-    const time = new Date().toTimeString().slice(0, 5);
-    if (isQuiet(settings.mail, time)) return;
+    if (isQuiet(settings.mail, clock())) return;
     const list = (Array.isArray(items) ? items : []).map((i) => ({ from: clean(i?.from, 60), subject: clean(i?.subject, 120) }));
-    await alertMail({ account, count, items: list.filter((i) => i.from && i.subject), time }, settings);
+    await alertMail({ account, count, items: list.filter((i) => i.from && i.subject) }, settings);
   },
 
   openMail: ({ account }) => /^\d+$/.test(account) && openMail(account),

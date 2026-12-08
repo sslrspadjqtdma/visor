@@ -10,6 +10,7 @@ import { saveWord } from './js/words.js';
 import { check, docText, sendToPhone } from './js/telegram.js';
 import { recordRate } from './js/vitals-data.js';
 import { initChangelog } from './js/changelog.js';
+import { DOWNLOAD_HANDLERS, initDownloadAlert } from './js/download-alert.js';
 import { initMailAlert, MAIL_HANDLERS } from './js/mail-alert.js';
 import { initWeekly } from './js/weekly-alarm.js';
 import { initReminders } from './js/reminder-alarm.js';
@@ -120,6 +121,7 @@ get('settings').then(syncAlarm);
 
 initReminders(); // 리마인더 (F22)
 initMailAlert(); // 새 메일 알림 (F27)
+initDownloadAlert(); // 다운로드 알림 (F28)
 initWeekly(); // 주간 리포트 (F26)
 initTabHistory(); // 탭 세션 (F25)
 initChangelog(); // 변경 로그 (F4)
@@ -168,6 +170,7 @@ async function summarizeAnywhere(message, sender) {
 
 const HANDLERS = {
   ...MAIL_HANDLERS,
+  ...DOWNLOAD_HANDLERS,
   prepare,
   aiBanReason: ({ url }) => aiBanReason(url),
   summarize: summarizeAnywhere,
