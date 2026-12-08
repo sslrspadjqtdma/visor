@@ -1,5 +1,6 @@
 // F19 사이드 패널의 요약·번역(F23) 결과: V 버튼으로 고르거나 끌어다 놓은 글을 요약해 보여 주고 읽는다. 페이지를 옮겨도 남는다.
 import { resultDoc } from './summary-doc.js';
+import { saveMemo } from './memo.js';
 import { saveDoc } from './vault.js';
 import { docText } from './telegram.js';
 import { phoneButton } from './phone-button.js';
@@ -42,11 +43,27 @@ function close() {
   onClosed();
 }
 
+// F29 고른 글을 AI 없이 출처와 함께 메모로 저장한다.
+function memoButton({ text, url }) {
+  const memo = button('메모', async () => {
+    memo.disabled = true;
+    try {
+      await saveMemo({ text, url });
+      memo.textContent = '메모됨';
+    } catch (e) {
+      console.error(e);
+      memo.textContent = '다시 시도';
+      memo.disabled = false;
+    }
+  });
+  return memo;
+}
+
 function showError({ kind, message }, page) {
   const buttons = [];
   if (kind === 'retry') buttons.push(button('다시 시도', () => run(page)));
   if (kind === 'key') buttons.push(button('설정 열기', () => chrome.runtime.openOptionsPage()));
-  show([el('p', { textContent: message })], [...buttons, button('닫기', close)], { error: true });
+  show([el('p', { textContent: message })], [...buttons, memoButton(page), button('닫기', close)], { error: true });
 }
 
 function saveButton(doc) {
@@ -107,7 +124,7 @@ async function showResult(page, data) {
   const id = turn;
   const source = url ? new URL(url).hostname || url : '';
   const sourceLine = el('p', { className: 'hint', textContent: `출처: ${source || '없음'}` });
-  if (mode === 'word') return show([...contents(mode, data, url), sourceLine], [button('닫기', close)]);
+  if (mode === 'word') return show([...contents(mode, data, url), sourceLine], [memoButton(page), button('닫기', close)]);
 
   const doc = resultDoc({ ...data, mode, title: title || source || '드래그한 글', url });
   const speech = mode === 'translate' ? data.translation : data.lines.join('\n');
@@ -139,7 +156,7 @@ async function showResult(page, data) {
       sourceLine,
       hint,
     ],
-    [play, stop, saveButton(doc), other, phoneButton(docText(doc)), button('닫기', close)],
+    [play, stop, saveButton(doc), memoButton(page), other, phoneButton(docText(doc)), button('닫기', close)],
   );
 
   const voice = await findVoice();

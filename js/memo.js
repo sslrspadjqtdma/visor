@@ -1,0 +1,42 @@
+// F29 빠른 메모: 글을 그대로 Vault에 type memo로 저장한다. AI를 쓰지 않는다. 화면을 쓰지 않아 새 탭·폰·V 버튼이 함께 쓴다.
+import { listDocs, saveDoc } from './vault.js';
+import { dateKey } from './utils.js';
+
+const MAX_TEXT = 15000;
+const PREFIX = /^메모\s*[:：]\s*/;
+const ASK = /\s*메모(?:로|에)?\s*(?:좀\s*)?(?:해|남겨|적어|저장해|추가해)(?:\s*(?:줘|주세요|줄래|둬|놔))?요?\s*[.!?~]*$/; // '~ 메모해줘'
+
+// '메모:'로 시작하면 라우터를 거치지 않고 저장한다.
+export const isMemo = (text) => PREFIX.test(text);
+
+// 메모할 내용. args는 라우터가 읽은 { text }로, 입력한 글자 그대로일 때만 쓴다.
+function readMemo(text, args) {
+  if (isMemo(text)) return text.replace(PREFIX, '').trim();
+  const picked = typeof args?.text === 'string' ? args.text.trim() : '';
+  return picked && text.includes(picked) ? picked : text.replace(ASK, '').trim();
+}
+
+// url은 글을 고른 페이지. 저장한 파일 이름을 돌려준다.
+export function saveMemo({ text, url = '' }) {
+  const body = text.trim().slice(0, MAX_TEXT);
+  const source = /^https?:/.test(url) ? url : '';
+  return saveDoc({
+    type: 'memo',
+    title: body,
+    summary: source ? new URL(source).hostname : '',
+    source,
+    body: source ? `${body}\n\n## 출처\n${source}` : body,
+  });
+}
+
+// memo 스킬 → { message, title, file, speech } 또는 { message, error }
+export async function runMemo(text, args) {
+  const memo = readMemo(text, args);
+  if (!memo) return { message: '메모할 내용을 함께 적어 주세요. 예: 메모: 우유 사기', error: true };
+  const file = await saveMemo({ text: memo });
+  return { message: `메모했어요.\n${memo}`, title: memo, file, speech: '메모했어요.' };
+}
+
+export async function countMemos(day = dateKey()) {
+  return (await listDocs()).filter((doc) => doc.type === 'memo' && doc.created.slice(0, 10) === day).length;
+}

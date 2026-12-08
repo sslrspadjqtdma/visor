@@ -4,6 +4,7 @@ import { addSchedules, answerQuestion, searchVault, tellWeather } from './skills
 import { tellFx } from './fx.js';
 import { feedReply, tellFeed } from './feeds.js';
 import { remindReply, runRemind } from './reminders.js';
+import { isMemo, runMemo } from './memo.js';
 import { docText } from './telegram.js';
 import { ROUTINES } from './routines.js';
 
@@ -17,6 +18,7 @@ export const HELP = [
   '- 오늘 뉴스 알려줘',
   '- 30분 뒤 물 마시라고 알려줘',
   '- 지난주 계획 보여줘',
+  '- 메모: 우유 사기',
   'PC의 크롬이 켜져 있을 때 1분 안에 답해요. 꺼져 있으면 켰을 때 처리해요(24시간 안).',
 ].join('\n');
 
@@ -51,6 +53,7 @@ const SKILLS = {
   feed: async (text, signal) => feedReply(await tellFeed(text, signal)),
   remind: async (text, signal, sentAt) => remindReply(await runRemind(text, signal, sentAt)),
   fx: async (text, signal, sentAt, args) => (await tellFx(text, signal, args)).message,
+  memo: async (text, signal, sentAt, args) => (await runMemo(text, args)).message,
   session: async () => '폰에서는 탭 세션을 쓸 수 없어요. PC에서 실행해 주세요.',
   open: async () => '폰에서는 사이트 열기를 쓸 수 없어요. PC에서 실행해 주세요.',
   brief: routine('brief'),
@@ -66,7 +69,7 @@ export async function runPhoneCommand(text, sentAt) {
   if (/^\/(start|help)(\s|@|$)/.test(text)) return HELP;
   const signal = noCancel();
   try {
-    const { skill, args } = await pickSkill(text, signal);
+    const { skill, args } = isMemo(text) ? { skill: 'memo' } : await pickSkill(text, signal);
     return await SKILLS[skill](text, signal, sentAt, args);
   } catch (e) {
     if (!e.kind) console.error(e);

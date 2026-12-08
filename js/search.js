@@ -3,6 +3,7 @@ import { get, updateSettings } from './storage.js';
 import { showResponse, hideResponse } from './response.js';
 import { runCommand, runAction } from './actions.js';
 import { searchWeb } from './sites.js';
+import { isMemo } from './memo.js';
 import { saveDoc } from './vault.js';
 import { setLatest } from './vault-feed.js';
 import { startRun, lightSkill, pulse, flashError } from './hud.js';
@@ -161,10 +162,10 @@ async function submit(e) {
 
   if (mode === 'GOOGLE') return searchWeb(query);
 
+  const skill = isMemo(query) ? 'memo' : chosen; // '메모:'는 AI 없이 바로 저장한다
   const { geminiKey } = await get('settings');
-  if (!geminiKey) return showKeyNotice();
+  if (!geminiKey && !isMemo(query)) return showKeyNotice();
   input.select(); // 바로 다음 질문을 칠 수 있게
-  const skill = chosen;
   unchoose();
   const task = skill
     ? (signal, onSkill) => runAction(skill, query, signal, onSkill)

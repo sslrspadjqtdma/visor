@@ -79,7 +79,7 @@ function docRow(doc) {
 function render() {
   const rows = docs.slice(0, recent).map(docRow);
   // 저장한 결과는 아래 목록에 있으므로 따로 보여 주지 않는다.
-  if (latest && !docs.some((doc) => doc.file === latest.file)) {
+  if (latest && !latest.file) {
     const { skill, title, summary, reopen } = latest;
     rows.unshift(row({ key: 'latest', label: `방금 ${skill}`, title, summary, onOpen: reopen }));
   }

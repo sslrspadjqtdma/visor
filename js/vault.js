@@ -44,6 +44,10 @@ export async function saveDoc({ daily = false, type, slug = type, name = '', tit
   return list.at(-1).file;
 }
 
+export function deleteDoc({ file, created }) {
+  return update('vault', (list) => list.filter((doc) => doc.file !== file || doc.created !== created));
+}
+
 // 낱말이 제목이나 태그에 있는지 볼 때 띄어쓰기와 대소문자는 무시한다.
 const flat = (text) => text.toLowerCase().replace(/\s+/g, '');
 
