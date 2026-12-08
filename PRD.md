@@ -107,6 +107,7 @@ MVP는 Brain(스킬), Memory(Vault), Voice(음성 출력), Face(HUD) 네 층으�
 | fx | 환율·통화 변환을 묻는 문장 ("100달러 원화로", "엔화 환율") | 기준 환율로 계산한 금액 + 기준 날짜 | 저장 안 함 | P1 |
 | session | 지금 보고 있는 탭을 세션에 저장하거나 저장한 탭 묶음을 다시 열라는 문장 ("지금 탭 저장해줘", "과제 세션 열어줘") | 저장 확인 또는 탭 다시 열기 | 세션 목록에만 저장 | P1 |
 | weekly | 이번 주 돌아보기·주간 정리 요청 ("이번 주 리포트") | 완료·미완료·미룬 일, Vault 저장 수 | 날짜-weekly.md | P1 |
+| memo | 메모를 남기라는 문장 ("~ 메모해줘"). '메모:'로 시작하면 라우터를 거치지 않는다 | 입력한 내용을 그대로 저장, 확인 메시지 | Vault에 type memo로 바로 저장 | 2차 P0 |
 
 brief·plan·close는 실행 때 오늘 일정과 최근 결과물 3개를 맥락으로 함께 보낸다. 예를 들어 close는 오늘 plan과 비교해 무엇을 끝냈는지 정리한다.
 
@@ -225,7 +226,7 @@ AI 응답 영역(F21)은 하단 바 바로 위에 카드로 뜬다.
 | 항목 | 결정 |
 | --- | --- |
 | 새 탭 교체 | `"chrome_url_overrides": { "newtab": "newtab.html" }` |
-| 권한 | `storage`, `unlimitedStorage`, `favicon`, sidePanel, alarms, search, notifications / host_permissions: `https://generativelanguage.googleapis.com/*`, <all_urls> (드래그 요약·텔레그램 api.telegram.org 포함) |
+| 권한 | `storage`, `unlimitedStorage`, `favicon`, sidePanel, alarms, search, notifications, (2차) downloads, downloads.open / host_permissions: `https://generativelanguage.googleapis.com/*`, <all_urls> (드래그 요약·텔레그램 api.telegram.org 포함) |
 | 데이터 저장 | `chrome.storage.local`: 일정, 즐겨찾기, 설정, API 키, 텔레그램 토큰, Vault 문서, 변경 로그, 요약 캐시(24시간). 동기화 스위치를 켜면 Gemini·날씨·텔레그램 키만 chrome.storage.sync에 저장해 같은 구글 계정의 다른 PC 크롬으로 따라간다. PC마다 확장 ID가 같아야 동기화되므로 manifest에 고정 key를 넣는다 |
 | 스킬 정의 | `skills/<이름>/SKILL.md` 파일. frontmatter의 name·description은 라우터가, 본문은 실행 단계가 읽는다 (원문의 Progressive Disclosure) |
 | AI 호출 | Gemini REST API(`generateContent`) 직접 호출. 1차: 라우터(스킬 고르기), 2차: 고른 스킬 실행. 모델명은 설정 상수로 분리 |
@@ -292,6 +293,7 @@ visor/
 │  ├─ fx/SKILL.md
 │  ├─ session/SKILL.md
 │  ├─ weekly/SKILL.md
+│  ├─ memo/SKILL.md        # (2차) 빠른 메모
 │  └─ vault/SKILL.md
 ├─ js/
 │  ├─ main.js        # 초기화, 시계, 이벤트 연결
@@ -308,6 +310,8 @@ visor/
 ├─ background.js           # 서비스 워커: 콘텐츠 스크립트의 요약 요청을 받아 Gemini 호출
 ├─ content/
 │  ├─ select-summary.js    # 글 선택 → V 버튼 → 팝업 → TTS → 저장 선택
+│  ├─ gmail-watch.js       # (2차) Gmail 탭에서 새 메일 감지
+│  ├─ mail-card.js         # (2차) 메일·다운로드 HUD 알림 카드
 │  ├─ ai-guard.js          # AI 이용 금지 사이트 판별(내장 목록 + meta + tdmrep.json)
 │  └─ popup.css            # Shadow DOM 안에서만 쓰는 HUD 스타일
 ├─ lib/readability.js      # 링크 본문 추출
@@ -380,7 +384,7 @@ P0가 늦어지면 Mark-VII 애니메이션 범위를 줄여 19일 시연 준비
 
 | 단계 | 추가 기능 | 필요한 것 |
 | --- | --- | --- |
-| 2차 | Gmail 새 메일 HUD 알림(F27). 나 혼자 쓰는 용도 기준 | Gmail 탭 콘텐츠 스크립트(추가 권한 없음), Google Cloud·OAuth 사용 안 함 |
+| 2차 | Gmail 새 메일 HUD 알림(F27), 다운로드 완료 HUD 알림(F28), 빠른 메모(F29). 나 혼자 쓰는 용도 기준 | Gmail 탭 콘텐츠 스크립트(추가 권한 없음), Google Cloud·OAuth 사용 안 함 |
 | 3차 | Obsidian Vault 폴더 직접 연결(raw/ wiki/ outputs/ 구조로 저장), 단어 복습 퀴즈, 집중 타이머, metrics·trends 스킬, 요약·결과물 Notion 저장 | File System Access API, 데이터 출처 API, Notion API |
 | 4차 | 로컬 서버 + Claude Code 스킬 실행, PC가 꺼져 있어도 동작하는 텔레그램 봇, 모바일 웹 | 마스터 플랜 5장의 FastAPI 구성 |
 
@@ -393,8 +397,10 @@ P0가 늦어지면 Mark-VII 애니메이션 범위를 줄여 19일 시연 준비
 | ID | 영역 | 기능 | 설명 | 우선순위 |
 | --- | --- | --- | --- | --- |
 | F27 | Face | Gmail 새 메일 HUD 알림 | 감지: mail.google.com 콘텐츠 스크립트가 탭 제목의 안 읽은 수와 받은편지함 목록을 지켜보다가, 안 읽은 메일이 늘면 새로 생긴 줄의 보낸 사람·제목을 읽어 background로 보낸다(Gmail 탭이 열려 있어야 함, 고정 탭 권장). 표시: 지금 보고 있는 탭 오른쪽 위에 VISOR HUD와 같은 디자인의 알림 카드(Shadow DOM, 어두운 남색 + 하늘색 테두리 빛, 'INCOMING MAIL' 제목, 보낸 사람·제목·시각, [열기] [닫기])를 띄운다. 새 탭 HUD와 사이드 패널이 열려 있으면 그 안에도 같은 카드를 띄운다. 여러 통이 한꺼번에 오면 '새 메일 3통' 한 장으로 묶는다. 8초 뒤 저절로 닫히고 마우스를 올리면 유지. [열기]는 Gmail 탭으로 이동한다. 카드를 띄울 수 없는 탭(chrome:// 등)이면 크롬 기본 알림으로 대신하고, 지금 보고 있는 탭이 Gmail이면 띄우지 않는다. 설정: 켜기/끄기(기본 꺼짐), 보낸 사람 읽어 주기(TTS, 기본 꺼짐), 방해 금지 시간. 바이탈에 안 읽은 메일 수 표시. 메일 정보는 내 PC 안에서만 쓰고 Gemini·텔레그램·백업으로 보내지 않는다. Gmail 화면 구조가 바뀌면 보낸 사람·제목 대신 '새 메일 N통'만 보여 준다. Gmail 자체 데스크톱 알림은 꺼서 알림이 두 번 뜨지 않게 안내한다 | 2차 P0 |
+| F28 | Face | 다운로드 완료 HUD 알림 | chrome.downloads.onChanged로 다운로드가 끝나면 F27과 같은 VISOR 알림 카드('DOWNLOAD COMPLETE', 파일 이름·크기·시각, [열기] [폴더 보기] [닫기])를 지금 보고 있는 탭과 새 탭 HUD·사이드 패널에 띄운다. 실패·중단되면 'DOWNLOAD FAILED' 카드(자동으로 닫지 않음). 짧은 시간에 여러 개가 끝나면 '다운로드 3개 완료' 한 장으로 묶는다. VISOR가 직접 내보낸 파일(백업·.md)은 알리지 않는다. 설정: 켜기/끄기(기본 켜짐), 방해 금지 시간은 F27과 같이 쓴다. 권한: downloads, downloads.open | 2차 P0 |
+| F29 | Memory | 빠른 메모 | memo 스킬. AI CMD나 텔레그램에서 '메모:'로 시작하면 라우터·Gemini를 거치지 않고 바로 Vault에 type memo로 저장한다(AI 호출 0). "~ 메모해줘"처럼 말하면 라우터가 memo를 고른다. V 버튼 팝업과 SUMMARY 칸에 [메모] 버튼을 두어 선택한 글을 출처 URL과 함께 메모로 저장한다(AI를 쓰지 않으므로 ai-guard 차단 대상이 아니며, 개인 기록용). 메모는 VAULT FEED에 바로 보이고 "메모 보여줘"(vault 스킬)로 찾고 지운다. brief·weekly가 오늘·이번 주 메모 수를 포함한다. JSON 백업에 포함 | 2차 P0 |
 
-순서: F27. 캘린더 연동은 넣지 않는다(일정은 VISOR 안에서만 관리한다). 1차 완성본은 v1.0 태그로 남기고 2차는 feature/roadmap-2 브랜치에서 작업한다.
+순서: F27 → F28 → F29. 캘린더 연동은 넣지 않는다(일정은 VISOR 안에서만 관리한다). 1차 완성본은 v1.0 태그로 남기고 2차는 feature/roadmap-2 브랜치에서 작업한다.
 
 ## 완료 기준과 개발 단계
 
