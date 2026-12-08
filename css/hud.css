@@ -15,18 +15,50 @@
 /* 공통 (새 탭 + 설정 화면) */
 :root {
   color-scheme: dark;
-  --bg: #03080e;
-  --panel: #07131f;
-  --line: #1d4a66;
-  --cyan: #38bdf8;
-  --red: #f87171;
+
+  /* 색: 바꿀 때는 여기만 고친다. -rgb는 투명도를 섞어 쓰는 원본 값 */
+  --cyan-rgb: 56 189 248;
+  --red-rgb: 248 113 113;
+  --bg-rgb: 3 8 14;
+  --panel-rgb: 7 19 31;
+  --black-rgb: 0 0 0;
+  --fringe-warm-rgb: 255 64 129; /* 색수차 오른쪽 */
+  --fringe-cool-rgb: 64 128 255; /* 색수차 왼쪽 */
+  --cyan: rgb(var(--cyan-rgb));
+  --red: rgb(var(--red-rgb));
+  --red-soft: #fca5a5;
+  --green: #4ade80;
+  --white: #fff;
   --text: #e2f3fd;
   --muted: #93b5c9;
+  --bg: rgb(var(--bg-rgb));
+  --bg-glow: #0d3f63;
+  --panel: rgb(var(--panel-rgb));
+  --field: #050d16;
+  --track: #12344a;
+  --drop: #0c2a40;
+  --line: #1d4a66;
+
+  /* 홀로그램 */
+  --glass: linear-gradient(135deg, rgb(var(--cyan-rgb) / 9%), transparent 45%), rgb(var(--panel-rgb) / 52%);
+  --grid: rgb(var(--cyan-rgb) / 7%);
+  --glass-solid: rgb(var(--panel-rgb) / 90%); /* 글자 위에 뜨는 카드 */
+  --glass-blur: blur(10px) saturate(130%);
+  --frame: rgb(var(--cyan-rgb) / 22%);
+  --frame-red: rgb(var(--red-rgb) / 30%);
+  --scanline: rgb(var(--cyan-rgb) / 7%);
+  --fringe: 75%; /* 색수차 진하기 */
+  --vignette: rgb(var(--black-rgb) / 80%);
+  --glow: 0 0 22px rgb(var(--cyan-rgb) / 26%), inset 0 0 24px rgb(var(--cyan-rgb) / 6%);
+  --glow-red: 0 0 22px rgb(var(--red-rgb) / 26%), inset 0 0 24px rgb(var(--red-rgb) / 6%);
+  --holo-text-small: 1px 0 rgb(var(--fringe-warm-rgb) / 30%), -1px 0 rgb(var(--fringe-cool-rgb) / 30%), 0 0 8px rgb(var(--cyan-rgb) / 35%);
+  --holo-text:
+    1px 0 rgb(var(--fringe-warm-rgb) / var(--fringe)), -1px 0 rgb(var(--fringe-cool-rgb) / var(--fringe)),
+    0 0 10px color-mix(in srgb, currentcolor 55%, transparent);
+
   --font: 'Pretendard', 'Malgun Gothic', system-ui, sans-serif;
   --font-hud: 'Orbitron', var(--font); /* 영문·숫자는 Orbitron, 한글은 Pretendard */
   --font-term: 'Consolas', 'D2Coding', 'Malgun Gothic', monospace;
-  --glow: 0 0 14px rgb(56 189 248 / 18%), inset 0 0 24px rgb(56 189 248 / 5%);
-  --glow-red: 0 0 14px rgb(248 113 113 / 25%), inset 0 0 24px rgb(248 113 113 / 6%);
 }
 
 *,
@@ -41,7 +73,11 @@
 
 body {
   margin: 0;
-  background: var(--bg);
+  background:
+    linear-gradient(var(--grid) 1px, transparent 1px) 0 0 / 40px 40px fixed,
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px) 0 0 / 40px 40px fixed,
+    radial-gradient(ellipse 75% 80% at 50% 42%, var(--bg-glow), transparent) fixed,
+    var(--bg);
   color: var(--text);
   font: 15px/1.5 var(--font);
 }
@@ -73,7 +109,7 @@ button {
   padding: 8px 10px;
   border: 1px solid var(--line);
   border-radius: 4px;
-  background: #050d16;
+  background: var(--field);
   color: inherit;
   font: inherit;
 }
@@ -145,9 +181,86 @@ button.danger {
 
 .panel {
   padding: 16px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--panel);
+}
+
+/* 홀로그램 유리 + 모서리 꺾쇠. ::after를 이미 쓰는 패널이 있어 꺾쇠는 배경 그림으로 그린다 */
+.panel,
+dialog,
+#response {
+  --bracket: var(--cyan);
+  --glass-fill: var(--glass);
+  border: 1px solid var(--frame);
+  border-radius: 2px;
+  background:
+    linear-gradient(var(--bracket) 0 0) 0 0 / 18px 3px no-repeat border-box,
+    linear-gradient(var(--bracket) 0 0) 0 0 / 3px 18px no-repeat border-box,
+    linear-gradient(var(--bracket) 0 0) 100% 0 / 18px 3px no-repeat border-box,
+    linear-gradient(var(--bracket) 0 0) 100% 0 / 3px 18px no-repeat border-box,
+    linear-gradient(var(--bracket) 0 0) 0 100% / 18px 3px no-repeat border-box,
+    linear-gradient(var(--bracket) 0 0) 0 100% / 3px 18px no-repeat border-box,
+    linear-gradient(var(--bracket) 0 0) 100% 100% / 18px 3px no-repeat border-box,
+    linear-gradient(var(--bracket) 0 0) 100% 100% / 3px 18px no-repeat border-box,
+    var(--glass-fill);
+  box-shadow: var(--glow);
+  backdrop-filter: var(--glass-blur);
+}
+
+dialog,
+#response {
+  --glass-fill: var(--glass-solid);
+}
+
+.panel.alert,
+.vitals.warn,
+#summary.error,
+#response.error {
+  --bracket: var(--red);
+}
+
+/* 화면: 비네트는 패널 뒤에, 옅은 주사선은 맨 위에 */
+html::before,
+html::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+
+html::before {
+  z-index: -1;
+  background: radial-gradient(ellipse at center, transparent 50%, var(--vignette));
+}
+
+html::after {
+  z-index: 15;
+  background: repeating-linear-gradient(var(--scanline) 0 1px, transparent 1px 3px);
+}
+
+/* 제목·숫자만 빛나게 한다. 본문 글자는 그대로 둔다 */
+h1,
+h2,
+.core-title,
+#clock,
+#date,
+#vital-rate,
+#vital-todo,
+.vital-value b,
+.feed-item .when {
+  text-shadow: var(--holo-text);
+}
+
+/* 작은 글자는 획 사이가 메워지지 않게 색수차만 옅게 */
+#date,
+#vital-todo,
+#shortcut-count,
+.vital-value b,
+.feed-item .when,
+.dial.standby #vital-rate {
+  text-shadow: var(--holo-text-small);
+}
+
+.feed-item.done .when {
+  text-shadow: none;
 }
 
 /* 새 탭: 3단 + 하단 바 */
@@ -161,29 +274,13 @@ button.danger {
   height: 100vh;
   padding: 20px;
   overflow: hidden;
-  background:
-    linear-gradient(rgb(56 189 248 / 4%) 1px, transparent 1px) 0 0 / 40px 40px,
-    linear-gradient(90deg, rgb(56 189 248 / 4%) 1px, transparent 1px) 0 0 / 40px 40px,
-    radial-gradient(circle at 48% 36%, #071a2b, transparent 60%),
-    var(--bg);
-}
-
-/* 스캔라인: 글자를 가리지 않게 패널 뒤에 깐다 */
-.hud::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  background: repeating-linear-gradient(transparent 0 2px, rgb(0 0 0 / 14%) 2px 4px);
-  pointer-events: none;
 }
 
 .hud > .panel {
+  position: relative;
   display: flex;
   flex-direction: column;
   min-height: 0;
-  background: rgb(7 19 31 / 80%);
-  box-shadow: var(--glow);
 }
 
 .vitals {
@@ -208,7 +305,7 @@ button.danger {
 }
 
 .hud > .panel.alert {
-  border-color: var(--red);
+  border-color: var(--frame-red);
   box-shadow: var(--glow-red);
 }
 
@@ -261,7 +358,7 @@ button.danger {
 #deck button.lit {
   border-color: var(--cyan);
   background: var(--cyan);
-  box-shadow: 0 0 16px rgb(56 189 248 / 70%);
+  box-shadow: 0 0 16px rgb(var(--cyan-rgb) / 70%);
   color: var(--bg);
 }
 
@@ -303,7 +400,7 @@ button.danger {
 }
 
 .feed-open:hover {
-  background: rgb(56 189 248 / 10%);
+  background: rgb(var(--cyan-rgb) / 10%);
 }
 
 .feed-label {
@@ -321,7 +418,7 @@ button.danger {
 .feed-open .title {
   flex: 0 1 auto;
   max-width: 60%;
-  color: #fff;
+  color: var(--white);
 }
 
 .feed-open .hint {
@@ -372,6 +469,7 @@ button.danger {
 
 .vital-value b {
   font-size: 18px;
+  font-weight: 600;
 }
 
 .vital-value small,
@@ -409,7 +507,7 @@ button.danger {
   position: relative;
   height: 6px;
   border-radius: 3px;
-  background: #12344a;
+  background: var(--track);
 }
 
 .meter::before {
@@ -428,7 +526,7 @@ button.danger {
   bottom: -2px;
   left: calc(var(--mark, 0) * 100% - 1px);
   width: 2px;
-  background: #fff;
+  background: var(--white);
 }
 
 .meter.warn::before {
@@ -441,7 +539,7 @@ button.danger {
 }
 
 .hud > .vitals.warn {
-  border-color: var(--red);
+  border-color: var(--frame-red);
   box-shadow: var(--glow-red);
 }
 
@@ -483,7 +581,7 @@ button.danger {
 }
 
 .pie .track {
-  stroke: #12344a;
+  stroke: var(--track);
 }
 
 .pie .fill {
@@ -497,7 +595,7 @@ button.danger {
 
 .gear {
   fill: none;
-  stroke: #fff;
+  stroke: var(--white);
   opacity: 0.6;
 }
 
@@ -521,12 +619,12 @@ button.danger {
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: radial-gradient(circle, rgb(56 189 248 / 10%), transparent 62%);
+  background: radial-gradient(circle, rgb(var(--cyan-rgb) / 10%), transparent 62%);
   font-size: min(1cqmin, 6.8px); /* 링 지름의 1% */
 }
 
 #core-button:hover {
-  background: radial-gradient(circle, rgb(56 189 248 / 20%), transparent 62%);
+  background: radial-gradient(circle, rgb(var(--cyan-rgb) / 20%), transparent 62%);
 }
 
 .rings,
@@ -541,11 +639,11 @@ button.danger {
 
 .rings circle {
   stroke: var(--cyan);
-  filter: drop-shadow(0 0 5px rgb(56 189 248 / 60%));
+  filter: drop-shadow(0 0 5px rgb(var(--cyan-rgb) / 60%));
 }
 
 .rings .ticks {
-  stroke: #fff;
+  stroke: var(--white);
   opacity: 0.6;
 }
 
@@ -563,7 +661,6 @@ button.danger {
 #clock {
   display: flex;
   font: 500 10.5em / 1.2 var(--font-hud);
-  text-shadow: 0 0 0.25em rgb(56 189 248 / 60%);
 }
 
 /* Orbitron은 숫자마다 폭이 달라, 칸을 고정해 시계가 흔들리지 않게 한다 */
@@ -655,12 +752,12 @@ button.danger {
 
 .feed-item.imminent {
   border-left-color: var(--red);
-  background: rgb(248 113 113 / 15%);
+  background: rgb(var(--red-rgb) / 15%);
 }
 
 .feed-item.imminent .when,
 .feed-item.imminent .title {
-  color: #fca5a5;
+  color: var(--red-soft);
   font-weight: 600;
 }
 
@@ -726,7 +823,7 @@ button.danger {
 .shortcut:hover,
 .shortcut.drop-target {
   border-color: var(--cyan);
-  background: rgb(56 189 248 / 10%);
+  background: rgb(var(--cyan-rgb) / 10%);
 }
 
 .shortcut.dragging {
@@ -761,12 +858,12 @@ button.danger {
   padding: 6px;
   border: 1px solid var(--cyan);
   border-radius: 50%;
-  box-shadow: 0 0 8px rgb(56 189 248 / 35%);
+  box-shadow: 0 0 8px rgb(var(--cyan-rgb) / 35%);
 }
 
 .shortcut:nth-child(even) img {
   border-color: var(--red);
-  box-shadow: 0 0 8px rgb(248 113 113 / 35%);
+  box-shadow: 0 0 8px rgb(var(--red-rgb) / 35%);
 }
 
 .shortcut .edit {
@@ -844,7 +941,7 @@ button.danger {
   border: 1px solid var(--cyan);
   border-radius: 6px;
   background: var(--panel);
-  box-shadow: 0 0 16px rgb(56 189 248 / 25%);
+  box-shadow: 0 0 16px rgb(var(--cyan-rgb) / 25%);
 }
 
 #search-form > * {
@@ -877,7 +974,7 @@ button.danger {
 }
 
 #search-form:focus-within {
-  box-shadow: 0 0 24px rgb(56 189 248 / 50%);
+  box-shadow: 0 0 24px rgb(var(--cyan-rgb) / 50%);
 }
 
 #response {
@@ -890,9 +987,6 @@ button.danger {
   width: min(760px, 100%);
   transform: translateX(-50%);
   padding: 14px 16px;
-  border: 1px solid var(--cyan);
-  border-radius: 6px;
-  background: var(--panel);
 }
 
 #response.error {
@@ -936,7 +1030,7 @@ button.danger {
 }
 
 .doc-list .doc-open:hover {
-  background: rgb(56 189 248 / 10%);
+  background: rgb(var(--cyan-rgb) / 10%);
 }
 
 .doc-list .hint {
@@ -1114,7 +1208,7 @@ button.danger {
 
 .doc-body {
   margin-top: 10px;
-  color: #fff;
+  color: var(--white);
   font-family: var(--font-term);
 }
 
@@ -1128,7 +1222,7 @@ button.danger {
   place-items: center;
   border: 2px dashed var(--cyan);
   border-radius: 8px;
-  background: rgb(3 8 14 / 75%);
+  background: rgb(var(--bg-rgb) / 75%);
   color: var(--cyan);
   font-size: 24px;
   pointer-events: none;
@@ -1138,14 +1232,11 @@ button.danger {
 dialog {
   width: min(400px, 90vw);
   padding: 20px;
-  border: 1px solid var(--cyan);
-  border-radius: 6px;
-  background: var(--panel);
   color: var(--text);
 }
 
 dialog::backdrop {
-  background: rgb(0 0 0 / 60%);
+  background: rgb(var(--black-rgb) / 60%);
 }
 
 dialog form,
@@ -1162,11 +1253,11 @@ dialog form {
 #guide {
   width: min(520px, 92vw);
   padding: 28px;
-  box-shadow: 0 0 40px rgb(56 189 248 / 25%);
+  box-shadow: 0 0 40px rgb(var(--cyan-rgb) / 25%);
 }
 
 #guide::backdrop {
-  background: rgb(3 8 14 / 94%);
+  background: rgb(var(--bg-rgb) / 94%);
 }
 
 #guide h2 {
@@ -1182,7 +1273,7 @@ dialog form {
 #guide .notice {
   padding: 14px;
   border-left: 3px solid var(--cyan);
-  background: rgb(56 189 248 / 8%);
+  background: rgb(var(--cyan-rgb) / 8%);
 }
 
 .guide-label {
@@ -1257,7 +1348,7 @@ dialog form {
 }
 
 .ok-text {
-  color: #4ade80;
+  color: var(--green);
 }
 
 #feed-add {
@@ -1367,8 +1458,8 @@ dialog form {
   position: absolute;
   inset: -1px;
   border: 2px solid var(--red);
-  border-radius: 6px;
-  background: rgb(248 113 113 / 15%);
+  border-radius: 2px;
+  background: rgb(var(--red-rgb) / 15%);
   opacity: 0;
   pointer-events: none;
 }
@@ -1379,7 +1470,7 @@ dialog form {
   position: absolute;
   inset: 12%;
   border-radius: 50%;
-  background: radial-gradient(circle, rgb(56 189 248 / 30%), transparent 70%);
+  background: radial-gradient(circle, rgb(var(--cyan-rgb) / 30%), transparent 70%);
   opacity: 0;
 }
 
@@ -1394,11 +1485,11 @@ dialog form {
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  background: conic-gradient(transparent 60%, rgb(56 189 248 / 70%));
+  background: conic-gradient(transparent 60%, rgb(var(--cyan-rgb) / 70%));
 }
 
 .shortcut:nth-child(even) a::before {
-  background: conic-gradient(transparent 60%, rgb(248 113 113 / 70%));
+  background: conic-gradient(transparent 60%, rgb(var(--red-rgb) / 70%));
 }
 
 .shortcut a > * {
@@ -1412,12 +1503,22 @@ dialog form {
   }
 
   .ring.middle {
-    animation-duration: 28s;
+    animation-duration: 22s;
     animation-direction: reverse;
   }
 
   .ring.inner {
     animation-duration: 60s;
+  }
+
+  .ring.arcs {
+    animation-duration: 70s;
+    animation-direction: reverse;
+  }
+
+  .ring.fine {
+    animation-duration: 14s;
+    animation-direction: reverse;
   }
 
   .gear {
@@ -1445,12 +1546,7 @@ dialog form {
     animation: type 1ms backwards;
   }
 
-  /* 부팅 연출: 1초 안에 끝나고, 그동안에도 입력할 수 있다 */
-  .hud > .panel,
-  .hud > .bar {
-    animation: boot 0.5s ease-out backwards;
-  }
-
+  /* 첫 실행 안내 */
   #guide[open] {
     animation: boot-core 0.6s ease-out backwards;
   }
@@ -1466,24 +1562,6 @@ dialog form {
   #guide form > :nth-child(n + 5) {
     animation-delay: 0.3s;
   }
-
-  .hud > .core {
-    animation: boot-core 0.7s ease-out backwards;
-  }
-
-  .hud > .vitals,
-  .hud > .feed {
-    animation-delay: 0.2s;
-  }
-
-  .hud > .deck,
-  .hud > .shortcuts {
-    animation-delay: 0.35s;
-  }
-
-  .hud > .vault {
-    animation-delay: 0.5s;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1495,6 +1573,333 @@ dialog form {
   .running .rings::before,
   .speaking .rings::before {
     opacity: 1;
+  }
+}
+
+/* ── 홀로그램 효과 세기: js/holo.js가 <html data-holo="off|weak|strong">을 붙인다 ── */
+
+:root[data-holo='weak'] {
+  --scanline: rgb(var(--cyan-rgb) / 4.5%);
+  --fringe: 50%;
+}
+
+:root[data-holo='off'] {
+  --scanline: transparent;
+  --vignette: transparent;
+  --holo-text: none;
+  --holo-text-small: none;
+}
+
+#holo-dots {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+/* 데이터 없는 게이지 */
+.dial.standby #vital-rate {
+  font-size: 0;
+}
+
+.dial.standby #vital-rate::after {
+  content: 'STANDBY';
+  color: var(--cyan);
+  font-size: clamp(7px, 1.3vh, 12px);
+}
+
+.dial.standby .pie .fill {
+  stroke-dasharray: 18 82;
+  opacity: 0.6;
+}
+
+/* 빈 PRIORITY FEED */
+.hud #feed:has(> .empty:only-child) {
+  display: flex;
+  flex-direction: column;
+}
+
+.hud #feed:has(> .empty:only-child)::after {
+  content: 'NO ACTIVE TASKS' / '';
+  flex: 1;
+  display: grid;
+  place-items: center;
+  color: rgb(var(--cyan-rgb) / 90%);
+  font: 14px var(--font-hud);
+  letter-spacing: 0.2em;
+  text-shadow: 0 0 12px rgb(var(--cyan-rgb) / 40%);
+}
+
+@keyframes glow-beat {
+  50% {
+    opacity: 0.4;
+  }
+}
+
+@keyframes standby {
+  to {
+    transform: rotate(270deg);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-holo='off']) {
+    & .ring.outer circle {
+      animation: glow-beat 3s ease-in-out infinite;
+    }
+
+    & .hud #feed:has(> .empty:only-child)::after {
+      animation: glow-beat 4s ease-in-out infinite;
+    }
+
+    & .dial.standby .pie {
+      animation: standby 12s linear infinite;
+    }
+
+    & .hud > .panel {
+      transition: transform 0.2s ease-out;
+    }
+  }
+}
+
+/* ── 새 탭 등장: js/holo.js가 <html data-boot="wait|full|slide">을 붙이고, 끝나거나 건너뛰면 뗀다 ──
+   full(2.4초): 스캔 0~0.6 → 꺼짐 ~0.9 → 코어 점화 ~1.6 → 슬라이드 인 ~2.4 · slide(0.4초): 슬라이드 인만
+   --boot-speed는 설정의 속도(빠르게 0.6) */
+
+@keyframes slide-in {
+  from {
+    opacity: 0;
+    transform: translate(var(--from-x, 0), var(--from-y, 0));
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* 2.4초 기준: 25% = 0.6초, 37.5% = 0.9초 */
+@keyframes boot-faint {
+  0%,
+  25% {
+    opacity: 0.35;
+  }
+
+  28% {
+    opacity: 0.6;
+  }
+
+  31% {
+    opacity: 0.15;
+  }
+
+  37.5%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes boot-scan {
+  from {
+    clip-path: inset(0 0 100%);
+  }
+
+  to {
+    clip-path: inset(0);
+  }
+}
+
+@keyframes boot-line {
+  from {
+    opacity: 1;
+    transform: translateY(-100%);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes boot-black {
+  0%,
+  25% {
+    opacity: 0;
+  }
+
+  37.5%,
+  42% {
+    opacity: 1;
+  }
+
+  67%,
+  100% {
+    opacity: 0;
+  }
+}
+
+/* 코어: 희미하게 → 꺼짐 → 점화부터는 안쪽 글자와 링이 따로 켜진다 */
+@keyframes boot-core-off {
+  0%,
+  66% {
+    opacity: 0.35;
+  }
+
+  99% {
+    opacity: 0;
+  }
+
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes ignite {
+  0%,
+  30%,
+  60% {
+    opacity: 0;
+  }
+
+  15%,
+  45% {
+    opacity: 1;
+  }
+
+  75% {
+    opacity: 0.5;
+  }
+
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes ignite-rings {
+  from {
+    opacity: 0;
+    filter: brightness(1);
+  }
+
+  55% {
+    opacity: 1;
+    filter: brightness(1.8) drop-shadow(0 0 14px var(--cyan));
+  }
+
+  to {
+    opacity: 1;
+    filter: brightness(1) drop-shadow(0 0 0 transparent);
+  }
+}
+
+@keyframes fade-in {
+  0%,
+  45% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-boot='wait'] .hud > :is(.panel, .core, .bar) {
+    opacity: 0;
+  }
+
+  :root[data-boot] .hud {
+    --slide-start: 0s;
+    --slide-step: calc(0.04s * var(--boot-speed, 1));
+    --slide-time: calc(0.2s * var(--boot-speed, 1));
+
+    & > .vitals {
+      --order: 0;
+      --from-x: -110%;
+    }
+
+    & > .feed {
+      --order: 1;
+      --from-x: 110%;
+    }
+
+    & > .deck {
+      --order: 2;
+      --from-x: -110%;
+    }
+
+    & > .shortcuts {
+      --order: 3;
+      --from-x: 110%;
+    }
+
+    & > .vault {
+      --order: 4;
+      --from-y: 110%;
+    }
+
+    & > .bar {
+      --order: 5;
+      --from-y: 200%;
+    }
+  }
+
+  :root[data-boot='slide'] .hud > :is(.panel, .bar) {
+    animation: slide-in var(--slide-time) ease-out calc(var(--order) * var(--slide-step)) both;
+  }
+
+  :root[data-boot='full'] .hud {
+    --slide-start: calc(1.6s * var(--boot-speed, 1));
+    --slide-step: calc(0.09s * var(--boot-speed, 1));
+    --slide-time: calc(0.35s * var(--boot-speed, 1));
+    animation: boot-scan calc(0.6s * var(--boot-speed, 1)) linear;
+
+    & > :is(.panel, .bar) {
+      animation:
+        boot-faint calc(2.4s * var(--boot-speed, 1)) linear,
+        slide-in var(--slide-time) ease-out calc(var(--slide-start) + var(--order) * var(--slide-step)) forwards;
+    }
+
+    & > .core {
+      animation: boot-core-off calc(0.9s * var(--boot-speed, 1)) linear;
+    }
+
+    & .core-title {
+      text-shadow:
+        var(--holo-text),
+        0 0 24px var(--cyan),
+        0 0 48px rgb(var(--cyan-rgb) / 60%);
+      animation: ignite calc(0.7s * var(--boot-speed, 1)) linear calc(0.9s * var(--boot-speed, 1));
+    }
+
+    & .rings {
+      animation: ignite-rings calc(0.7s * var(--boot-speed, 1)) ease-out calc(0.9s * var(--boot-speed, 1));
+    }
+
+    & :is(#clock, #date, .core-hint) {
+      animation: fade-in calc(0.7s * var(--boot-speed, 1)) ease-out calc(0.9s * var(--boot-speed, 1));
+    }
+
+    /* 스캔선 */
+    &::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      z-index: 14;
+      border-bottom: 2px solid var(--cyan);
+      background: linear-gradient(transparent 75%, rgb(var(--cyan-rgb) / 22%));
+      opacity: 0;
+      pointer-events: none;
+      animation: boot-line calc(0.6s * var(--boot-speed, 1)) linear;
+    }
+
+    /* 꺼진 화면: 배경 위, 패널 아래 */
+    &::after {
+      content: '';
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      background: rgb(var(--black-rgb));
+      opacity: 0;
+      pointer-events: none;
+      animation: boot-black calc(2.4s * var(--boot-speed, 1)) linear;
+    }
   }
 }
 
