@@ -14,6 +14,7 @@ import { initChangelog } from './js/changelog.js';
 import { DOWNLOAD_HANDLERS, initDownloadAlert } from './js/download-alert.js';
 import { initMailAlert, MAIL_HANDLERS } from './js/mail-alert.js';
 import { initWeekly } from './js/weekly-alarm.js';
+import { initPrice, PRICE_HANDLERS } from './js/price-alert.js';
 import { initReminders } from './js/reminder-alarm.js';
 import { initTabHistory } from './js/tab-history.js';
 import { initKeySync } from './js/key-sync.js';
@@ -122,6 +123,7 @@ get('settings').then(syncAlarm);
 initReminders(); // 리마인더 (F22)
 initMailAlert(); // 새 메일 알림 (F27)
 initDownloadAlert(); // 다운로드 알림 (F28)
+initPrice(); // 가격 비교 (F30)
 initWeekly(); // 주간 리포트 (F26)
 initTabHistory(); // 탭 세션 (F25)
 initChangelog(); // 변경 로그 (F4)
@@ -171,6 +173,7 @@ async function summarizeAnywhere(message, sender) {
 const HANDLERS = {
   ...MAIL_HANDLERS,
   ...DOWNLOAD_HANDLERS,
+  ...PRICE_HANDLERS,
   prepare,
   aiBanReason: ({ url }) => aiBanReason(url),
   summarize: summarizeAnywhere,

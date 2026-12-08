@@ -39,6 +39,8 @@
         <label><span class="grow">하루 무료 한도</span><input type="number" min="1" step="1" data-count="callLimit" placeholder="모름" /></label>
         <label><span class="grow">경고할 호출 수</span><input type="number" min="1" step="1" data-count="callWarn" placeholder="한도의 80%" /></label>
         <p class="hint">비워 두면 한도의 80%에서 새 탭의 SYSTEM VITALS에 경고합니다.</p>
+        <label><span class="grow">물어볼 유튜브 영상 길이(분)</span><input type="number" min="1" step="1" data-count="videoMinutes" placeholder="30" /></label>
+        <p class="hint">이보다 긴 영상은 요약하기 전에 물어봅니다. Gemini 무료 등급은 하루에 볼 수 있는 유튜브 영상 길이에 한도(약 8시간)가 있습니다.</p>
       </section>
 
       <section class="panel">
@@ -227,6 +229,21 @@
       </section>
 
       <section class="panel">
+        <h2>가격 비교 쇼핑몰</h2>
+        <p class="hint">가격 비교 카드에 이 순서로 나옵니다. 주소의 {q} 자리에 검색어가 들어갑니다. 눌렀을 때 검색 결과가 안 나오면 쇼핑몰에서 직접 검색한 주소를 붙여 넣고 검색어를 {q}로 바꾸세요.</p>
+        <p class="hint">카드에는 상품의 카테고리를 다루는 쇼핑몰만 먼저 나옵니다. 그 분야를 다룬다는 뜻이지, 그 상품이 있다는 뜻은 아닙니다.</p>
+        <ul id="shops"></ul>
+        <form id="shop-add" class="form-row" autocomplete="off">
+          <input name="shopName" class="shop-name" maxlength="20" placeholder="이름" aria-label="추가할 쇼핑몰 이름" />
+          <input name="shopUrl" class="grow" spellcheck="false" placeholder="https://example.com/search?q={q}" aria-label="추가할 쇼핑몰 검색 주소" />
+          <button type="submit">추가</button>
+        </form>
+        <p id="shop-status" role="status" hidden></p>
+        <div class="form-row"><button id="shop-reset" type="button">기본 쇼핑몰 되돌리기</button></div>
+        <p class="hint">VISOR는 쇼핑몰을 스스로 열거나 읽지 않습니다. 버튼을 누를 때만 열고, 가격은 지금 보는 페이지에서만 읽습니다.</p>
+      </section>
+
+      <section class="panel">
         <h2>V 버튼을 끄는 사이트</h2>
         <p class="hint">은행이나 메일처럼 요약 버튼을 띄우지 않을 사이트를 한 줄에 하나씩 적으세요.</p>
         <textarea id="blocked" rows="4" placeholder="mail.google.com" spellcheck="false" aria-label="V 버튼을 끄는 사이트"></textarea>
@@ -241,7 +258,7 @@
 
       <section class="panel">
         <h2>백업·복원</h2>
-        <p class="hint">일정·즐겨찾기·Vault·단어장·탭 세션·설정을 파일 하나로 내려받고 되돌립니다. API 키와 텔레그램 연결은 백업하지 않습니다.</p>
+        <p class="hint">일정·즐겨찾기·Vault·단어장·탭 세션·가격 기록·설정을 파일 하나로 내려받고 되돌립니다. API 키와 텔레그램 연결은 백업하지 않습니다.</p>
         <div class="form-row">
           <button id="backup" type="button">백업 내려받기</button>
           <button id="restore" type="button">백업에서 복원</button>

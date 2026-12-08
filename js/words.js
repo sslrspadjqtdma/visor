@@ -1,6 +1,6 @@
 // F23 단어장: 저장한 단어는 settings.words에 둔다. [{ word, meaning, pos, source: 출처 주소, saved: 저장 날짜 }]
 import { get, update } from './storage.js';
-import { dateKey, normalizeUrl } from './utils.js';
+import { dateKey, normalizeUrl, pickOut, putBack } from './utils.js';
 
 const clean = (value, max) => (typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, max) : '');
 const same = (a, b) => a.toLowerCase() === b.toLowerCase();
@@ -25,7 +25,19 @@ export function saveWord(raw, url = '') {
   });
 }
 
-export const deleteWord = (word) => change((list) => list.filter((w) => !same(w.word, word)));
+// 지운 단어를 원래 자리와 함께 돌려준다. restoreWords로 되돌린다.
+export async function deleteWords(words) {
+  let removed = [];
+  await change((list) => {
+    removed = pickOut(list, (w) => words.some((d) => same(d.word, w.word)));
+    return list.filter((w) => !removed.some(({ item }) => item === w));
+  });
+  return removed;
+}
+
+// 그사이 다시 저장한 단어는 새것을 남긴다.
+export const restoreWords = (removed) =>
+  change((list) => putBack(list, removed.filter(({ item }) => !list.some((w) => same(w.word, item.word)))));
 
 // 최근에 저장한 단어부터. 날짜와 낱말로 찾고, 빈 조건은 보지 않는다.
 export async function findWords({ from = '', to = '', keywords = [] } = {}) {

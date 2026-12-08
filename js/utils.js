@@ -73,3 +73,34 @@ export function toHost(input) {
   const url = normalizeUrl(input);
   return url ? new URL(url).hostname : null;
 }
+
+// 목록에서 test에 맞는 항목을 원래 자리와 함께 골라낸다. → [{ index, item }]
+export const pickOut = (list, test) => list.map((item, index) => ({ index, item })).filter(({ item }) => test(item));
+
+// pickOut으로 골라낸 항목을 원래 자리에 다시 넣은 새 목록
+export function putBack(list, removed) {
+  const next = [...list];
+  for (const { index, item } of removed) next.splice(index, 0, item);
+  return next;
+}
+
+// 파일로 저장하고 끝날 때까지 기다린다. 취소하거나 실패하면 오류를 던진다. (그냥 내려받을 때는 downloadFile)
+export async function saveFile(filename, blob) {
+  const url = URL.createObjectURL(blob);
+  let check;
+  try {
+    const id = await chrome.downloads.download({ url, filename, conflictAction: 'uniquify' });
+    await new Promise((resolve, reject) => {
+      check = async () => {
+        const [file] = await chrome.downloads.search({ id });
+        if (file?.state === 'complete') resolve();
+        else if (file?.state !== 'in_progress') reject(new Error(`내려받기 실패: ${file?.error ?? '기록 없음'}`));
+      };
+      chrome.downloads.onChanged.addListener(check);
+      check().catch(reject);
+    });
+  } finally {
+    if (check) chrome.downloads.onChanged.removeListener(check);
+    URL.revokeObjectURL(url);
+  }
+}

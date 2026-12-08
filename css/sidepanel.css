@@ -93,6 +93,21 @@ html:has(> .mini) {
   grid-column: 1 / -1;
 }
 
+#summary .panel-head {
+  gap: 8px;
+}
+
+#summary .panel-head h2 {
+  margin-right: auto;
+}
+
+#video-summary,
+#price-check {
+  padding: 2px 10px;
+  color: var(--cyan);
+  font: 13px var(--font);
+}
+
 /* 요약 결과 */
 #summary-body {
   margin-top: 8px;
@@ -128,6 +143,18 @@ html:has(> .mini) {
 
 #summary li {
   margin: 4px 0;
+}
+
+#summary .scenes {
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+}
+
+#summary .scenes a {
+  color: var(--cyan);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 #summary .keywords {
@@ -180,4 +207,10 @@ html:has(> .mini) {
   order: -1;
   max-width: none;
   transform: none;
+}
+
+/* 되돌리기 안내: 명령창을 가리지 않게 아래에 */
+.mini #undo {
+  top: auto;
+  bottom: 12px;
 }

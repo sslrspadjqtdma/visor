@@ -1,5 +1,6 @@
-// F15 ② 링크를 HUD에 놓기 → 본문 추출 → 요약 팝업. 팝업·TTS·저장은 content/popup.js가 맡는다.
+// F15 ② 링크를 HUD에 놓기 → 본문 추출 → 요약 팝업. F31: 유튜브 영상이면 영상 요약. 팝업·TTS·저장은 content/popup.js가 맡는다.
 import { normalizeUrl } from './utils.js';
+import { summarizeVideo, videoId } from './youtube.js';
 
 const MAX_TEXT = 15000;
 const MIN_TEXT = 100; // 이보다 짧으면 본문을 못 찾은 것으로 본다
@@ -72,6 +73,16 @@ async function readPage(url, signal) {
   return { text, title: article.title || pageTitle, url: finalUrl };
 }
 
+async function readVideo(id, confirmed, signal) {
+  try {
+    const { title, url, data } = await summarizeVideo(id, { confirmed, signal, isOpen: () => ui.busy });
+    return { text: '', title, url, data };
+  } catch (e) {
+    if (e.reason) guard.log(e.reason);
+    throw e;
+  }
+}
+
 // text/uri-list에서 첫 주소만 쓴다. #으로 시작하는 줄은 주석이다.
 function droppedUrl(data) {
   const line = data.getData('text/uri-list').split(/\r?\n/).find((l) => l.trim() && !l.startsWith('#')) ?? '';
@@ -101,10 +112,18 @@ async function drop(e) {
 
   ui.mount(await css);
   ui.close(); // 앞서 놓은 링크는 그만둔다
+  const id = url ? videoId(url) : '';
+  let confirmed = false; // 긴 영상을 요약해도 되는지 물어봤다
   ui.summarize(async () => {
     reading?.abort();
     reading = new AbortController();
-    ui.showLoading(at, '페이지를 읽고 요약하는 중…');
+    ui.showLoading(at, id ? '영상을 보고 요약하는 중… 긴 영상은 1~2분 걸려요.' : '페이지를 읽고 요약하는 중…');
+    if (id) {
+      return readVideo(id, confirmed, reading.signal).catch((e) => {
+        confirmed ||= e.kind === 'confirm';
+        throw e;
+      });
+    }
     if (!url) throw Object.assign(new Error('웹페이지(http·https) 링크만 요약할 수 있어요.'), { kind: 'other' });
     return readPage(url, reading.signal);
   }, at);

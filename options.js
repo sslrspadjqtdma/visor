@@ -6,6 +6,7 @@ import { testWeather } from './js/weather.js';
 import { addFeed, removeFeed, TYPES, updateFeed } from './js/feeds.js';
 import { makeBackup, readBackup, restoreBackup } from './js/backup.js';
 import { connect, disconnect } from './js/telegram.js';
+import { initShops } from './js/shop-options.js';
 import { initVoiceStatus } from './js/voice-status.js';
 import { dateKey, downloadFile, el, toHost } from './js/utils.js';
 
@@ -31,6 +32,8 @@ async function save(patch) {
   await updateSettings(patch);
   flashSaved();
 }
+
+initShops(flashSaved); // 가격 비교 쇼핑몰 (F30)
 
 // ── API 키 ──
 // 입력칸·상태 글·[연결 테스트]·[지우기]를 잇는다. 상태 글을 바꾸는 함수를 돌려준다.

@@ -9,6 +9,10 @@ const DEFAULTS = {
   vitals: { gemini: null, calls: {}, rates: {} }, // 시스템 바이탈: Gemini 상태, 날짜별 AI 호출 수·할 일 완료율
   feedCache: { feeds: {}, note: null }, // 최근에 받은 RSS { 주소: { at, items } }와 AI 정리
   sessions: [], // 탭 세션 [{ name, at: 저장 시각(ms), tabs: [{ title, url }] }]
+  prices: [], // 가격 기록(F30). 최근에 본 상품 200개. 모양은 price.js
+  priceCategories: [], // 상품마다 직접 고른 카테고리(F30) [{ url, category }] 최근 200개
+  priceQueries: [], // 상품마다 AI가 정한 검색어·카테고리(F30) [{ url, query, category }] 최근 200개
+  videos: [], // 요약한 유튜브 영상(F31) [{ id, title, channels, lines, keywords, scenes, at }] 최근 100개
   fx: null, // 최근에 받은 환율 { at, date, rates }
   weather: null, // 최근에 받은 날씨 { city, at, data }
   settings: {
@@ -22,8 +26,10 @@ const DEFAULTS = {
     city: 'Seoul', // 날씨를 볼 도시
     feeds: [], // RSS 구독 [{ name, type: 'youtube' | 'blog' | 'site', url, keywords, aiSummary }]
     lastMode: 'GOOGLE', // 'GOOGLE' | 'AI'
+    videoMinutes: 0, // 이보다 긴(분) 유튜브 영상은 요약하기 전에 물어본다(F31). 0이면 30분
     openIn: 'current', // 'current' | 'new'
     blockedSites: [], // V 버튼을 끄는 사이트(호스트 이름)
+    shops: null, // 가격 비교 쇼핑몰(F30) [{ id, name, url, on, tags }]. null이면 기본 목록(shops.js)
     words: [], // 단어장 [{ word, meaning, pos, source, saved }]
     aiGuardCache: {}, // 사이트별 tdmrep.json { 주소: { at, rules } }. 7일 동안 쓴다
     trustedSites: [], // 한 번 확인하고 연 사이트(호스트 이름)

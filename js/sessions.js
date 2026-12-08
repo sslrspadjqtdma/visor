@@ -15,8 +15,8 @@ export function timeLabel(at) {
 }
 
 // 명령을 입력한 창에서 지금 보는 탭. VISOR 화면(새 탭 HUD·설정)을 보고 있으면 그 전에 보던 탭.
-// 저장할 수 없으면 null.
-export async function currentTab() {
+// 웹페이지가 아니면 null.
+export async function viewedTab() {
   const { id: windowId } = await chrome.windows.getCurrent();
   const [own, [active], recent] = await Promise.all([
     chrome.runtime.getContexts({ contextTypes: ['TAB'] }),
@@ -29,9 +29,15 @@ export async function currentTab() {
     const tab = await chrome.tabs.get(id).catch(() => null); // 닫은 탭
     if (tab?.windowId !== windowId) continue;
     // 주소를 읽을 수 없는 chrome:// 페이지면 저장하지 않는다. 더 전에 본 탭으로 넘어가지 않는다.
-    return isWeb(tab.url) ? { title: tab.title || tab.url, url: tab.url } : null;
+    return isWeb(tab.url) ? tab : null;
   }
   return null;
+}
+
+// 세션에 저장할 제목과 주소
+export async function currentTab() {
+  const tab = await viewedTab();
+  return tab && { title: tab.title || tab.url, url: tab.url };
 }
 
 // 최근에 저장한 세션부터

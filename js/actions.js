@@ -6,6 +6,9 @@ import { feedDoc, feedReply, tellFeed } from './feeds.js';
 import { NO_REMINDERS, cancelReminders, listReminders, remindReply, runRemind, whenLabel } from './reminders.js';
 import { runMemo } from './memo.js';
 import { session } from './session-view.js';
+import { viewedTab } from './sessions.js';
+import { isSameProduct, pageCard, queryCard, readQuery, readTab, tabCard } from './price.js';
+import { showCardHere } from './mail-view.js';
 import { fillForm } from './schedule.js';
 import { ROUTINES } from './routines.js';
 import { get, onChange } from './storage.js';
@@ -154,6 +157,30 @@ async function remind(text, signal) {
   return { title: '알림 목록', message: reminderList(lines[0], list), speech: remindReply(result), error, keepOpen: true };
 }
 
+// F30 가격 비교 카드를 띄운다. 상품 이름을 말하지 않았으면 지금 보는 탭의 상품으로 한다.
+async function price(text, signal, args) {
+  const tab = await viewedTab();
+  const query = readQuery(text, args);
+  if (!query && !tab) {
+    return { message: '상품 이름을 함께 적거나, 상품 페이지를 보다가 다시 말해 주세요. 예: 에어팟 프로 가격 비교해줘', error: true };
+  }
+  let card;
+  if (query) {
+    // 지금 탭이 말한 상품의 페이지면 그 가격과 지난 기록도 보여 준다.
+    const page = tab && (await readTab(tab.id).catch(() => null));
+    const match = page?.price && isSameProduct(query, page);
+    card = match ? await pageCard(page, { incognito: tab.incognito, hint: args?.category, signal }) : await queryCard(query, args?.category);
+  } else card = await tabCard(tab, { signal });
+  signal.throwIfAborted(); // 그사이 카드를 닫았다
+  await showCardHere(card);
+  return {
+    title: `가격 비교: ${card.heading}`,
+    message: ['가격 비교 카드를 띄웠어요.', card.heading, ...card.lines].join('\n'),
+    speech: '가격 비교 카드를 띄웠어요.',
+    action: { actionLabel: '카드 다시 보기', onClick: () => showCardHere(card) },
+  };
+}
+
 // 하루 리듬 스킬의 결과를 화면으로 옮긴다.
 const routine = (name) => async (text, signal) => {
   const { view, ...result } = await ROUTINES[name](text, signal);
@@ -173,6 +200,7 @@ const ACTIONS = {
   remind,
   fx: tellFx,
   session,
+  price,
   memo: (text, signal, args) => runMemo(text, args),
   brief: routine('brief'),
   plan: routine('plan'),

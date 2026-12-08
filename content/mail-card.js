@@ -1,4 +1,4 @@
-// F27·F28 알림 카드: 요약 팝업의 Shadow DOM(content/popup.js)과 스타일(popup.css)을 함께 쓴다.
+// F27·F28·F30 알림 카드: 요약 팝업의 Shadow DOM(content/popup.js)과 스타일(popup.css)을 함께 쓴다.
 // 웹페이지에는 서비스 워커(js/hud-alert.js)가 필요할 때 넣고, 새 탭과 사이드 패널은 처음부터 불러온다.
 globalThis.VisorMailCard ??= (() => {
   const CLOSE_MS = 8000;
@@ -14,39 +14,139 @@ globalThis.VisorMailCard ??= (() => {
 
   const stack = node('div', 'cards'); // 새 카드가 위에 쌓인다
 
-  // sticky면 저절로 닫지 않는다.
-  function show(css, { title, time, heading, lines, buttons, failed, sticky }) {
+  const live = new Map(); // key → 지금 떠 있는 카드 { card, box, close }
+
+  // 화면 위에 쌓지 않고 host 안에 그릴 자리 (사이드 패널의 SUMMARY 칸)
+  const boxes = new WeakMap();
+  function boxIn(host, css) {
+    if (!boxes.has(host)) {
+      const root = host.attachShadow({ mode: 'closed' });
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync(css);
+      root.adoptedStyleSheets = [sheet];
+      const box = node('div', 'cards inline');
+      root.append(box);
+      boxes.set(host, box);
+    }
+    return boxes.get(host);
+  }
+
+  // F30 내가 본 가격: 쇼핑몰별 가격과 본 날짜. 마우스를 올리면 그때 본 상품 이름이 나온다.
+  function seenList({ title, rows }) {
+    const box = node('div', 'seen');
+    const list = node('ul', '');
+    for (const { shop, name, price, unit, day, best } of rows) {
+      const row = node('li', best ? 'best' : '');
+      row.title = name;
+      const cost = node('span', 'cost', price);
+      if (unit) cost.append(node('span', 'hint', unit));
+      row.append(node('span', 'shop', shop), cost, node('span', 'hint', day), node('span', 'lowest', best ? '최저' : ''));
+      list.append(row);
+    }
+    box.append(node('p', 'hint', title), list);
+    return box;
+  }
+
+  // sticky면 저절로 닫지 않는다. key가 같은 카드는 1장만 두고, 다시 띄우면 그 자리에서 바꾼다.
+  // place: { host: 카드를 그릴 곳, onClose: 닫으면 부른다 }. 없으면 화면 위에 쌓는다.
+  function show(css, { key, title, time, heading, lines, buttons, select, note, seen, input, failed, sticky }, place = {}) {
     const card = node('div', failed ? 'mail failed' : 'mail');
     card.setAttribute('role', failed ? 'alert' : 'status');
     const head = node('div', 'mail-head', title);
     head.append(node('span', 'hint', time));
     const message = node('p', 'hint');
+    const pick = node('label', 'pick');
+    const actions = node('div', 'actions');
 
     let timer;
     const close = () => {
       clearTimeout(timer);
       card.remove();
+      place.onClose?.();
     };
     const countDown = () => {
       clearTimeout(timer);
       if (!sticky) timer = setTimeout(close, CLOSE_MS);
     };
-    const run = ({ label, type, data }) =>
-      ui.action(label, async () => {
+    const fail = (res) => (message.textContent = res?.message ?? '요청을 처리하지 못했어요.');
+
+    // keep이면 눌러도 닫지 않는다. 답으로 글자가 오면 버튼 이름을 바꾸고, 버튼들이 오면 다시 그린다.
+    const run = ({ label, type, data, keep }) =>
+      ui.action(label, async (b) => {
         const res = await ui.send(type, data);
-        if (res?.ok) close();
-        else message.textContent = res?.message ?? '요청을 처리하지 못했어요.';
+        if (!res?.ok) return fail(res);
+        if (!keep) return close();
+        message.textContent = '';
+        if (typeof res.data === 'string') b.textContent = res.data;
+        else if (res.data?.buttons) draw(res.data);
       });
 
-    const actions = node('div', 'actions');
-    actions.append(...buttons.map(run), ui.action('닫기', close));
-    card.append(head, node('strong', '', heading), ...lines.map((line) => node('p', '', line)), message, actions);
+    // 카드 위의 고르기: { label, value, options, type, data }. 고른 값을 value로 보내고, 답으로 다시 그린다.
+    function picker({ label, value, options, type, data }) {
+      const box = document.createElement('select');
+      box.append(...options.map((o) => new Option(o, o, o === value, o === value)));
+      box.addEventListener('change', async () => {
+        box.disabled = true;
+        const res = await ui.send(type, { ...data, value: box.value });
+        if (res?.ok) {
+          draw(res.data);
+          return pick.querySelector('select')?.focus(); // 키보드로 이어서 바꿀 수 있게
+        }
+        box.value = value;
+        box.disabled = false;
+        fail(res);
+      });
+      return [node('span', 'hint', label), box];
+    }
+
+    // F30 가격 직접 입력: { label, type, data }. 입력한 값을 value로 보내고, 답으로 온 카드로 바꾼다.
+    function form({ label, type, data }) {
+      const row = node('div', 'pick');
+      const field = document.createElement('input');
+      field.inputMode = 'decimal';
+      field.maxLength = 20;
+      field.placeholder = label;
+      field.setAttribute('aria-label', label);
+      const save = ui.action('저장', submit);
+      async function submit() {
+        if (save.disabled) return;
+        save.disabled = true;
+        const res = await ui.send(type, { ...data, value: field.value });
+        save.disabled = false;
+        if (!res?.ok) return fail(res);
+        if (card.isConnected) show(css, res.data.card, place);
+      }
+      // 페이지의 단축키로 넘어가지 않게 한다.
+      for (const name of ['keydown', 'keypress', 'keyup']) field.addEventListener(name, (e) => e.stopPropagation());
+      field.addEventListener('keydown', (e) => e.isTrusted && e.key === 'Enter' && !e.isComposing && submit());
+      row.append(field, save);
+      return row;
+    }
+
+    function draw(parts) {
+      pick.replaceChildren(...(parts.select ? picker(parts.select) : []));
+      message.textContent = parts.note ?? '';
+      actions.replaceChildren(...parts.buttons.map(run), ui.action('닫기', close));
+    }
+
+    draw({ buttons, select, note });
+    card.append(head, pick, node('strong', '', heading), ...lines.map((line) => node('p', '', line)), ...(input ? [form(input)] : []), ...(seen ? [seenList(seen)] : []), message, actions);
     card.addEventListener('mouseenter', () => clearTimeout(timer)); // 마우스를 올려 두면 닫지 않는다
     card.addEventListener('mouseleave', countDown);
 
-    stack.prepend(card);
+    const box = place.host ? boxIn(place.host, css) : stack;
+    const old = key && live.get(key);
+    const open = old && old.box.contains(old.card) && old.box.isConnected;
+    if (key) live.set(key, { card, box, close });
+    if (open && old.box === box) {
+      card.classList.add('again');
+      old.card.replaceWith(card);
+    } else {
+      if (open) old.close();
+      box.prepend(card);
+    }
     while (stack.children.length > MAX_CARDS) stack.lastChild.remove();
-    ui.mount(css).append(stack);
+    if (!place.host) ui.mount(css).append(stack);
     countDown();
   }
 

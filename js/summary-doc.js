@@ -18,7 +18,8 @@ function translationDoc({ title, url, translation, words }) {
   };
 }
 
-function summaryDoc({ title, url, lines, keywords }) {
+function summaryDoc({ title, url, lines, keywords, scenes = [] }) {
+  const times = scenes.map((s) => `- ${s.time} ${s.text} ${s.url}`).join('\n'); // 유튜브 영상 (F31)
   const points = lines.map((line, i) => `${i + 1}. ${line}`).join('\n');
   return {
     type: 'summary',
@@ -27,6 +28,6 @@ function summaryDoc({ title, url, lines, keywords }) {
     summary: lines[0],
     tags: keywords,
     source: url, // 없으면 ''
-    body: `## 핵심\n${points}\n\n## 키워드\n${keywords.join(', ')}${sourcePart(url)}`,
+    body: `## 핵심\n${points}\n\n## 키워드\n${keywords.join(', ')}${times && `\n\n## 주요 장면\n${times}`}${sourcePart(url)}`,
   };
 }

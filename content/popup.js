@@ -112,11 +112,13 @@ globalThis.VisorPopup = (() => {
     show(at, [node('p', 'hint', message)], [action('닫기', close)]);
   }
 
-  function showError(at, { kind, message }, retry) {
-    const buttons = [];
+  // kind가 'confirm'이면 오류가 아니라 물어보는 것이다(긴 영상).
+  function showError(at, { kind, message }, retry, first = []) {
+    const buttons = [...first];
+    if (kind === 'confirm') buttons.push(action('요약하기', retry));
     if (kind === 'retry') buttons.push(action('다시 시도', retry));
     if (kind === 'key') buttons.push(action('설정 열기', () => send('openOptions')));
-    show(at, [node('p', '', message)], [...buttons, action('닫기', close)], true);
+    show(at, [node('p', '', message)], [...buttons, action('닫기', close)], kind !== 'confirm');
   }
 
   // 단어 한 줄: 단어·품사·뜻·[☆ 저장]
@@ -144,14 +146,44 @@ globalThis.VisorPopup = (() => {
     });
   }
 
+  // F30 이 페이지의 가격과 쇼핑몰 검색 버튼을 카드로 띄운다. getText()는 고른 글로, 페이지에 가격이 없을 때만 쓴다.
+  function priceAction(getText) {
+    return action('가격 비교', async (b) => {
+      b.disabled = true;
+      const res = await send('priceCheck', { text: getText() });
+      b.disabled = false;
+      b.textContent = res?.ok ? '가격 비교' : '다시 시도';
+      b.title = res?.ok ? '' : (res?.message ?? '');
+    });
+  }
+
+  // 상품 페이지에서 글을 골랐으면 팝업의 첫 버튼
+  const firstActions = (selected, text = '') => (selected && globalThis.VisorPrice?.isProduct() ? [priceAction(() => text)] : []);
+
+  // F31 영상의 주요 장면. 시각을 누르면 그 지점부터 재생한다.
+  function sceneList(scenes) {
+    const list = node('ul', 'scenes');
+    for (const { time, text, url } of scenes) {
+      const link = node('a', '', time);
+      link.href = url;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      const row = node('li', '');
+      row.append(link, ` ${text}`);
+      list.append(row);
+    }
+    return list;
+  }
+
   // 결과의 내용
-  function contents({ lines, keywords, translation, words = [], cut }, url) {
+  function contents({ lines, keywords, translation, words = [], cut, scenes = [] }, url) {
     const nodes = [];
     if (mode === 'summarize') {
       const list = document.createElement('ol');
       list.append(...lines.map((line) => node('li', '', line)));
       nodes.push(list, node('p', 'keywords', keywords.map((k) => `#${k}`).join('  ')));
     }
+    if (scenes.length) nodes.push(sceneList(scenes));
     if (mode === 'translate') nodes.push(node('p', 'translation', translation));
     if (cut) nodes.push(node('p', 'hint', '글이 길어 앞부분만 번역했어요.'));
     if (words.length) nodes.push(...words.map((w) => wordRow(w, url)));
@@ -163,7 +195,8 @@ globalThis.VisorPopup = (() => {
     const { hostname } = new URL(url);
     const source = node('p', 'hint', `출처: ${hostname}`);
     const memo = again ? [memoAction(() => ({ text, url }))] : [];
-    if (mode === 'word') return show(at, [...contents(data, url), source], [...memo, action('닫기', close)]);
+    const first = firstActions(again, text);
+    if (mode === 'word') return show(at, [...contents(data, url), source], [...first, ...memo, action('닫기', close)]);
 
     const speech = mode === 'translate' ? data.translation : data.lines.join('\n');
     const hint = node('p', 'hint');
@@ -222,7 +255,7 @@ globalThis.VisorPopup = (() => {
     show(
       at,
       [...contents(data, url), source, sound, hint],
-      [toggle, save, ...memo, ...(other ? [other] : []), phone, action('닫기', close)],
+      [...first, toggle, save, ...memo, ...(other ? [other] : []), phone, action('닫기', close)],
     );
 
     const setting = await send('getVoiceName');
@@ -239,6 +272,7 @@ globalThis.VisorPopup = (() => {
   }
 
   // read()가 돌려준 글 { text, title, url }을 요약(mode에 따라 번역·단어 뜻)해 at 자리에 보여 준다.
+  // read()가 이미 만든 결과(data)를 함께 주면 그대로 보여 준다(영상).
   // read()가 { kind, message } 오류를 던지면 그대로 안내한다.
   // canSwitch면 결과에 요약 ↔ 번역 버튼을 둔다.
   async function summarize(read, at, { mode: nextMode = 'summarize', canSwitch = false } = {}) {
@@ -255,7 +289,7 @@ globalThis.VisorPopup = (() => {
     try {
       page = await read();
       if (id !== job) return; // 읽는 동안 닫혔으면 Gemini를 부르지 않는다
-      res = await send('summarize', { text: page.text, title: page.title, url: page.url, mode });
+      res = page.data ? { ok: true, data: page.data } : await send('summarize', { text: page.text, title: page.title, url: page.url, mode });
     } catch (e) {
       if (!e.kind) console.error(e);
       res = e.kind ? { ok: false, kind: e.kind, message: e.message } : null;
@@ -267,7 +301,7 @@ globalThis.VisorPopup = (() => {
     else if (res?.ok) showResult(at, page, res.data, canSwitch && ((next) => summarize(() => page, at, { mode: next, canSwitch })));
     else {
       const error = res ?? { kind: 'retry', message: '처리하지 못했어요. 다시 시도하세요.' };
-      showError(at, error, () => summarize(read, at, { mode, canSwitch }));
+      showError(at, error, () => summarize(read, at, { mode, canSwitch }), firstActions(canSwitch, page?.text));
     }
   }
 
@@ -277,6 +311,7 @@ globalThis.VisorPopup = (() => {
     send,
     action,
     memoAction,
+    priceAction,
     mount,
     place,
     close,
