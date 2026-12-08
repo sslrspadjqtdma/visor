@@ -4,7 +4,7 @@ import { generate, GeminiError } from './gemini.js';
 import { dateContext } from './utils.js';
 
 // 라우터가 고를 수 있는 스킬
-const SKILLS = ['ask', 'schedule', 'brief', 'plan', 'close', 'open', 'vault', 'weather', 'feed', 'remind', 'fx', 'session', 'weekly', 'memo'];
+const SKILLS = ['ask', 'schedule', 'brief', 'plan', 'close', 'open', 'vault', 'weather', 'feed', 'remind', 'fx', 'session', 'weekly', 'memo', 'price'];
 
 // frontmatter(name·description)와 본문(지시문)을 나눈다.
 async function loadSkill(name) {
@@ -36,11 +36,11 @@ export async function pickSkill(text, signal) {
 }
 
 // 고른 스킬의 지시문만 불러와 실행한다. callUser면 호칭을, dates(true나 기준 시각)면 오늘 날짜 맥락을, context가 있으면 그 자료를 함께 보낸다.
-export async function runSkill(name, text, { signal, json = false, callUser = !json, dates = false, context = '' }) {
+export async function runSkill(name, text, { signal, json = false, callUser = !json, dates = false, context = '', temperature, video, timeoutMs }) {
   const [skill, { callName }] = await Promise.all([loadSkill(name), get('settings')]);
   const system = [skill.body];
   if (callUser) system.push(`사용자를 부를 때는 "${callName}"(이)라고 한다.`);
   if (dates) system.push(dateContext(dates === true ? new Date() : dates));
   if (context) system.push(context);
-  return generate({ system: system.join('\n\n'), text, signal, json });
+  return generate({ system: system.join('\n\n'), text, signal, json, temperature, video, timeoutMs });
 }

@@ -1,6 +1,8 @@
-// F16 백업·복원: 일정·즐겨찾기·Vault·설정을 JSON 파일 하나로 내보내고 되돌린다. API 키와 텔레그램 토큰은 넣지 않는다.
+// F16 백업·복원: 일정·즐겨찾기·Vault·가격 기록·설정을 JSON 파일 하나로 내보내고 되돌린다. API 키와 텔레그램 토큰은 넣지 않는다.
 import { get, updateAll } from './storage.js';
 import { TYPES } from './feeds.js';
+import { isCategory } from './categories.js';
+import { isShops } from './shops.js';
 import { normalizeUrl } from './utils.js';
 
 const isText = (v) => typeof v === 'string';
@@ -23,12 +25,14 @@ const SETTINGS = {
     v.every((f) => isText(f?.name) && isFeedType(f) && isText(f.url) && normalizeUrl(f.url)),
   callLimit: isCount,
   callWarn: isCount,
+  videoMinutes: isCount,
   city: isText,
   lastMode: oneOf('GOOGLE', 'AI'),
   openIn: oneOf('current', 'new'),
   blockedSites: isTexts,
   trustedSites: isTexts,
   words: (v) => Array.isArray(v) && v.every((w) => w && [w.word, w.meaning, w.pos, w.source].every(isText) && isDay(w.saved)),
+  shops: isShops,
   autoRead: isFlag,
   voiceName: isText,
   rhythm: (v) => ['brief', 'plan', 'close'].every((name) => isTime(v?.[name])) && (v.weekly === undefined || isTime(v.weekly)),
@@ -47,10 +51,23 @@ const LISTS = {
     Number.isFinite(s.at) &&
     Array.isArray(s.tabs) &&
     s.tabs.every((t) => isText(t?.title) && isText(t.url) && /^https?:/i.test(t.url)),
+  prices: (p) =>
+    [p.url, p.name, p.query, p.currency].every(isText) &&
+    /^https?:/i.test(p.url) &&
+    [p.price, p.at].every(Number.isFinite) &&
+    (p.last === null || [p.last?.price, p.last?.at].every(Number.isFinite)) &&
+    (!p.category || isCategory(p.category)) &&
+    [p.brand, p.model].every((v) => v === undefined || isText(v)) &&
+    (p.member === undefined || Number.isFinite(p.member)) &&
+    (!p.unit || (Number.isFinite(p.unit.price) && isText(p.unit.per))) &&
+    isFlag(p.watch),
+  priceCategories: (c) => isText(c.url) && /^https?:/i.test(c.url) && isCategory(c.category),
+  priceQueries: (q) => isText(q.url) && /^https?:/i.test(q.url) && isText(q.query) && isCategory(q.category),
 };
 
 // 나중에 생겨 옛 백업에는 없는 목록. 없으면 지금 것을 그대로 둔다.
-const OPTIONAL = ['sessions'];
+const OPTIONAL = ['sessions', 'prices', 'priceCategories', 'priceQueries'];
+const MAX_PRICES = 200;
 
 export async function makeBackup() {
   const settings = await get('settings');
@@ -78,7 +95,7 @@ export function readBackup(text) {
   const settings = Object.fromEntries(
     Object.entries(SETTINGS).filter(([key, ok]) => ok(data.settings?.[key])).map(([key]) => [key, data.settings[key]]),
   );
-  return { schedules: data.schedules, shortcuts: data.shortcuts.slice(0, 12), vault: data.vault, ...(data.sessions && { sessions: data.sessions }), settings };
+  return { schedules: data.schedules, shortcuts: data.shortcuts.slice(0, 12), vault: data.vault, ...(data.sessions && { sessions: data.sessions }), ...(data.prices && { prices: data.prices.slice(0, MAX_PRICES) }), ...(data.priceCategories && { priceCategories: data.priceCategories.slice(0, MAX_PRICES) }), ...(data.priceQueries && { priceQueries: data.priceQueries.slice(0, MAX_PRICES) }), settings };
 }
 
 // 지금 데이터를 백업 내용으로 한 번에 바꾼다. 실패하면 기존 데이터가 그대로 남는다. 키와 토큰은 그대로 둔다.

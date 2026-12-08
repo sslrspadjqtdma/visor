@@ -1013,9 +1013,84 @@ h2,
   align-items: baseline;
 }
 
-.doc-list .delete {
+/* 줄에 마우스를 올리면 나오는 🗑 */
+.trash {
   flex: none;
-  padding: 2px 10px;
+  padding: 2px 8px;
+  border-color: transparent;
+  background: none;
+  opacity: 0;
+}
+
+.trash:hover {
+  border-color: var(--red);
+}
+
+li:hover > .trash,
+li:focus-within > .trash {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .trash {
+    opacity: 1;
+  }
+}
+
+/* [전체 삭제] 확인 창 */
+.confirm-delete {
+  --bracket: var(--red);
+  border-color: var(--frame-red);
+  box-shadow: var(--glow-red);
+}
+
+.confirm-delete h2 {
+  color: var(--red);
+}
+
+.confirm-delete p {
+  margin-top: 8px;
+}
+
+.confirm-delete .doc-actions {
+  margin-top: 16px;
+}
+
+/* 지운 뒤 10초 동안 [되돌리기] */
+#undo {
+  position: fixed;
+  top: 56px;
+  left: 50%;
+  z-index: 20;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  padding: 8px 14px;
+  transform: translateX(-50%);
+  border: 1px solid var(--cyan);
+  border-radius: 2px;
+  background: var(--panel);
+  box-shadow: var(--glow);
+}
+
+#undo span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#undo .hint,
+#undo button {
+  flex: none;
+}
+
+#undo button {
+  padding: 4px 12px;
+  border-color: var(--cyan);
+  color: var(--cyan);
 }
 
 .doc-list .doc-open {
@@ -1365,6 +1440,37 @@ dialog form {
 
 #feeds li {
   padding: 8px 0;
+}
+
+#shops {
+  display: grid;
+  gap: 10px;
+}
+
+#shops li {
+  flex-wrap: wrap;
+}
+
+#shops li > .grow {
+  flex: 1 1 200px;
+}
+
+.shop-tags {
+  flex: 1 0 100%;
+  padding-left: 22px;
+}
+
+.tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 6px;
+  font-size: 14px;
+}
+
+.options .shop-name {
+  flex: none;
+  width: 130px;
 }
 
 #feeds label {
@@ -1930,11 +2036,18 @@ dialog form {
   pointer-events: none;
 }
 
-#voice-pill span:last-child {
+#voice-pill > span:not(.bars) {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
+}
+
+#voice-pill button {
+  flex: none;
+  padding: 2px 10px;
+  font-size: 12px;
+  pointer-events: auto;
 }
 
 #voice-pill[data-state='sound'] {

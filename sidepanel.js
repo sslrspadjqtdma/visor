@@ -1,4 +1,4 @@
-// F19 사이드 패널 미니 HUD: 새 탭의 모듈을 그대로 쓰고, 같은 저장소로 서로 맞춘다.
+// F19 미니 HUD: 페이지 위에 떠 있는 창(content/float.js의 iframe)과 사이드 패널이 함께 쓴다. 새 탭의 모듈을 그대로 쓰고, 같은 저장소로 서로 맞춘다.
 import { initHud } from './js/hud.js';
 import { initVoiceStatus } from './js/voice-status.js';
 import { initResponse } from './js/response.js';
@@ -6,15 +6,18 @@ import { initSearch } from './js/search.js';
 import { initSchedule } from './js/schedule.js';
 import { initVaultFeed } from './js/vault-feed.js';
 import { initMailCard } from './js/mail-view.js';
-import { initPanelSummary, summarizePage } from './js/panel-summary.js';
+import { initPanelSummary, summarizePage, takeDrop } from './js/panel-summary.js';
 
 const RECONNECT_MS = 200;
+const isFloat = window !== window.top; // 떠 있는 창인지. 아니면 사이드 패널
 
-// 패널이 열려 있음을 서비스 워커에 알린다. 서비스 워커가 잠들면 연결이 끊기므로 다시 잇는다.
-function connect(windowId) {
+// 열려 있음을 서비스 워커에 알린다. 서비스 워커가 잠들면 연결이 끊기므로 다시 잇는다.
+function connect(name) {
   if (!chrome.runtime?.id) return; // 확장프로그램을 새로고침했다
-  const port = chrome.runtime.connect({ name: `panel:${windowId}` });
-  port.onMessage.addListener(async ({ id, page }) => {
+  const port = chrome.runtime.connect({ name });
+  port.onMessage.addListener(async ({ id, page, drop, close }) => {
+    if (close) return closePanel();
+    if (drop) return takeDrop(drop);
     const accepted = await summarizePage(page);
     try {
       port.postMessage({ id, accepted });
@@ -22,18 +25,46 @@ function connect(windowId) {
       // 그사이 연결이 끊겼다. 결과는 이미 패널에 있다
     }
   });
-  port.onDisconnect.addListener(() => setTimeout(connect, RECONNECT_MS, windowId));
+  port.onDisconnect.addListener(() => setTimeout(connect, RECONNECT_MS, name));
 }
 
-document.querySelector('#panel-close').addEventListener('click', () => window.close());
+function closePanel() {
+  if (isFloat) chrome.runtime.sendMessage({ type: 'floatClose' });
+  else window.close();
+}
 
-initHud();
-initVoiceStatus();
-initResponse();
-initSearch({ aiOnly: true });
-initSchedule({ todayOnly: true });
-initVaultFeed({ recent: 3 });
-initPanelSummary();
-initMailCard();
+// Esc: AI 응답이나 확인 창이 떠 있으면 그것만 닫는다.
+function closeByEsc(e) {
+  if (e.key !== 'Escape' || e.isComposing) return;
+  if (document.querySelector('dialog[open], #response:not([hidden])')) return;
+  closePanel();
+}
 
-chrome.windows.getCurrent().then(({ id }) => connect(id));
+// 다른 웹페이지가 몰래 넣은 iframe이면 아무것도 켜지 않는다. 화면은 css/sidepanel.css가 숨겨 둔다.
+async function unlock() {
+  const res = await chrome.runtime.sendMessage({ type: 'floatHello', token: location.hash.slice(1) }).catch(() => null);
+  if (!res?.ok) return false;
+  history.replaceState(null, '', location.pathname);
+  document.documentElement.classList.toggle('back', res.data.back); // 페이지를 옮겨 다시 뜬 창
+  document.documentElement.classList.remove('locked');
+  if (!res.data.back) document.querySelector('#search-input').focus();
+  window.addEventListener('keydown', closeByEsc, true);
+  return true;
+}
+
+async function init() {
+  if (isFloat && !(await unlock())) return;
+  document.querySelector('#panel-close').addEventListener('click', closePanel);
+  initHud();
+  initVoiceStatus();
+  initResponse();
+  initSearch({ aiOnly: true });
+  initSchedule({ todayOnly: true });
+  initVaultFeed({ recent: 3 });
+  initPanelSummary(isFloat ? (await chrome.tabs.getCurrent()).id : null);
+  if (isFloat) return connect('float');
+  initMailCard(); // 떠 있는 창에서는 알림 카드가 페이지에 뜬다
+  connect(`panel:${(await chrome.windows.getCurrent()).id}`);
+}
+
+init();

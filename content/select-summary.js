@@ -1,6 +1,7 @@
-// F15 ① 글 선택 → V 버튼 → 요약 팝업. F23: 옆의 [번역] 버튼, 단어만 고르면 단어 뜻. F29: [메모] 버튼. 팝업·TTS·저장은 popup.js가 맡는다.
+// F15 ① 글 선택 → V 버튼 → 요약 팝업. F23: 옆의 [번역] 버튼, 단어만 고르면 단어 뜻. F29: [메모] 버튼. F30: 상품 페이지면 [가격 비교] 버튼. 팝업·TTS·저장은 popup.js가 맡는다.
 {
   const MIN_TEXT = 50;
+  const MIN_PRODUCT_TEXT = 5; // 상품 페이지 (F30)
   const MAX_TEXT = 15000;
   const MAX_WORD = 30;
   const MAX_WORDS = 3;
@@ -13,6 +14,7 @@
   let vButton = null;
   let translateButton = null;
   let memoButton = null;
+  let priceButton = null;
   let selected = ''; // V 버튼을 누르면 요약할 글
 
   function mount(css) {
@@ -26,9 +28,11 @@
     memoButton = ui.memoAction(() => ({ text: selected, url: pageUrl() }));
     memoButton.className = 'translate';
     memoButton.title = 'VISOR 메모로 저장 (AI를 쓰지 않음)';
+    priceButton = ui.priceAction(() => selected);
+    priceButton.className = 'translate';
     bar = document.createElement('div');
     bar.className = 'bar';
-    bar.append(vButton, translateButton, memoButton);
+    bar.append(vButton, translateButton, memoButton, priceButton);
     bar.addEventListener('mousedown', (e) => e.preventDefault()); // 선택이 풀리지 않게
     bar.hidden = true;
     root.prepend(bar);
@@ -83,7 +87,8 @@
   function readSelection() {
     const selection = window.getSelection();
     const text = selection?.toString().trim() ?? '';
-    return (text.length >= MIN_TEXT || isWord(text)) && !isEditing(selection) ? text.slice(0, MAX_TEXT) : '';
+    const enough = text.length >= MIN_TEXT || isWord(text) || (text.length >= MIN_PRODUCT_TEXT && globalThis.VisorPrice?.isProductPage?.());
+    return enough && !isEditing(selection) ? text.slice(0, MAX_TEXT) : '';
   }
 
   let timer;
@@ -121,6 +126,7 @@
     selected = text;
     const reason = ban || res.data.reason;
     if (reason) logBan(reason);
+    priceButton.hidden = !globalThis.VisorPrice?.isProduct();
     vButton.hidden = Boolean(reason);
     translateButton.hidden = Boolean(reason) || isWord(text);
     memoButton.textContent = '메모';

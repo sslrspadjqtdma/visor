@@ -13,6 +13,7 @@ export class GeminiError extends Error {
     this.status = status; // HTTP 상태 코드
     this.offline = false; // 연결하지 못했는지
     this.spent = false; // 오늘 무료 한도를 다 썼는지
+    this.video = false; // 영상을 볼 수 없는지. Gemini 연결 문제가 아니다
   }
 }
 
@@ -25,11 +26,17 @@ async function learnLimit(error, model) {
   await updateSettings({ callLimit: limit }).catch((e) => console.warn('바이탈:', e.message));
 }
 
-async function toError(res) {
+async function toError(res, video) {
   const { error } = await res.json().catch(() => ({}));
   const model = res.url.match(/models\/([^:?]+)/)?.[1] ?? '';
   console.warn(`Gemini ${res.status} (${model}): ${error?.message ?? '설명 없음'}`);
   const details = JSON.stringify(error?.details ?? '');
+  // 볼 수 없는 영상도 400·403으로 답한다. 키 문제와 헷갈리지 않게 먼저 거른다.
+  if (video && [400, 403].includes(res.status) && !details.includes('API_KEY')) {
+    const closed = new GeminiError('other', 'Gemini가 이 영상을 보지 못했어요. 공개 영상이 아니거나 너무 긴 영상이에요.');
+    closed.video = true;
+    return closed;
+  }
   if ([401, 403].includes(res.status) || details.includes('API_KEY_INVALID')) {
     return new GeminiError('key', 'Gemini API 키가 올바르지 않아요. 설정에서 키를 확인하세요.');
   }
@@ -49,14 +56,14 @@ async function toError(res) {
   return new GeminiError('other', `Gemini 오류(${res.status})가 났어요.`);
 }
 
-async function request(url, key, { signal, body } = {}) {
+async function request(url, key, { signal, body, video = false, timeoutMs = GEMINI_TIMEOUT_MS } = {}) {
   if (!key) throw new GeminiError('key', '설정에서 Gemini API 키를 입력하세요.');
   // 헤더에 넣을 수 없는 글자(한글 등)가 섞이면 fetch가 실패하므로 먼저 거른다.
   if (!/^[\x21-\x7e]+$/.test(key)) {
     throw new GeminiError('key', 'API 키에 쓸 수 없는 글자가 있어요. 설정에서 다시 붙여 넣으세요.');
   }
   signal?.throwIfAborted();
-  const timeout = AbortSignal.timeout(GEMINI_TIMEOUT_MS);
+  const timeout = AbortSignal.timeout(timeoutMs);
   let answered = false;
   try {
     const res = await fetch(url, {
@@ -68,12 +75,13 @@ async function request(url, key, { signal, body } = {}) {
     answered = true;
     // 거절된 요청(4xx)은 세지 않는다.
     if (body && (res.ok || res.status >= 500)) await countCall();
-    if (!res.ok) throw await toError(res);
+    if (!res.ok) throw await toError(res, video);
     return await res.json();
   } catch (e) {
     // 보낸 뒤 취소하거나 기다리다 포기한 요청도 한도를 쓴다.
     if (body && !answered && (signal?.aborted || timeout.aborted)) await countCall();
     if (e instanceof GeminiError || signal?.aborted) throw e;
+    if (video && timeout.aborted) throw new GeminiError('retry', '영상을 보는 데 너무 오래 걸려 멈췄어요. 잠시 후 다시 시도하세요.');
     const lost = new GeminiError('retry', 'Gemini에 연결하지 못했어요. 인터넷 연결을 확인하고 다시 시도하세요.');
     lost.offline = true;
     throw lost;
@@ -121,20 +129,23 @@ async function tracked(key, options) {
     await setGemini('ok');
     return data;
   } catch (e) {
-    if (key && e instanceof GeminiError) await setGemini(e.spent ? 'quota' : 'error', e.message);
+    if (key && e instanceof GeminiError && !e.video) await setGemini(e.spent ? 'quota' : 'error', e.message);
     throw e;
   }
 }
 
-// 지시문(system)과 입력(text)을 보내고 답변 글자를 받는다. json이면 파싱한 값을 돌려준다.
-export async function generate({ system, text, signal, json = false }) {
+// 지시문(system)과 입력(text)을 보내고 답변 글자를 받는다. json이면 파싱한 값을 돌려준다. temperature가 0이면 같은 입력에 되도록 같은 답을 한다.
+// video: 함께 볼 유튜브 주소. 한도를 아끼려고 낮은 해상도로 보낸다.
+export async function generate({ system, text, signal, json = false, temperature, video = '', timeoutMs }) {
   const { geminiKey } = await get('settings');
   const data = await tracked(geminiKey, {
     signal,
+    video: Boolean(video),
+    timeoutMs,
     body: {
       systemInstruction: { parts: [{ text: system }] },
-      contents: [{ role: 'user', parts: [{ text }] }],
-      ...(json && { generationConfig: { responseMimeType: 'application/json' } }),
+      contents: [{ role: 'user', parts: [...(video ? [{ file_data: { file_uri: video } }] : []), { text }] }],
+      generationConfig: { ...(json && { responseMimeType: 'application/json' }), ...(temperature !== undefined && { temperature }), ...(video && { mediaResolution: 'MEDIA_RESOLUTION_LOW' }) },
     },
   });
   const parts = data.candidates?.[0]?.content?.parts ?? [];

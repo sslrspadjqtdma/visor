@@ -1,6 +1,6 @@
 // F3 Vault: 스킬 결과를 Markdown 문서로 저장한다. (화면은 vault-view.js)
 import { get, update } from './storage.js';
-import { dateKey } from './utils.js';
+import { dateKey, pickOut, putBack } from './utils.js';
 
 const oneLine = (text, max) => text.replace(/\s+/g, ' ').trim().slice(0, max);
 
@@ -44,8 +44,29 @@ export async function saveDoc({ daily = false, type, slug = type, name = '', tit
   return list.at(-1).file;
 }
 
-export function deleteDoc({ file, created }) {
-  return update('vault', (list) => list.filter((doc) => doc.file !== file || doc.created !== created));
+const sameDoc = (a, b) => a.file === b.file && a.created === b.created;
+
+// 지운 문서를 원래 자리와 함께 돌려준다. restoreDocs로 되돌린다.
+export async function deleteDocs(docs) {
+  let removed = [];
+  await update('vault', (list) => {
+    removed = pickOut(list, (doc) => docs.some((d) => sameDoc(d, doc)));
+    return list.filter((doc) => !removed.some(({ item }) => item === doc));
+  });
+  return removed;
+}
+
+// 그사이 같은 이름으로 새로 저장한 문서가 있으면 이름에 번호를 붙여 되돌린다.
+export function restoreDocs(removed) {
+  return update('vault', (list) => {
+    const back = removed
+      .filter(({ item }) => !list.some((doc) => sameDoc(doc, item)))
+      .map(({ index, item }) => ({
+        index,
+        item: list.some((doc) => doc.file === item.file) ? { ...item, file: uniqueFile(list, item.file.replace(/\.md$/, '')) } : item,
+      }));
+    return putBack(list, back);
+  });
 }
 
 // 낱말이 제목이나 태그에 있는지 볼 때 띄어쓰기와 대소문자는 무시한다.

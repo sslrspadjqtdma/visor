@@ -1,5 +1,5 @@
-// HUD 알림 카드 띄우기 (서비스 워커): 새 메일(F27)과 다운로드(F28)가 함께 쓴다.
-// card: { title, time, heading, lines, buttons: [{ label, type, data }], failed, sticky }. 모양은 content/mail-card.js에 있다.
+// HUD 알림 카드 띄우기 (서비스 워커): 새 메일(F27)·다운로드(F28)·가격 비교(F30)가 함께 쓴다.
+// card: { key: 같은 것은 1장만, title, time, heading, lines, buttons: [{ label, type, data, keep: 눌러도 닫지 않음 }], select, note, seen, input, failed, sticky }. 모양은 content/mail-card.js에 있다.
 
 export const clock = () => new Date().toTimeString().slice(0, 5);
 
@@ -18,7 +18,7 @@ export async function activeTab() {
 const isFocused = () => chrome.windows.getLastFocused().then((w) => w.focused, () => false);
 
 // 보고 있는 웹페이지에 카드를 띄운다. 넣을 수 없는 페이지면 오류를 던진다.
-async function showOnTab(tabId, card) {
+export async function showOnTab(tabId, card) {
   const target = { tabId, frameIds: [0] };
   const inject = (details) => chrome.scripting.executeScript({ target, injectImmediately: true, ...details });
   const [{ result: ready }] = await inject({ func: () => Boolean(globalThis.VisorPopup) });

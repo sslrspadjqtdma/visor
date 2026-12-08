@@ -14,7 +14,10 @@ import { initChangelog } from './js/changelog.js';
 import { DOWNLOAD_HANDLERS, initDownloadAlert } from './js/download-alert.js';
 import { initMailAlert, MAIL_HANDLERS } from './js/mail-alert.js';
 import { initWeekly } from './js/weekly-alarm.js';
+import { initPrice, PRICE_HANDLERS } from './js/price-alert.js';
 import { initReminders } from './js/reminder-alarm.js';
+import { SPEECH_HANDLERS } from './js/speech.js';
+import { connectFloat, FLOAT_HANDLERS, floatIn, initFloat } from './js/float.js';
 import { initTabHistory } from './js/tab-history.js';
 import { initKeySync } from './js/key-sync.js';
 import { morningBrief, runPhoneCommand } from './js/phone.js';
@@ -122,6 +125,7 @@ get('settings').then(syncAlarm);
 initReminders(); // 리마인더 (F22)
 initMailAlert(); // 새 메일 알림 (F27)
 initDownloadAlert(); // 다운로드 알림 (F28)
+initPrice(); // 가격 비교 (F30)
 initWeekly(); // 주간 리포트 (F26)
 initTabHistory(); // 탭 세션 (F25)
 initChangelog(); // 변경 로그 (F4)
@@ -130,12 +134,14 @@ onChange('schedules', recordRate); // 폰에서 바꾼 할 일도 완료율에 �
 // 웹페이지가 아니라 확장프로그램 화면에서 온 요청인지
 const isOwnPage = (sender) => sender.url?.startsWith(chrome.runtime.getURL(''));
 
-// ── 사이드 패널 (F19) ──
-chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch((e) => console.warn('사이드 패널:', e.message));
+// ── 떠 있는 창과 사이드 패널 (F19) ──
 
 const panels = new Map(); // 창 번호 → 그 창에 열린 패널과의 연결
 
+initFloat((windowId) => panels.get(windowId));
+
 chrome.runtime.onConnect.addListener((port) => {
+  if (port.name === 'float' && isOwnPage(port.sender)) return connectFloat(port);
   const windowId = Number(port.name.match(/^panel:(\d+)$/)?.[1]);
   if (!windowId || !isOwnPage(port.sender)) return;
   panels.set(windowId, port);
@@ -160,17 +166,20 @@ function sendToPanel(port, { text, title, url, mode }) {
   });
 }
 
-// 웹페이지의 V 버튼은 같은 창에 패널이 열려 있으면 패널에서 보여 준다. 요약·번역·단어 모두 같은 차단 규칙을 거친다.
+// 웹페이지의 V 버튼은 그 탭에 창이 떠 있거나 같은 창에 패널이 열려 있으면 거기서 보여 준다. 요약·번역·단어 모두 같은 차단 규칙을 거친다.
 async function summarizeAnywhere(message, sender) {
   const reason = await aiBanReason(message.url);
   if (reason) throw Object.assign(new GeminiError('other', guard.MESSAGE), { reason });
-  const port = isOwnPage(sender) ? null : panels.get(sender.tab?.windowId);
+  const port = isOwnPage(sender) ? null : floatIn(sender.tab) ?? panels.get(sender.tab?.windowId);
   return port ? sendToPanel(port, message) : (JOBS[message.mode] ?? summarize)(message);
 }
 
 const HANDLERS = {
   ...MAIL_HANDLERS,
   ...DOWNLOAD_HANDLERS,
+  ...PRICE_HANDLERS,
+  ...FLOAT_HANDLERS,
+  ...SPEECH_HANDLERS,
   prepare,
   aiBanReason: ({ url }) => aiBanReason(url),
   summarize: summarizeAnywhere,

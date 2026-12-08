@@ -2,7 +2,7 @@
 // 메일 내용은 저장하지 않고 Gemini·텔레그램·백업으로 보내지 않는다. 안 읽은 수만 크롬을 끌 때까지 남긴다(storage.session).
 import { get, onChange } from './storage.js';
 import { activeTab, clock, isQuiet, showCard } from './hud-alert.js';
-import { speak } from './reminder-alarm.js';
+import { speak } from './speech.js';
 
 const GMAIL = 'https://mail.google.com/mail/';
 const KEY = 'mail'; // { 계정 번호: { tabId, unread } }

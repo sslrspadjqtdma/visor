@@ -63,7 +63,6 @@ function onVoice(state) {
     pulse(1.04, 260);
     return;
   }
-  document.dispatchEvent(new CustomEvent('visor-voice', { detail: state }));
   body.classList.toggle('speaking', state === 'start');
   body.classList.remove('voice-synced');
 }

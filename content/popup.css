@@ -103,7 +103,7 @@
   border-color: #f87171;
 }
 
-/* 알림 카드 (F27, F28) */
+/* 알림 카드 (F27, F28, F30) */
 .cards {
   display: grid;
   gap: 12px;
@@ -117,13 +117,34 @@
 }
 
 .mail {
+  max-height: calc(100vh - 32px);
   padding: 14px 16px;
+  overflow-y: auto;
   border: 1px solid #38bdf8;
   border-radius: 6px;
   background: #07131f;
   box-shadow: 0 0 24px rgb(56 189 248 / 50%);
   overflow-wrap: anywhere;
   animation: mail-in 0.25s ease-out;
+}
+
+/* 사이드 패널의 SUMMARY 칸 안 */
+.cards.inline {
+  position: static;
+  width: auto;
+}
+
+.inline .mail {
+  max-height: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  animation: none;
+}
+
+.mail.again {
+  animation: none;
 }
 
 .mail.failed {
@@ -152,6 +173,92 @@
   letter-spacing: 0.12em;
 }
 
+.seen {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid #1d4a66;
+}
+
+.seen ul {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  gap: 4px 10px;
+  margin: 4px 0 0;
+  padding: 0;
+  font-size: 14px;
+  list-style: none;
+}
+
+.seen li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: baseline;
+}
+
+.seen .shop {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.seen .cost {
+  text-align: right;
+}
+
+.seen .cost .hint {
+  display: block;
+}
+
+.seen .best .shop,
+.seen .best .cost,
+.seen .lowest {
+  color: #38bdf8;
+  font-weight: 700;
+}
+
+.seen .lowest {
+  font-size: 12px;
+}
+
+.pick {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.pick:empty {
+  display: none;
+}
+
+.pick input,
+.pick button,
+.pick select {
+  padding: 2px 6px;
+  border: 1px solid #38bdf8;
+  border-radius: 4px;
+  background: #050d16;
+  color: #38bdf8;
+  color-scheme: dark;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+}
+
+.pick input {
+  flex: 1;
+  min-width: 0;
+  color: inherit;
+  cursor: text;
+}
+
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid #38bdf8;
+  outline-offset: 2px;
+}
+
 .mail p {
   margin: 4px 0;
 }
@@ -177,6 +284,23 @@ li {
 
 p {
   margin: 8px 0;
+}
+
+.scenes {
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.scenes a {
+  color: #38bdf8;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+a:focus-visible {
+  outline: 2px solid #38bdf8;
+  outline-offset: 2px;
 }
 
 .keywords {

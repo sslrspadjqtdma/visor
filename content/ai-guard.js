@@ -1,4 +1,4 @@
-// AI 이용 금지 사이트 판별: ① 내장 차단 목록 ② 페이지 meta ③ /.well-known/tdmrep.json ④ 뉴스 기사 표시 ⑤ 저작권 문구
+// AI 이용 금지 사이트 판별: ① 내장 차단 목록 ② 페이지 meta ③ /.well-known/tdmrep.json ④ 뉴스 기사 표시 ⑤ 저작권 문구 ⑥ 유튜브 뉴스 채널과 영상 설명(F31)
 // 콘텐츠 스크립트·새 탭·서비스 워커가 함께 쓰므로 모듈이 아닌 일반 스크립트다. ③의 결과 저장은 background.js가 한다.
 globalThis.VisorGuard ??= (() => {
   const MESSAGE = '이 사이트는 AI 이용을 허용하지 않아 요약하지 않아요';
@@ -84,6 +84,36 @@ globalThis.VisorGuard ??= (() => {
     return line ? `⑤ 저작권 문구 (${line.trim().slice(0, 80)})` : '';
   }
 
+  // ⑥ 방송사·통신사·신문사의 유튜브 뉴스 채널. 띄어쓰기·기호·대소문자는 보지 않는다.
+  const CHANNELS = [
+    'YTN', 'KBS News', 'KBS 뉴스', 'KBS시사', 'MBCNEWS', 'MBC 뉴스', '엠빅뉴스', 'SBS 뉴스', 'SBS News', 'SBS Biz 뉴스', '스브스뉴스', '스브스뉴스 SUBUSUNEWS', '비디오머그', '비디오머그 VIDEOMUG',
+    'JTBC News', 'JTBC 뉴스', '채널A News', '채널A 뉴스', '뉴스TVCHOSUN', 'TV조선 뉴스', 'MBN News', 'MBN 뉴스', 'EBS 뉴스', 'OBS 뉴스', '크랩 KLAB', '14F 일사에프', '노컷뉴스', 'CBS 김현정의 뉴스쇼',
+    '연합뉴스', '연합뉴스 Yonhapnews', '연합뉴스TV', '연합뉴스경제TV', '뉴시스', '뉴시스 NEWSIS', '뉴스1', '뉴스1 NEWS1', '뉴스1TV', '뉴스타파', '뉴스타파 Newstapa', '뉴스핌', '뉴스핌TV',
+    '조선일보', '조선일보 chosunilbo', '중앙일보', '동아일보', '동아일보 THE DONG-A ILBO', '한겨레', '한겨레TV', '한겨레 HANI', '경향신문', '한국일보', '한국일보 Hankookilbo', '서울신문', '세계일보', '국민일보', '문화일보', '매일신문', '부산일보',
+    '매일경제', '매일경제TV', '한국경제', '한국경제신문', '한국경제TV', '한국경제TV뉴스', '서울경제', '서울경제TV', '머니투데이', '머니투데이방송 MTN', '이데일리', '이데일리TV', '아시아경제', '오마이뉴스', '오마이TV', '프레시안', '시사IN', '아리랑뉴스', 'Arirang News',
+    'CNN', 'CNN International', 'BBC', 'BBC News', 'BBC News 코리아', 'Reuters', 'AFP News Agency', 'Associated Press', 'AP Archive', 'Bloomberg', 'Bloomberg News', 'Bloomberg Television', 'Bloomberg Originals', 'CNBC', 'CNBC Television', 'CNBC International', 'MSNBC', 'Fox News', 'NBC News', 'CBS News', 'ABC News', 'PBS NewsHour', 'Sky News', 'Al Jazeera English', 'DW News', 'FRANCE 24 English', 'euronews',
+    'The New York Times', 'The Wall Street Journal', 'Washington Post', 'The Guardian', 'Guardian News', 'Financial Times', 'The Economist', 'NHK WORLD-JAPAN', 'ANNnewsCH', 'TBS NEWS DIG Powered by JNN', '日テレNEWS', 'FNNプライムオンライン', 'CCTV中文', 'CGTN', 'VOA 한국어', 'VOA News', 'RFA 자유아시아방송',
+  ];
+  const channelName = (name) => name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+  const channels = new Set(CHANNELS.map(channelName));
+  // 목록에 없어도 방송사·통신사 이름과 '뉴스'가 함께 있는 채널: 'SBS 8뉴스', 'JTBC NEWS 라이브', 'BBC News 日本語'
+  const NEWS_CHANNEL = /^(kbs|mbc|sbs|jtbc|ytn|mbn|tv조선|tvchosun|채널a|channela|ebs|obs|tbs|cbs|연합|yonhap|knn|tbc|kbc|jtv|ubc|cjb|g1|jibs|bbc|cnn|nbc|abc|fox|sky|itv|pbs|reuters|bloomberg|nhk|arirang).*(news|뉴스)/;
+  const isNewsChannel = (name) => channels.has(channelName(name)) || NEWS_CHANNEL.test(channelName(name));
+
+  // 영상 설명의 'AI 학습 이용 금지', 'No AI training' 같은 줄. 설명에는 저작권자를 따로 적지 않는 일이 많다.
+  const isVideoNotice = (line) =>
+    isNotice(line) ||
+    (/(?<![A-Za-z])AI(?![A-Za-z])|인공지능/i.test(line) &&
+      ((/학습|활용|이용|사용|수집|데이터|요약/.test(line) && /금지|금합|금함|불허|불가(?!피|능|결)|허용하지/.test(line)) ||
+        (/train|data ?mining|scrap|machine learning|summar/i.test(line) && /prohibit|forbid|forbidden|not (be )?(permitted|allowed|used?)|do not|don't|\bno\b/i.test(line))));
+
+  function videoReason(names, description) {
+    const channel = names.find(isNewsChannel);
+    if (channel) return `⑥ 유튜브 뉴스 채널 (${channel})`;
+    const line = description.split('\n').find(isVideoNotice);
+    return line ? `⑥ 영상 설명 (${line.trim().slice(0, 80)})` : '';
+  }
+
   const log = (reason) => console.info(`[VISOR] 요약 차단: ${reason}`);
 
   // ③ tdmrep.json의 규칙 [{ path, reserved }]. 파일이 없으면 []. 연결하지 못하면 오류를 던진다.
@@ -126,5 +156,5 @@ globalThis.VisorGuard ??= (() => {
     return rules.find(({ path }) => matches(path, pathname + search))?.reserved ?? false;
   }
 
-  return { MESSAGE, listReason, pageReason, fetchRules, isReserved, log };
+  return { MESSAGE, listReason, pageReason, videoReason, fetchRules, isReserved, log };
 })();

@@ -1,23 +1,23 @@
-// F14 음성 출력(TTS): 목소리 고르기, 문장 단위로 읽기.
+// F14 음성 출력(TTS): 목소리 고르기, 읽기 시작·정지, 읽는 상태. 소리는 보이지 않는 페이지(js/offscreen.js)가 낸다.
 // 콘텐츠 스크립트에서도 쓰므로 모듈이 아닌 일반 스크립트다.
 globalThis.VisorVoice = (() => {
   const PREFERRED = 'Google 한국의';
   const MAX_CHUNK = 80; // 크롬은 Google 목소리를 15초쯤에서 끊으므로 그보다 짧게 나눈다
   const WAIT_MS = 1000;
-  const SILENT_MS = 4000; // 이 안에 소리가 시작되지 않으면 알린다
-  const VOICE_ERRORS = ['network', 'synthesis-failed', 'synthesis-unavailable', 'voice-unavailable', 'language-unavailable'];
+  const ENDED = ['end', 'error', 'stop'];
+  const isOwnPage = location.protocol === 'chrome-extension:';
+  const isFloat = isOwnPage && window !== window.top; // 떠 있는 창(F19)
 
-  let playing = null; // 읽는 중인 작업. utterance 참조를 놓으면 크롬이 중간에 끊는다
+  let now = null; // 지금 읽는 것의 상태 { id, key, state, … }. 확장프로그램 화면은 다른 화면에서 시작한 것도 안다
+  let mine = null; // 이 화면에서 시작한 읽기 { id, onEnd }
+  let pending = false; // 읽어 달라고 했지만 아직 상태를 받지 못했다
   let waited = false;
   let onState = () => {}; // 읽기 상태: 'start' | 'word' | 'end'
 
-  // 실제로 소리가 나는지. state: 'wait'(준비) | 'sound'(소리 남) | 'silent'(시작 안 됨) | 'error' | 'end'(다 읽음) | 'stop'(멈춤)
+  // 실제로 소리가 나는지 알린다. status.state의 종류는 js/offscreen.js에 있다.
   const watchers = [];
-  let silentTimer;
-  function report(state, detail = {}) {
-    clearTimeout(silentTimer);
-    if (state === 'wait') silentTimer = setTimeout(report, SILENT_MS, 'silent');
-    for (const watcher of watchers) watcher({ state, ...detail });
+  function report(status) {
+    for (const watcher of watchers) watcher(status);
   }
 
   const ERROR_TEXT = {
@@ -26,6 +26,7 @@ globalThis.VisorVoice = (() => {
     canceled: '다른 음성이 시작돼 멈췄어요.',
     'audio-busy': '다른 프로그램이 소리 장치를 쓰고 있어요.',
     'audio-hardware': '소리 장치를 찾지 못했어요. 스피커나 이어폰을 확인하세요.',
+    disconnected: '확장프로그램에 연결하지 못했어요. 페이지를 새로고침하세요.',
     network: '인터넷 연결이 끊겨 읽지 못했어요.',
   };
 
@@ -94,58 +95,69 @@ globalThis.VisorVoice = (() => {
     return chunks;
   }
 
-  // 한 조각이 끝나면 다음 조각을 읽는다. 다 읽거나 실패하면 onEnd(오류 이름)를 부른다.
-  function play(text, voice, onEnd) {
-    stop();
-    const chunks = split(text);
-    const job = { utterance: null };
-    playing = job;
-    let current = voice;
+  // ── 소리 내는 페이지와 통신 ──
 
-    const finish = (error) => {
-      playing = null;
-      report(error ? 'error' : 'end', { error });
-      onState('end');
-      onEnd(error);
-    };
-
-    function speak(i) {
-      if (i >= chunks.length) return finish();
-      const u = new SpeechSynthesisUtterance(chunks[i]);
-      u.lang = current?.lang || 'ko-KR';
-      u.voice = current;
-      u.onstart = () => {
-        if (playing === job) report('sound', { voice: u.voice?.name ?? '기본 목소리', index: i + 1, total: chunks.length, text: chunks[i] });
-      };
-      u.onboundary = () => playing === job && onState('word');
-      u.onend = () => playing === job && speak(i + 1);
-      u.onerror = ({ error }) => {
-        if (playing !== job) return; // 우리가 멈췄다
-        // 인터넷이 끊기는 등 Google 목소리가 실패하면 PC 목소리로 이어 읽는다.
-        const local = !current.localService && VOICE_ERRORS.includes(error) && list().find((v) => v.localService);
-        if (!local) return finish(error);
-        current = local;
-        speak(i);
-      };
-      job.utterance = u;
-      speechSynthesis.speak(u);
+  async function send(type, data) {
+    try {
+      return await chrome.runtime.sendMessage({ type, ...data });
+    } catch {
+      return null; // 받는 곳이 없거나 확장프로그램을 새로고침했다
     }
+  }
 
-    speechSynthesis.cancel();
+  function receive(status) {
+    const { id, state, error } = status;
+    if (id !== now?.id) {
+      if (pending || !['wait', 'sound'].includes(state)) return; // 이미 끝낸 읽기의 늦은 소식
+      now = status;
+      onState('start');
+    }
+    pending = false;
+    if (state === 'word') return onState('word');
+    now = ENDED.includes(state) ? null : status;
+    report(status);
+    if (!now) onState('end');
+    if (id !== mine?.id || !ENDED.includes(state)) return;
+    const { onEnd } = mine;
+    mine = null;
+    if (state !== 'stop') onEnd(error);
+  }
+
+  // 다 읽거나 실패하면 onEnd(오류 이름)를 부른다. 멈추면 부르지 않는다. key는 읽는 글의 이름.
+  async function play(text, voice, onEnd, key = '') {
+    end();
+    const id = `${Date.now()}-${Math.random()}`;
+    mine = { id, onEnd };
+    now = { id, key, state: 'wait' };
+    pending = true;
     onState('start');
-    report('wait');
-    speak(0);
+    report(now);
+    const res = await send('ttsPlay', { id, key, text, voiceName: voice.name });
+    if (now?.id !== id) return;
+    if (!res?.ok) receive({ id, key, state: 'error', error: res ? 'voice-unavailable' : 'disconnected' });
+    else if (!res.data) receive({ id, key, state: 'stop' }); // 시작하기 전에 다른 화면이 멈췄다
   }
 
+  // 읽는 중이었으면 멈춘 것으로 바꾼다.
+  function end() {
+    if (!now) return false;
+    receive({ ...now, state: 'stop' });
+    return true;
+  }
+
+  // 확장프로그램 화면에서는 어디서 시작한 읽기든 멈춘다.
   function stop() {
-    if (!playing) return; // 페이지가 직접 내는 소리는 건드리지 않는다
-    playing = null;
-    report('stop');
-    onState('end');
-    speechSynthesis.cancel();
+    if (end()) send('ttsStop');
   }
 
-  window.addEventListener('pagehide', stop);
+  chrome.runtime?.onMessage?.addListener((message) => {
+    if (message.type === 'ttsState') receive(message);
+  });
+  // 다른 화면이나 옮기기 전 페이지에서 시작해 아직 읽고 있으면 이어받는다.
+  if (isOwnPage) send('offscreen-now').then((status) => status?.id && receive(status));
+
+  // 화면을 떠나면 여기서 시작한 읽기를 멈춘다. 떠 있는 창은 페이지를 옮겨도 다시 뜨므로 이어 읽는다.
+  window.addEventListener('pagehide', () => mine && !isFloat && send('ttsStop', { id: mine.id }));
 
   return {
     PREFERRED,
@@ -156,12 +168,16 @@ globalThis.VisorVoice = (() => {
     play,
     stop,
     describe,
-    watch: (watcher) => watchers.push(watcher),
+    watch(watcher) {
+      watchers.push(watcher);
+      if (now) watcher(now);
+    },
     set onState(callback) {
       onState = callback;
+      if (now) callback('start');
     },
     get playing() {
-      return Boolean(playing);
+      return Boolean(now);
     },
   };
 })();

@@ -1,4 +1,4 @@
-// F4 변경 로그: Vault 문서와 일정·할 일의 저장·수정·삭제를 한 줄씩 덧붙인다. 지우거나 고치지 않는다.
+// F4 변경 로그: Vault 문서와 단어장, 일정·할 일의 저장·수정·삭제를 한 줄씩 덧붙인다. 지우거나 고치지 않는다.
 // 어느 화면에서 바꿔도 남도록 서비스 워커가 저장소의 변화를 보고 적는다.
 import { onChange, update } from './storage.js';
 import { dateKey } from './utils.js';
@@ -13,6 +13,8 @@ const KINDS = {
     name: ({ title, date, time, done }) =>
       `${time ? '일정' : '할 일'} ${title} (${[date, time, done && '완료'].filter(Boolean).join(' ')})`,
   },
+  // 단어장은 설정 안에 있다.
+  settings: { list: (s) => s.words, id: (w) => w.word.toLowerCase(), name: (w) => `단어 ${w.word}` },
 };
 
 // 항목의 순서(키 순서)와 상관없이 내용만 비교한다.
@@ -35,7 +37,8 @@ export function initChangelog() {
   for (const [key, kind] of Object.entries(KINDS)) {
     onChange(key, (after, before) => {
       const now = new Date();
-      const lines = diff(kind, after, before).map((line) => `${dateKey(now)} ${now.toTimeString().slice(0, 5)} ${oneLine(line)}`);
+      const { list = (items) => items } = kind;
+      const lines = diff(kind, list(after), list(before)).map((line) => `${dateKey(now)} ${now.toTimeString().slice(0, 5)} ${oneLine(line)}`);
       if (lines.length) update('changelog', (log) => [...log, ...lines]).catch((e) => console.error(e));
     });
   }

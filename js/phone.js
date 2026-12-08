@@ -55,6 +55,7 @@ const SKILLS = {
   fx: async (text, signal, sentAt, args) => (await tellFx(text, signal, args)).message,
   memo: async (text, signal, sentAt, args) => (await runMemo(text, args)).message,
   session: async () => '폰에서는 탭 세션을 쓸 수 없어요. PC에서 실행해 주세요.',
+  price: async () => '폰에서는 가격 비교를 쓸 수 없어요. PC에서 실행해 주세요.',
   open: async () => '폰에서는 사이트 열기를 쓸 수 없어요. PC에서 실행해 주세요.',
   brief: routine('brief'),
   plan: routine('plan'),
