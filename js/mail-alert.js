@@ -36,13 +36,22 @@ function claim(account, tabId) {
   });
 }
 
+// Gmail 탭을 닫거나 다른 사이트로 옮기면 안 읽은 수를 지운다.
+async function forget(tabId) {
+  if (!Object.values(await load()).some((m) => m.tabId === tabId)) return;
+  await change((all) => {
+    for (const account of Object.keys(all)) if (all[account].tabId === tabId) delete all[account];
+  });
+}
+
 async function openMail(account) {
   const { tabId } = (await load())[account] ?? {};
   try {
+    if (!isGmail((await chrome.tabs.get(tabId)).url)) throw new Error('Gmail 탭이 아님');
     const { windowId } = await chrome.tabs.update(tabId, { active: true });
     await chrome.windows.update(windowId, { focused: true });
   } catch {
-    await chrome.tabs.create({ url: `${GMAIL}u/${account}/` }); // 그사이 Gmail 탭을 닫았다
+    await chrome.tabs.create({ url: `${GMAIL}u/${account}/` }); // 그사이 Gmail 탭을 닫았거나 다른 사이트로 옮겼다
   }
 }
 
@@ -123,11 +132,8 @@ export function initMailAlert() {
     chrome.notifications.clear(id);
     openMail(id.slice(PREFIX.length));
   });
-  chrome.tabs.onRemoved.addListener((tabId) =>
-    change((all) => {
-      for (const account of Object.keys(all)) if (all[account].tabId === tabId) delete all[account];
-    }),
-  );
+  chrome.tabs.onRemoved.addListener(forget);
+  chrome.tabs.onUpdated.addListener((tabId, { url }) => url && !isGmail(url) && forget(tabId));
   // 설정에서 켜고 끄면 열려 있는 Gmail 탭에 알린다.
   onChange('settings', async ({ mail }, before) => {
     if (mail.enabled === before.mail.enabled) return;

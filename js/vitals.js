@@ -1,7 +1,6 @@
 // F11 SYSTEM VITALS: Gemini 상태, 오늘 AI 호출 수, 할 일 완료율, Vault 문서 수와 어제 대비. (집계는 vitals-data.js)
 import { get, onChange } from './storage.js';
 import { testKey } from './gemini.js';
-import { check as checkGoogle } from './google.js';
 import { callStats, dayBefore, isSpent, recordRate, setGemini, todoStats, warnCount } from './vitals-data.js';
 import { dateKey } from './utils.js';
 
@@ -121,7 +120,6 @@ async function render() {
   renderTodo(todo, vitals.rates, now);
   renderVault(docs, now);
   renderMail(settings);
-  $('google').hidden = !(settings.google.connected && settings.google.needsReconnect);
   document.querySelector('.vitals').classList.toggle('warn', warn || $('lamp').dataset.state === 'error');
 }
 
@@ -130,7 +128,6 @@ function tick() {
   if (document.hidden) return;
   render();
   checkLink();
-  checkGoogle();
   if (ratedDay === dateKey()) return;
   ratedDay = dateKey();
   recordRate();
@@ -144,7 +141,6 @@ export function initVitals() {
   });
   chrome.storage.session.onChanged.addListener((changes) => changes.mail && render());
   for (const type of ['online', 'offline']) addEventListener(type, render);
-  $('google').addEventListener('click', () => chrome.runtime.openOptionsPage());
   $('set-limit').addEventListener('click', () => chrome.runtime.openOptionsPage());
   document.addEventListener('visibilitychange', tick);
   setInterval(tick, TICK_MS);

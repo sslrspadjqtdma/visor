@@ -46,7 +46,6 @@ const DEFAULTS = {
     },
     // 새 메일 알림. 방해 금지 시간은 둘 다 적었을 때만 쓴다
     mail: { enabled: false, speak: false, quietFrom: '', quietTo: '' },
-    google: { connected: false, needsReconnect: false, checkedAt: 0 }, // Google 연결. 토큰은 저장하지 않는다
     rhythm: { brief: '07:00', plan: '09:00', close: '19:00', weekly: '19:00' }, // weekly는 일요일에만
     lastWeekly: '', // 주간 리포트를 자동으로 만든 날짜
   },
@@ -71,7 +70,6 @@ function withDefaults(key, value) {
     feeds: (value.feeds ?? base.feeds).map(withType),
     rhythm: { ...base.rhythm, ...value.rhythm },
     telegram: { ...base.telegram, ...value.telegram },
-    google: { ...base.google, ...value.google },
     mail: { ...base.mail, ...value.mail },
   };
 }

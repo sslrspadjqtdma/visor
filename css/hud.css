@@ -445,7 +445,6 @@ button.danger {
   box-shadow: var(--glow-red);
 }
 
-#vital-google,
 #vital-set-limit {
   padding: 3px 8px;
   font-size: 13px;
