@@ -5,6 +5,7 @@ import { GeminiError } from './gemini.js';
 import { todayItems, moveItems } from './schedule-data.js';
 import { listDocs, saveDoc } from './vault.js';
 import { weatherLine } from './weather.js';
+import { weekly } from './weekly.js';
 import { el, dateKey } from './utils.js';
 
 const RECENT_DOCS = 3;
@@ -15,9 +16,10 @@ const monthDay = (d) => `${d.getMonth() + 1}월 ${d.getDate()}일`;
 const line = ({ date, time, title }, today) =>
   `- ${[date === today ? '' : date, time].filter(Boolean).join(' ')} ${title}`.replace('-  ', '- ');
 
-// 오늘 일정과 최근 결과물 3개. firstType이 있으면 오늘 만든 그 종류의 문서를 먼저 넣는다.
+// 오늘 일정과 최근 결과물 3개. 'AI 정리 허용'을 켜지 않은 출처의 제목이 Gemini로 가지 않게 소식 문서는 뺀다.
+// firstType이 있으면 오늘 만든 그 종류의 문서를 먼저 넣는다.
 async function buildContext({ open, done }, today, firstType) {
-  const docs = await listDocs();
+  const docs = (await listDocs()).filter((doc) => doc.type !== 'feed');
   const isFirst = (doc) => doc.type === firstType && doc.created.slice(0, 10) === today;
   const recent = [...docs.filter(isFirst).slice(0, 1), ...docs.filter((doc) => !isFirst(doc))].slice(0, RECENT_DOCS);
   const list = (items) => items.map((i) => line(i, today)).join('\n') || '- 없음';
@@ -189,4 +191,4 @@ async function close(text, signal) {
   };
 }
 
-export const ROUTINES = { brief, plan, close };
+export const ROUTINES = { brief, plan, close, weekly };

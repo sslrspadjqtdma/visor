@@ -1,11 +1,15 @@
 // 라우터가 고른 스킬을 실행하고, 결과를 피드 추가 같은 동작으로 옮긴다.
 import { pickSkill, runSkill } from './router.js';
 import { addSchedules, answerQuestion, searchVault, tellWeather } from './skills.js';
+import { readFx, tellFx } from './fx.js';
+import { feedDoc, feedReply, tellFeed } from './feeds.js';
+import { NO_REMINDERS, cancelReminders, listReminders, remindReply, runRemind, whenLabel } from './reminders.js';
+import { session } from './session-view.js';
 import { fillForm } from './schedule.js';
 import { ROUTINES } from './routines.js';
-import { get } from './storage.js';
+import { get, onChange } from './storage.js';
 import { isTrusted, trust, openSite, searchWeb } from './sites.js';
-import { docView, listView, showVault } from './vault-view.js';
+import { docView, listView, showVault, wordsView } from './vault-view.js';
 import { phoneButton } from './phone-button.js';
 import { showResponse } from './response.js';
 import { el, normalizeUrl } from './utils.js';
@@ -14,7 +18,7 @@ async function schedule(text, signal) {
   const { lines, bad } = await addSchedules(text, signal);
   if (bad.length) {
     fillForm(bad[0]);
-    lines.push('오른쪽 입력 칸을 확인하고 추가를 눌러 주세요.');
+    lines.push('일정 입력 칸을 확인하고 추가를 눌러 주세요.');
   }
   return { message: lines.join('\n'), error: bad.length > 0 };
 }
@@ -69,7 +73,12 @@ async function open(text, signal) {
 
 // 저장한 문서를 찾는다. 하나면 바로 펼치고, 여러 개면 목록을 보여 준다.
 async function vault(text, signal) {
-  const { docs, conditions } = await searchVault(text, signal);
+  const { docs, words, conditions } = await searchVault(text, signal);
+  if (words) {
+    const all = { actionLabel: '전체 단어장', onClick: () => showVault('words') };
+    if (!words.length) return { message: `찾는 단어가 없어요. (${conditions})`, action: all };
+    return { title: '단어장', message: wordsView(words, `${conditions} · ${words.length}개`), action: all };
+  }
   const action = { actionLabel: '전체 목록', onClick: showVault };
   if (!docs.length) return { message: `찾는 문서가 없어요. (${conditions})`, action };
   if (docs.length === 1) return { message: docView(docs[0]), action };
@@ -77,6 +86,72 @@ async function vault(text, signal) {
 }
 
 const weather = async (text, signal) => ({ message: await tellWeather(text, signal) });
+
+// 구독한 RSS의 새 소식. 맨 위에 정리, 아래에 원문 링크를 둔다.
+async function feed(text, signal) {
+  const news = await tellFeed(text, signal);
+  const { title, items, lines, notes } = news;
+  if (!items.length) return { message: feedReply(news) };
+  const rows = items.map((i) =>
+    el(
+      'li',
+      {},
+      el('a', { href: i.url, target: '_blank', rel: 'noopener noreferrer', textContent: i.title }),
+      el('div', { className: 'hint', textContent: i.meta }),
+    ),
+  );
+  const message = el(
+    'article',
+    { className: 'news' },
+    el('strong', { textContent: title }),
+    ...lines.map((textContent) => el('p', { textContent })),
+    el('ol', {}, ...rows),
+    ...notes.map((textContent) => el('p', { className: 'hint', textContent })),
+  );
+  return { title, message, speech: (lines.length ? lines : items.map((i) => i.title)).join('\n'), doc: feedDoc(news) };
+}
+
+// 알림 목록: 한 줄에 시각·내용·[취소]. 취소하거나 알림이 울리면 바로 다시 그린다.
+let drawReminders = null; // 마지막으로 연 목록을 다시 그리는 함수
+
+function reminderRow(r) {
+  const cancel = el('button', {
+    type: 'button',
+    textContent: '취소',
+    'aria-label': `${r.title} 알림 취소`,
+    onclick: async () => {
+      cancel.disabled = true;
+      try {
+        await cancelReminders([r.id]);
+        await drawReminders();
+      } catch (e) {
+        console.error(e);
+        cancel.disabled = false;
+        cancel.textContent = '실패 · 다시 시도';
+      }
+    },
+  });
+  return el('li', {}, el('span', { className: 'hint', textContent: whenLabel(r) }), el('span', { className: 'title', textContent: r.title }), cancel);
+}
+
+function reminderList(heading, reminders) {
+  const top = el('div', { textContent: heading });
+  const rows = el('ul', { className: 'reminders' }, ...reminders.map(reminderRow));
+  if (!drawReminders) onChange('reminders', () => drawReminders());
+  drawReminders = async () => {
+    const now = await listReminders();
+    top.textContent = now.length ? `예약된 알림 ${now.length}개` : NO_REMINDERS;
+    rows.replaceChildren(...now.map(reminderRow));
+  };
+  return el('div', {}, top, rows);
+}
+
+async function remind(text, signal) {
+  const result = await runRemind(text, signal);
+  const { lines, list, error = false } = result;
+  if (!list) return { message: remindReply(result), error };
+  return { title: '알림 목록', message: reminderList(lines[0], list), speech: remindReply(result), error, keepOpen: true };
+}
 
 // 하루 리듬 스킬의 결과를 화면으로 옮긴다.
 const routine = (name) => async (text, signal) => {
@@ -93,19 +168,34 @@ const ACTIONS = {
   open,
   vault,
   weather,
+  feed,
+  remind,
+  fx: tellFx,
+  session,
   brief: routine('brief'),
   plan: routine('plan'),
   close: routine('close'),
+  weekly: routine('weekly'),
 };
 
 // 정해진 스킬을 실행한다. 어떤 스킬인지 onSkill로 알린다.
-export function runAction(skill, text, signal, onSkill) {
+// args는 라우터가 문장에서 읽은 값.
+export function runAction(skill, text, signal, onSkill, args) {
   onSkill(skill);
-  return ACTIONS[skill](text, signal);
+  return ACTIONS[skill](text, signal, args);
 }
 
 // 자유 입력: 라우터로 스킬을 고른 뒤 실행한다.
 export async function runCommand(text, signal, onSkill) {
-  const { skill } = await pickSkill(text, signal);
-  return runAction(skill, text, signal, onSkill);
+  let choice;
+  try {
+    choice = await pickSkill(text, signal);
+  } catch (e) {
+    // 인터넷이 끊겨도 환율과 날씨는 저장해 둔 값으로 알린다.
+    if (signal.aborted || e.kind !== 'retry') throw e;
+    if (readFx(text)) choice = { skill: 'fx' };
+    else if (e.offline && /날씨|기온|몇 도|우산/.test(text) && (await get('weather'))) choice = { skill: 'weather' };
+    else throw e;
+  }
+  return runAction(choice.skill, text, signal, onSkill, choice.args);
 }

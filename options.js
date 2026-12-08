@@ -1,10 +1,14 @@
 // F13 설정 화면. 값을 바꾸면 바로 저장한다.
 import { get, update, updateSettings, onChange } from './js/storage.js';
 import { testKey } from './js/gemini.js';
+import { GEMINI_MODELS } from './js/config.js';
 import { testWeather } from './js/weather.js';
+import * as google from './js/google.js';
+import { addFeed, removeFeed, TYPES, updateFeed } from './js/feeds.js';
 import { makeBackup, readBackup, restoreBackup } from './js/backup.js';
 import { connect, disconnect } from './js/telegram.js';
-import { dateKey, el, toHost } from './js/utils.js';
+import { initVoiceStatus } from './js/voice-status.js';
+import { dateKey, downloadFile, el, toHost } from './js/utils.js';
 
 const $ = (selector) => document.querySelector(selector);
 const keyInput = $('#gemini-key');
@@ -15,6 +19,7 @@ const trusted = $('#trusted');
 const voiceSelect = $('#voice');
 const preview = $('#voice-preview');
 const voice = globalThis.VisorVoice; // js/voice.js
+initVoiceStatus();
 
 let savedTimer;
 function flashSaved() {
@@ -72,6 +77,16 @@ bindKey({
   test: testKey,
 });
 
+// ── AI 호출 한도 ── 비우거나 잘못 적으면 0(정하지 않음)
+$('#model-name').textContent = GEMINI_MODELS[0];
+for (const input of document.querySelectorAll('[data-count]')) {
+  input.addEventListener('change', () => {
+    const count = Math.max(0, Math.floor(Number(input.value) || 0));
+    input.value = count || '';
+    save({ [input.dataset.count]: count });
+  });
+}
+
 // ── 날씨 ──
 const DEFAULT_CITY = 'Seoul';
 const cityName = () => cityInput.value.trim() || DEFAULT_CITY;
@@ -90,6 +105,87 @@ cityInput.addEventListener('change', () => {
   cityInput.value = cityName();
   save({ city: cityInput.value });
 });
+
+// ── RSS 구독 ──
+const feedForm = $('#feed-add');
+feedForm.elements.type.append(
+  ...Object.entries(TYPES).map(([value, textContent]) => el('option', { value, textContent })),
+);
+
+function setFeedStatus(message, className = '') {
+  $('#feed-status').textContent = message;
+  $('#feed-status').className = className;
+  $('#feed-status').hidden = !message;
+}
+
+feedForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const { type, name, url } = feedForm.elements;
+  const button = feedForm.querySelector('[type=submit]');
+  button.disabled = true; // 두 번 눌리지 않게
+  setFeedStatus('RSS가 맞는지 확인하는 중…');
+  try {
+    const feed = await addFeed({ type: type.value, name: name.value, url: url.value });
+    name.value = '';
+    url.value = '';
+    setFeedStatus(`추가했어요: ${feed.name}`, 'ok-text');
+  } catch (error) {
+    if (!error.kind) console.error(error);
+    setFeedStatus(error.kind ? error.message : '추가하지 못했어요. 다시 시도하세요.', 'error-text');
+  }
+  button.disabled = false;
+});
+
+function feedRow({ name, type, url, keywords = [], aiSummary = false }) {
+  const remove = el('button', {
+    type: 'button',
+    className: 'icon-button',
+    textContent: '✕',
+    'aria-label': `${name} 삭제`,
+    onclick: async () => {
+      await removeFeed(url);
+      setFeedStatus('');
+      flashSaved();
+    },
+  });
+  const text = el('div', { className: 'feed-name' }, el('div', { textContent: `[${TYPES[type]}] ${name}` }), el('div', { className: 'hint', textContent: url }));
+  const ai = el('input', {
+    type: 'checkbox',
+    checked: aiSummary,
+    onchange: async () => {
+      await updateFeed(url, { aiSummary: ai.checked });
+      flashSaved();
+    },
+  });
+  const words = el('input', {
+    className: 'grow',
+    maxLength: 200,
+    value: keywords.join(', '),
+    placeholder: '키워드 필터 (예: React, AI) · 비우면 모두',
+    'aria-label': `${name} 키워드 필터`,
+    onchange: async () => {
+      const list = words.value.split(',').map((w) => w.trim()).filter(Boolean);
+      await updateFeed(url, { keywords: [...new Set(list)] });
+      flashSaved();
+    },
+  });
+  return el(
+    'li',
+    {},
+    el('div', { className: 'feed-head' }, text, remove),
+    el('div', { className: 'form-row' }, words, el('label', {}, ai, 'AI 정리 허용')),
+  );
+}
+
+// 종류 순서로 묶어 보여 준다.
+let shownFeeds = '';
+function renderFeeds(feeds) {
+  const state = JSON.stringify(feeds);
+  if (state === shownFeeds) return; // 다른 설정이 바뀌어도 입력 중인 키워드를 지우지 않는다
+  shownFeeds = state;
+  const rows = Object.keys(TYPES).flatMap((type) => feeds.filter((f) => f.type === type).map(feedRow));
+  $('#feeds').replaceChildren(...(rows.length ? rows : [el('li', { className: 'hint', textContent: '아직 없습니다.' })]));
+}
 
 // ── 키 동기화 ── 실제 동기화는 서비스 워커(js/key-sync.js)가 한다.
 $('#sync-keys').addEventListener('change', (e) => save({ syncKeys: e.target.checked }));
@@ -168,11 +264,12 @@ function setTelegramStatus(message, className = '') {
   status.hidden = !message;
 }
 
-function renderTelegram({ token, bot, chatId, owner, error, alerts, morningBrief }) {
+function renderTelegram({ token, bot, chatId, owner, error, alerts, morningBrief, weekly }) {
   waiting = Boolean(token && !chatId && !error);
   $('#telegram-disconnect').disabled = !token;
   $('#telegram-alerts').checked = alerts;
   $('#telegram-brief').checked = morningBrief;
+  $('#telegram-weekly').checked = weekly;
   if (error) setTelegramStatus(error, 'error-text');
   else if (waiting) setTelegramStatus(`폰에서 @${bot} 봇을 열고 /start를 보내세요. 기다리는 중…`);
   else if (token) setTelegramStatus(`연결됐어요. @${bot} ↔ ${owner}`, 'ok-text');
@@ -201,7 +298,7 @@ $('#telegram-disconnect').addEventListener('click', async () => {
   flashSaved();
 });
 
-for (const [id, name] of [['#telegram-alerts', 'alerts'], ['#telegram-brief', 'morningBrief']]) {
+for (const [id, name] of [['#telegram-alerts', 'alerts'], ['#telegram-brief', 'morningBrief'], ['#telegram-weekly', 'weekly']]) {
   $(id).addEventListener('change', async (e) => {
     const { checked } = e.target;
     await update('settings', (s) => ({ ...s, telegram: { ...s.telegram, [name]: checked } }));
@@ -222,6 +319,62 @@ setInterval(() => {
   if (waiting && !document.hidden) chrome.runtime.sendMessage({ type: 'checkPhone' }).catch(() => {});
 }, WAIT_MS);
 
+// ── Gmail 새 메일 알림 ──
+for (const input of document.querySelectorAll('[data-mail]')) {
+  input.addEventListener('change', async () => {
+    const value = input.type === 'checkbox' ? input.checked : input.value;
+    await update('settings', (s) => ({ ...s, mail: { ...s.mail, [input.dataset.mail]: value } }));
+    flashSaved();
+  });
+}
+
+// ── Google 연결 ──
+const googleConnect = $('#google-connect');
+const googleDisconnect = $('#google-disconnect');
+
+function setGoogleStatus(message, className = '') {
+  $('#google-status').textContent = message;
+  $('#google-status').className = className;
+}
+
+let shownGoogle = '';
+function renderGoogle({ google: { connected, needsReconnect } }) {
+  const state = `${connected} ${needsReconnect}`;
+  if (state === shownGoogle) return; // 다른 설정이 바뀌어도 안내 문구를 지우지 않는다
+  shownGoogle = state;
+  googleDisconnect.disabled = !connected;
+  if (!google.isConfigured) setGoogleStatus('manifest.json의 oauth2에 client_id를 넣고 확장프로그램을 새로고침하세요.', 'error-text');
+  else if (needsReconnect) setGoogleStatus('다시 연결 필요', 'error-text');
+  else if (connected) setGoogleStatus('연결됨', 'ok-text');
+  else setGoogleStatus('연결 안 됨');
+  googleConnect.disabled = !google.isConfigured;
+}
+
+async function refreshGoogle() {
+  shownGoogle = '';
+  renderGoogle(await get('settings'));
+}
+
+googleConnect.addEventListener('click', async () => {
+  googleConnect.disabled = true; // 동의 화면이 두 번 뜨지 않게
+  setGoogleStatus('동의 화면에서 허용해 주세요…');
+  try {
+    await google.connect();
+    await refreshGoogle();
+  } catch (e) {
+    if (!e.kind) console.error(e);
+    await refreshGoogle();
+    setGoogleStatus(e.kind ? e.message : '연결하지 못했어요. 다시 시도하세요.', 'error-text');
+  }
+});
+
+googleDisconnect.addEventListener('click', async () => {
+  googleDisconnect.disabled = true;
+  const revoked = await google.disconnect();
+  await refreshGoogle();
+  if (!revoked) setGoogleStatus('이 PC에서는 끊었어요. Google 계정의 동의는 취소하지 못했으니 myaccount.google.com/connections에서 VISOR를 지워 주세요.', 'error-text');
+});
+
 // ── 하루 리듬 ──
 for (const input of document.querySelectorAll('[data-rhythm]')) {
   const name = input.dataset.rhythm;
@@ -236,6 +389,16 @@ for (const input of document.querySelectorAll('[data-rhythm]')) {
     if (!input.value) input.value = (await get('settings')).rhythm[name];
   });
 }
+
+// ── 사이드 패널 ── 단축키는 크롬 화면에서만 바꿀 수 있다.
+async function renderPanelKey() {
+  const command = (await chrome.commands.getAll()).find((c) => c.name === '_execute_action');
+  $('#panel-key').textContent = command?.shortcut || '없음';
+}
+
+$('#change-key').addEventListener('click', () => chrome.tabs.create({ url: 'chrome://extensions/shortcuts' }));
+window.addEventListener('focus', renderPanelKey); // 바꾸고 돌아왔을 때
+renderPanelKey();
 
 // ── 사이트 여는 위치 ──
 for (const radio of document.querySelectorAll('[name=openIn]')) {
@@ -282,9 +445,7 @@ function setBackupStatus(message, className) {
 }
 
 $('#backup').addEventListener('click', async () => {
-  const url = URL.createObjectURL(new Blob([await makeBackup()], { type: 'application/json' }));
-  el('a', { href: url, download: `visor-backup-${dateKey()}.json` }).click();
-  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  downloadFile(`visor-backup-${dateKey()}.json`, new Blob([await makeBackup()], { type: 'application/json' }));
   setBackupStatus('백업 파일을 내려받았어요.', 'ok-text');
 });
 
@@ -293,28 +454,51 @@ $('#restore').addEventListener('click', () => $('#restore-file').click());
 $('#restore-file').addEventListener('change', async (e) => {
   const [file] = e.target.files;
   if (!file) return;
-  const backup = readBackup(await file.text());
+  let backup = null;
+  try {
+    backup = readBackup(await file.text());
+  } catch (error) {
+    console.error(error); // 읽을 수 없는 파일. 아래에서 안내한다
+  }
   e.target.value = ''; // 같은 파일을 다시 골라도 동작하게
   if (!backup) return setBackupStatus('VISOR 백업 파일이 아니거나 내용이 깨졌어요. 아무것도 바꾸지 않았어요.', 'error-text');
   const { schedules, shortcuts, vault } = backup;
   const counts = `일정·할 일 ${schedules.length}개, 즐겨찾기 ${shortcuts.length}개, Vault 문서 ${vault.length}개`;
   if (!confirm(`지금 데이터를 지우고 백업 내용으로 바꿀까요?\n${counts}`)) return;
-  await restoreBackup(backup);
+  try {
+    await restoreBackup(backup);
+  } catch (error) {
+    console.error(error);
+    return setBackupStatus('복원하지 못했어요. 기존 데이터는 그대로예요. 다시 시도하세요.', 'error-text');
+  }
   fillForm(await get('settings'));
   setBackupStatus(`복원했어요. ${counts}`, 'ok-text');
+});
+
+// ── 첫 실행 안내 ──
+$('#show-guide').addEventListener('click', async () => {
+  await updateSettings({ firstRun: true });
+  chrome.tabs.create({ url: chrome.runtime.getURL('newtab.html') });
 });
 
 // ── 처음 채우기 ──
 function fillForm(s) {
   $('#sync-keys').checked = s.syncKeys;
+  for (const input of document.querySelectorAll('[data-count]')) input.value = s[input.dataset.count] || '';
   $('#call-name').value = s.callName;
   cityInput.value = s.city;
   $('#auto-read').checked = s.autoRead;
   voiceName = s.voiceName;
   renderVoices();
   for (const input of document.querySelectorAll('[data-rhythm]')) input.value = s.rhythm[input.dataset.rhythm];
+  for (const input of document.querySelectorAll('[data-mail]')) {
+    const value = s.mail[input.dataset.mail];
+    if (input.type === 'checkbox') input.checked = value;
+    else input.value = value;
+  }
   $(`[name=openIn][value=${s.openIn}]`).checked = true;
   blocked.value = s.blockedSites.join('\n');
+  renderFeeds(s.feeds);
   renderTrusted(s.trustedSites);
 }
 
@@ -331,9 +515,13 @@ const settings = await get('settings');
 fillForm(settings);
 fillKeys(settings);
 syncTelegram(settings);
+renderGoogle(settings);
+google.check();
 speechSynthesis.addEventListener('voiceschanged', renderVoices); // 목록은 늦게 채워진다
 onChange('settings', (s) => {
   fillKeys(s);
+  renderFeeds(s.feeds);
   renderTrusted(s.trustedSites);
   syncTelegram(s);
+  renderGoogle(s);
 });

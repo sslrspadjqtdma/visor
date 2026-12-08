@@ -4,6 +4,7 @@ const FAST = 5; // 스킬 실행 중 링 회전 배속
 const BLINK_MS = 2400;
 
 const body = document.body;
+// 사이드 패널에는 링과 바이탈이 없다.
 const rings = document.querySelector('.rings');
 const vitals = document.querySelector('.vitals');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -14,7 +15,7 @@ let blinkTimer;
 // 길이를 바꾸면 링이 튀므로 재생 속도만 바꾼다.
 function renderRunning() {
   body.classList.toggle('running', runs > 0);
-  for (const ring of rings.querySelectorAll('.ring')) {
+  for (const ring of rings?.querySelectorAll('.ring') ?? []) {
     for (const a of ring.getAnimations()) a.updatePlaybackRate(runs ? FAST : 1);
   }
 }
@@ -42,11 +43,12 @@ export function startRun() {
 
 // 링이 한 번 커졌다 돌아온다.
 export function pulse(scale = 1.07, duration = 700) {
-  if (reduced.matches || document.hidden) return;
+  if (!rings || reduced.matches || document.hidden) return;
   rings.animate({ transform: ['scale(1)', `scale(${scale})`, 'scale(1)'] }, { duration, easing: 'ease-out' });
 }
 
 export function flashError() {
+  if (!vitals) return;
   clearTimeout(blinkTimer);
   vitals.classList.remove('blink');
   void vitals.offsetWidth; // 점멸을 처음부터 다시
@@ -73,7 +75,8 @@ export function initHud() {
 
   globalThis.VisorVoice.onState = onVoice;
 
-  // 링크 드롭 요약
+  // 링크 드롭 요약 (새 탭에만 있다)
+  if (!globalThis.VisorPopup) return;
   let end = null;
   globalThis.VisorPopup.onState = (state) => {
     end?.();

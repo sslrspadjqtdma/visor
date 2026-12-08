@@ -330,17 +330,173 @@ button.danger {
   font-size: 13px;
 }
 
-/* 아직 기능이 없는 칸 */
-.placeholder {
-  margin: auto;
+/* 시스템 바이탈 */
+.vitals-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  margin-top: 10px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+
+.vitals-body > * {
+  flex: none;
+}
+
+.vital {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.vital-name {
   color: var(--muted);
   font-size: 13px;
-  text-align: center;
+}
+
+.vital-text,
+.vital-value {
+  font-size: 14px;
+}
+
+.vital-value,
+#vital-rate {
+  font-family: var(--font-hud);
+}
+
+.vital-value b {
+  font-size: 18px;
+}
+
+.vital-value small,
+.diff {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.diff {
+  color: var(--cyan);
+}
+
+.lamp {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 7px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+
+.lamp[data-state='ok'] {
+  background: var(--cyan);
+  box-shadow: 0 0 8px var(--cyan);
+}
+
+.lamp[data-state='nokey'],
+.lamp[data-state='error'] {
+  background: var(--red);
+  box-shadow: 0 0 8px var(--red);
+}
+
+/* 호출 수 막대: 눈금은 경고 기준 */
+.meter {
+  position: relative;
+  height: 6px;
+  border-radius: 3px;
+  background: #12344a;
+}
+
+.meter::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: calc(var(--fill, 0) * 100%);
+  border-radius: inherit;
+  background: var(--cyan);
+}
+
+.meter::after {
+  content: '';
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  left: calc(var(--mark, 0) * 100% - 1px);
+  width: 2px;
+  background: #fff;
+}
+
+.meter.warn::before {
+  background: var(--red);
+}
+
+.vitals.warn .gear {
+  stroke: var(--red);
+  opacity: 1;
+}
+
+.hud > .vitals.warn {
+  border-color: var(--red);
+  box-shadow: var(--glow-red);
+}
+
+#vital-google,
+#vital-set-limit {
+  padding: 3px 8px;
+  font-size: 13px;
+}
+
+#vital-warning {
+  font-size: 13px;
+}
+
+#vital-warning:empty {
+  display: none;
+}
+
+/* 톱니 다이얼 안의 할 일 완료율 */
+.dial {
+  display: grid;
+  place-items: center;
+  margin: auto;
+}
+
+.dial > * {
+  grid-area: 1 / 1;
+}
+
+.dial svg {
+  width: clamp(84px, 17vh, 170px);
+}
+
+.pie {
+  fill: none;
+  transform: rotate(-90deg);
+}
+
+.pie circle {
+  stroke-width: 7;
+}
+
+.pie .track {
+  stroke: #12344a;
+}
+
+.pie .fill {
+  stroke: var(--cyan);
+  stroke-dasharray: var(--rate, 0) 100;
+}
+
+#vital-rate {
+  font-size: clamp(14px, 2.4vh, 22px);
 }
 
 .gear {
-  width: 96px;
-  margin-bottom: 12px;
   fill: none;
   stroke: #fff;
   opacity: 0.6;
@@ -787,6 +943,112 @@ button.danger {
   flex: none;
 }
 
+/* Vault 전체 보기의 탭과 단어장 (F23) */
+.vault-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.vault-tabs button[aria-pressed='true'] {
+  border-color: var(--cyan);
+  color: var(--cyan);
+}
+
+.word-list li {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  margin-top: 8px;
+}
+
+.word-list .title {
+  flex: 1;
+  min-width: 0;
+}
+
+.word-list a {
+  color: var(--cyan);
+}
+
+.word-list button {
+  flex: none;
+  padding: 2px 10px;
+}
+
+/* session 목록 (F25) */
+.sessions > li {
+  margin-top: 10px;
+}
+
+.session-head,
+.sessions ul li {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.sessions ul {
+  padding-left: 14px;
+}
+
+.sessions ul li {
+  margin-top: 4px;
+  font-size: 14px;
+}
+
+.sessions .title {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.sessions button {
+  flex: none;
+  padding: 2px 10px;
+}
+
+/* remind 목록 */
+.reminders li {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  margin-top: 6px;
+}
+
+.reminders button {
+  flex: none;
+  padding: 2px 10px;
+}
+
+.reminders .hint {
+  flex: none;
+}
+
+.reminders .title {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* feed 결과 */
+.news p {
+  margin-top: 6px;
+}
+
+.news ol {
+  margin: 10px 0 0;
+  padding-left: 22px;
+}
+
+.news li {
+  margin: 6px 0;
+}
+
+.news a {
+  color: var(--cyan);
+}
+
 /* brief·plan·close 결과 */
 .routine ol,
 .routine ul {
@@ -821,6 +1083,23 @@ button.danger {
 .search-more,
 .send-phone {
   margin-top: 10px;
+}
+
+/* 문서 버튼: 내려받기·폰으로 보내기 */
+.doc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 10px;
+}
+
+.doc-actions:first-child {
+  margin: 0 0 8px;
+}
+
+.doc-actions .send-phone {
+  margin-top: 0;
 }
 
 .doc-body {
@@ -867,6 +1146,56 @@ dialog label {
 
 dialog form {
   gap: 14px;
+}
+
+/* 첫 실행 안내 */
+#guide {
+  width: min(520px, 92vw);
+  padding: 28px;
+  box-shadow: 0 0 40px rgb(56 189 248 / 25%);
+}
+
+#guide::backdrop {
+  background: rgb(3 8 14 / 94%);
+}
+
+#guide h2 {
+  font-family: var(--font);
+  font-size: 20px;
+  letter-spacing: 0;
+}
+
+#guide .grow {
+  flex: 1;
+}
+
+#guide .notice {
+  padding: 14px;
+  border-left: 3px solid var(--cyan);
+  background: rgb(56 189 248 / 8%);
+}
+
+.guide-label {
+  color: var(--cyan);
+  font: 600 12px/1.4 var(--font-hud);
+  letter-spacing: 0.1em;
+  white-space: pre;
+}
+
+.guide-bar {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.guide-bar i {
+  height: 3px;
+  background: var(--line);
+}
+
+.guide-bar .on {
+  background: var(--cyan);
+  box-shadow: 0 0 8px var(--cyan);
 }
 
 /* 설정 화면 */
@@ -921,6 +1250,42 @@ dialog form {
   color: #4ade80;
 }
 
+#feed-add {
+  display: grid;
+  gap: 8px;
+}
+
+.feed-head {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  align-items: center;
+}
+
+#feeds li {
+  padding: 8px 0;
+}
+
+#feeds label {
+  flex: none;
+}
+
+.feed-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.options details ul {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+  overflow-wrap: anywhere;
+}
+
+.options summary {
+  cursor: pointer;
+}
+
 #trusted li {
   display: flex;
   justify-content: space-between;
@@ -953,6 +1318,12 @@ dialog form {
 @keyframes blink {
   50% {
     opacity: 1;
+  }
+}
+
+@keyframes lamp {
+  50% {
+    opacity: 0.2;
   }
 }
 
@@ -1051,6 +1422,10 @@ dialog form {
     animation: pulse 0.9s ease-in-out infinite;
   }
 
+  .lamp[data-state='error'] {
+    animation: lamp 1s ease-in-out infinite;
+  }
+
   .vitals.blink::after {
     animation: blink 0.6s ease-in-out 4;
   }
@@ -1064,6 +1439,22 @@ dialog form {
   .hud > .panel,
   .hud > .bar {
     animation: boot 0.5s ease-out backwards;
+  }
+
+  #guide[open] {
+    animation: boot-core 0.6s ease-out backwards;
+  }
+
+  #guide form > * {
+    animation: boot 0.4s ease-out backwards;
+  }
+
+  #guide form > :nth-child(n + 3) {
+    animation-delay: 0.15s;
+  }
+
+  #guide form > :nth-child(n + 5) {
+    animation-delay: 0.3s;
   }
 
   .hud > .core {
@@ -1103,4 +1494,77 @@ dialog form {
 .paused *::before,
 .paused *::after {
   animation-play-state: paused !important;
+}
+
+/* 음성 상태 (js/voice-status.js) */
+#voice-pill {
+  position: fixed;
+  top: 10px;
+  left: 50%;
+  z-index: 20;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  max-width: min(560px, calc(100% - 24px));
+  padding: 6px 14px;
+  transform: translateX(-50%);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--panel);
+  font-size: 13px;
+  pointer-events: none;
+}
+
+#voice-pill span:last-child {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+#voice-pill[data-state='sound'] {
+  border-color: var(--cyan);
+  color: var(--cyan);
+}
+
+#voice-pill[data-state='silent'],
+#voice-pill[data-state='error'] {
+  border-color: var(--red);
+  color: var(--red);
+}
+
+#voice-pill .bars {
+  display: none;
+  flex: none;
+  gap: 3px;
+}
+
+#voice-pill[data-state='sound'] .bars {
+  display: flex;
+}
+
+.bars i {
+  width: 3px;
+  height: 14px;
+  background: var(--cyan);
+}
+
+@keyframes bars {
+  50% {
+    transform: scaleY(0.3);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .bars i {
+    animation: bars 0.7s ease-in-out infinite;
+  }
+
+  .bars i:nth-child(2) {
+    animation-delay: -0.25s;
+  }
+
+  .bars i:nth-child(3) {
+    animation-delay: -0.5s;
+  }
 }

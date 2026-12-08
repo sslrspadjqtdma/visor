@@ -2,15 +2,16 @@
 import { onChange } from './storage.js';
 import { listDocs } from './vault.js';
 import { docView, showVault } from './vault-view.js';
+import { exportDoc } from './export.js';
 import { showResponse } from './response.js';
 import { isReading, onReading, readLabel, startReading, stopReading, toSpeech } from './reader.js';
 import { el } from './utils.js';
 
-const RECENT = 5;
 const FRESH_MS = 3000; // 타자 효과가 끝날 때까지
 
 const box = document.querySelector('#vault-feed');
 let docs = [];
+let recent = 5; // 보여 줄 문서 수
 let known = null; // 이미 본 파일 이름. 처음 불러온 문서에는 타자 효과를 주지 않는다
 let latest = null; // 방금 실행한 결과 { skill, title, summary, file, reopen }
 const fresh = new Map(); // 새로 온 결과 → 타자 효과를 끝낼 시각
@@ -26,7 +27,7 @@ function typed(text) {
   });
 }
 
-function row({ key, label, title, summary, onOpen, speech }) {
+function row({ key, label, title, summary, onOpen, speech, doc }) {
   const isFresh = fresh.get(key) > Date.now();
   const open = el(
     'button',
@@ -35,7 +36,12 @@ function row({ key, label, title, summary, onOpen, speech }) {
     el('span', { className: 'title' }, ...(isFresh ? typed(title) : [title])),
     el('span', { className: 'hint', textContent: summary }),
   );
-  if (!speech || !globalThis.VisorVoice.list().length) return el('li', {}, open);
+  const item = el('li', {}, open);
+  if (doc) {
+    const save = { type: 'button', className: 'icon-button', textContent: '↓', title: '.md 내려받기', onclick: () => exportDoc(doc) };
+    item.append(el('button', { ...save, 'aria-label': `${title} .md 내려받기` }));
+  }
+  if (!speech || !globalThis.VisorVoice.list().length) return item;
   const read = el('button', {
     type: 'button',
     className: 'icon-button read',
@@ -44,7 +50,8 @@ function row({ key, label, title, summary, onOpen, speech }) {
   });
   read.dataset.key = key;
   read.textContent = readLabel(key);
-  return el('li', {}, open, read);
+  open.after(read);
+  return item;
 }
 
 function openDoc(doc) {
@@ -65,11 +72,12 @@ function docRow(doc) {
     summary: doc.summary,
     onOpen: isLatest ? latest.reopen : () => openDoc(doc),
     speech: toSpeech(`${doc.title}.\n${doc.body}`),
+    doc,
   });
 }
 
 function render() {
-  const rows = docs.slice(0, RECENT).map(docRow);
+  const rows = docs.slice(0, recent).map(docRow);
   // 저장한 결과는 아래 목록에 있으므로 따로 보여 주지 않는다.
   if (latest && !docs.some((doc) => doc.file === latest.file)) {
     const { skill, title, summary, reopen } = latest;
@@ -97,7 +105,8 @@ export function setLatest(result) {
   };
 }
 
-export function initVaultFeed() {
+export function initVaultFeed(options = {}) {
+  recent = options.recent ?? recent;
   onChange('vault', load);
   onReading(() => {
     for (const button of box.querySelectorAll('.read')) button.textContent = readLabel(button.dataset.key);

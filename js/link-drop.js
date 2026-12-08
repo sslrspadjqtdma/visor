@@ -7,9 +7,14 @@ const TIMEOUT_MS = 15000;
 const NO_BODY = '본문을 가져오지 못했어요. 페이지를 열고 글을 드래그해 주세요.';
 
 // newtab.html에서 먼저 불러온 일반 스크립트
-const { VisorPopup: ui, Readability } = globalThis;
+const { VisorGuard: guard, VisorPopup: ui, Readability } = globalThis;
 
 const pageError = (kind) => Object.assign(new Error(NO_BODY), { kind });
+
+function aiBanError(reason) {
+  guard.log(reason);
+  return Object.assign(new Error(guard.MESSAGE), { kind: 'other' });
+}
 
 // 국내 사이트에는 EUC-KR 페이지가 남아 있어 글자 인코딩을 직접 찾는다.
 function decode(buffer, contentType) {
@@ -42,12 +47,26 @@ async function download(url, signal) {
   }
 }
 
+async function checkAiBan(url) {
+  const res = await ui.send('aiBanReason', { url });
+  if (res?.data) throw aiBanError(res.data);
+}
+
 async function readPage(url, signal) {
+  await checkAiBan(url);
   const { html, finalUrl } = await download(url, signal);
   // DOMParser로 만든 문서에서는 스크립트가 실행되지 않는다.
   const doc = new DOMParser().parseFromString(html, 'text/html');
+  const reason = guard.pageReason(doc);
+  if (reason) throw aiBanError(reason);
+  if (finalUrl !== url) await checkAiBan(finalUrl); // 다른 주소로 옮겨 갔을 때
   const pageTitle = doc.title;
-  const article = new Readability(doc).parse();
+  let article = null;
+  try {
+    article = new Readability(doc).parse();
+  } catch (e) {
+    console.warn('본문 추출:', e.message); // 아래에서 본문을 못 찾은 것으로 안내한다
+  }
   const text = (article?.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, MAX_TEXT);
   if (text.length < MIN_TEXT) throw pageError('other');
   return { text, title: article.title || pageTitle, url: finalUrl };

@@ -1,0 +1,183 @@
+/* F19 사이드 패널 미니 HUD: 세로 한 줄. 색·글꼴·부품은 hud.css를 쓰고 자리만 바꾼다. 폭 320px까지 */
+html:has(> .mini) {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+
+.mini {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  align-content: start;
+  min-height: 100vh;
+  padding: 12px;
+}
+
+.mini h1 {
+  color: var(--cyan);
+  font: 600 16px/1.4 var(--font-hud);
+  letter-spacing: 0.25em;
+}
+
+.mini .panel {
+  padding: 12px;
+  box-shadow: var(--glow);
+}
+
+.mini .panel.alert {
+  border-color: var(--red);
+  box-shadow: var(--glow-red);
+}
+
+/* 새 탭의 자리 이름이 남으면 빈 열이 생긴다 */
+.mini > .vault {
+  grid-area: auto;
+}
+
+/* AI 명령창: 응답은 입력창 바로 아래에 */
+.mini #search-input {
+  padding: 12px;
+  font-size: 15px;
+}
+
+.mini #response {
+  position: static;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+  margin-top: 8px;
+  transform: none;
+}
+
+.mini #response-text {
+  flex: 1 0 100%;
+}
+
+.mini #response-close {
+  margin-left: auto;
+}
+
+.mini #feed {
+  max-height: 40vh;
+}
+
+.mini #feed-form .form-row {
+  flex-wrap: wrap;
+}
+
+.mini #feed-form .form-row input {
+  flex: 1 1 128px;
+}
+
+.mini #feed-form button {
+  flex: 1 0 auto;
+}
+
+/* 제목 아래에 한 줄 요약 */
+.mini #vault-feed {
+  position: static;
+  margin-top: 8px;
+}
+
+.mini .feed-open {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0 8px;
+}
+
+.mini .feed-open .title {
+  max-width: none;
+}
+
+.mini .feed-open .hint {
+  grid-column: 1 / -1;
+}
+
+/* 요약 결과 */
+#summary-body {
+  margin-top: 8px;
+  overflow-wrap: anywhere;
+}
+
+#summary.active {
+  border-color: var(--cyan);
+  box-shadow: 0 0 20px rgb(56 189 248 / 40%);
+}
+
+/* 글을 끌어오는 동안 화면 아래에 붙여, 스크롤하지 않아도 놓을 수 있게 한다 */
+.text-drag #summary {
+  position: sticky;
+  bottom: 12px;
+  z-index: 5;
+  border: 1px dashed var(--cyan);
+}
+
+#summary.drop-target {
+  background: #0c2a40;
+}
+
+#summary.error {
+  border-color: var(--red);
+  box-shadow: var(--glow-red);
+}
+
+#summary ol {
+  margin: 8px 0;
+  padding-left: 22px;
+}
+
+#summary li {
+  margin: 4px 0;
+}
+
+#summary .keywords {
+  color: var(--cyan);
+}
+
+#summary .translation {
+  margin-top: 8px;
+  white-space: pre-wrap;
+}
+
+#summary .word {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  margin-top: 6px;
+}
+
+#summary .word .meaning {
+  flex: 1;
+  min-width: 0;
+}
+
+#summary .word .hint,
+#summary .word button {
+  flex: none;
+}
+
+#summary .word button {
+  padding: 2px 8px;
+}
+
+#summary .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: flex-start;
+  margin-top: 12px;
+}
+
+#summary .actions .send-phone {
+  margin-top: 0;
+}
+
+/* 음성 상태: 버튼을 가리지 않게 맨 위에 붙인다 */
+.mini #voice-pill {
+  position: sticky;
+  top: 8px;
+  left: auto;
+  order: -1;
+  max-width: none;
+  transform: none;
+}

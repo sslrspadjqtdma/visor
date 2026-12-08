@@ -1,16 +1,21 @@
-// F15 요약 팝업: 요약 요청 → 팝업 → TTS → 저장·폰으로 보내기 선택.
+// F15 요약·F23 번역 팝업: 요청 → 팝업 → TTS → 저장·폰으로 보내기 선택.
 // 웹페이지의 V 버튼(select-summary.js)과 새 탭의 링크 드롭(js/link-drop.js)이 함께 쓴다.
 // Gemini 호출과 저장은 서비스 워커(background.js)가 한다.
 globalThis.VisorPopup = (() => {
   const GAP = 12; // 화면 가장자리 여백
   const tts = globalThis.VisorVoice; // js/voice.js
 
+  const HEADS = { summarize: 'VISOR 요약', translate: 'VISOR 번역', word: 'VISOR 단어' };
+
+  let mode = 'summarize'; // 'summarize' | 'translate' | 'word'
   let host = null;
   let root = null;
   let popup = null;
   let job = 0; // 닫거나 새로 요약하면 올라가, 늦게 온 결과를 버린다
   let busy = false;
   let onChange = () => {}; // 팝업이 뜨거나 닫힐 때 부른다
+  let showSound = () => {}; // 음성 상태를 팝업에 적는다
+  tts.watch((status) => showSound(status));
   let onState = () => {}; // 요약 상태: 'run' | 'done' | 'error' | 'cancel'
 
   // ── 서비스 워커와 통신 ──
@@ -40,6 +45,17 @@ globalThis.VisorPopup = (() => {
     return b;
   }
 
+  // z-index로도 못 이기는 페이지의 전체 화면·대화상자보다 위(top layer)에 다시 올린다.
+  function raise() {
+    try {
+      host.popover = 'manual';
+      if (host.matches(':popover-open')) host.hidePopover();
+      host.showPopover();
+    } catch {
+      // 올리지 못해도 z-index로 보인다
+    }
+  }
+
   function mount(css) {
     if (!host) {
       host = document.createElement('visor-summary');
@@ -56,6 +72,7 @@ globalThis.VisorPopup = (() => {
       root.append(popup);
     }
     if (!host.isConnected) document.documentElement.append(host);
+    raise();
     return root;
   }
 
@@ -72,7 +89,8 @@ globalThis.VisorPopup = (() => {
     const actions = node('div', 'actions');
     actions.append(...buttons);
     popup.classList.toggle('error', error);
-    popup.replaceChildren(node('div', 'head', 'VISOR 요약'), ...nodes, actions);
+    popup.setAttribute('aria-label', HEADS[mode]);
+    popup.replaceChildren(node('div', 'head', HEADS[mode]), ...nodes, actions);
     popup.hidden = false; // 폭을 재려면 보여야 한다
     popup.classList.toggle('wide', at.center !== undefined);
     const left = at.center === undefined ? at.left : at.center - popup.offsetWidth / 2;
@@ -101,18 +119,60 @@ globalThis.VisorPopup = (() => {
     show(at, [node('p', '', message)], [...buttons, action('닫기', close)], true);
   }
 
-  async function showSummary(at, { title, url }, { lines, keywords }) {
-    const list = document.createElement('ol');
-    list.append(...lines.map((line) => node('li', '', line)));
+  // 단어 한 줄: 단어·품사·뜻·[☆ 저장]
+  function wordRow(word, url) {
+    const row = node('div', 'word');
+    const save = action('☆ 저장', async (b) => {
+      b.disabled = true;
+      const res = await send('saveWord', { word, url });
+      b.textContent = res?.ok ? '★ 저장됨' : '다시 시도';
+      b.disabled = Boolean(res?.ok);
+    });
+    save.setAttribute('aria-label', `${word.word} 단어장에 저장`);
+    row.append(node('strong', '', word.word), node('span', 'hint pos', word.pos), node('span', 'meaning', word.meaning), save);
+    return row;
+  }
+
+  // 결과의 내용
+  function contents({ lines, keywords, translation, words = [], cut }, url) {
+    const nodes = [];
+    if (mode === 'summarize') {
+      const list = document.createElement('ol');
+      list.append(...lines.map((line) => node('li', '', line)));
+      nodes.push(list, node('p', 'keywords', keywords.map((k) => `#${k}`).join('  ')));
+    }
+    if (mode === 'translate') nodes.push(node('p', 'translation', translation));
+    if (cut) nodes.push(node('p', 'hint', '글이 길어 앞부분만 번역했어요.'));
+    if (words.length) nodes.push(...words.map((w) => wordRow(w, url)));
+    return nodes;
+  }
+
+  // again(할 일): 같은 글로 요약 ↔ 번역. 없으면 버튼을 두지 않는다.
+  async function showResult(at, { title, url }, data, again) {
+    const { hostname } = new URL(url);
+    const source = node('p', 'hint', `출처: ${hostname}`);
+    if (mode === 'word') return show(at, [...contents(data, url), source], [action('닫기', close)]);
+
+    const speech = mode === 'translate' ? data.translation : data.lines.join('\n');
     const hint = node('p', 'hint');
     hint.hidden = true;
+    const sound = node('p', 'hint sound');
+    sound.hidden = true;
 
     const id = job;
+    showSound = (status) => {
+      if (id !== job) return;
+      sound.textContent = tts.describe(status);
+      sound.dataset.state = status.state;
+      sound.hidden = !sound.textContent;
+      const { left, top } = popup.getBoundingClientRect();
+      place(popup, left, top); // 글이 늘어나도 화면 안에 두기
+    };
     let voice = null;
     const toggle = action('■ 정지', () => (tts.playing ? stop() : play()));
     toggle.hidden = true;
     const play = () => {
-      tts.play(lines.join('\n'), voice, () => (toggle.textContent = '▶ 읽기'));
+      tts.play(speech, voice, () => (toggle.textContent = '▶ 읽기'));
       toggle.textContent = '■ 정지';
     };
     const stop = () => {
@@ -120,8 +180,7 @@ globalThis.VisorPopup = (() => {
       toggle.textContent = '▶ 읽기';
     };
 
-    const { hostname } = new URL(url);
-    const doc = { title: title || hostname, url, lines, keywords };
+    const doc = { ...data, mode, title: title || hostname, url };
     const save = action('Vault에 저장', async (b) => {
       b.disabled = true;
       const res = await send('saveSummary', doc);
@@ -142,14 +201,21 @@ globalThis.VisorPopup = (() => {
       place(popup, left, top); // 안내가 늘어나도 화면 안에 두기
     });
 
+    const [next, label] = mode === 'translate' ? ['summarize', '요약'] : ['translate', '번역'];
+    const other = again && action(label, (b) => {
+      b.textContent = `${label} 중…`;
+      again(next);
+    });
+
     show(
       at,
-      [list, node('p', 'keywords', keywords.map((k) => `#${k}`).join('  ')), node('p', 'hint', `출처: ${hostname}`), hint],
-      [toggle, save, phone, action('닫기', close)],
+      [...contents(data, url), source, sound, hint],
+      [toggle, save, ...(other ? [other] : []), phone, action('닫기', close)],
     );
 
     const setting = await send('getVoiceName');
     voice = await tts.find(setting?.data);
+    if (data.to === 'en') voice = tts.english() ?? voice;
     if (id !== job) return; // 기다리는 동안 닫혔다
     if (voice) {
       toggle.hidden = false;
@@ -160,11 +226,13 @@ globalThis.VisorPopup = (() => {
     }
   }
 
-  // read()가 돌려준 글 { text, title, url }을 요약해 at 자리에 보여 준다.
+  // read()가 돌려준 글 { text, title, url }을 요약(mode에 따라 번역·단어 뜻)해 at 자리에 보여 준다.
   // read()가 { kind, message } 오류를 던지면 그대로 안내한다.
-  async function summarize(read, at) {
+  // canSwitch면 결과에 요약 ↔ 번역 버튼을 둔다.
+  async function summarize(read, at, { mode: nextMode = 'summarize', canSwitch = false } = {}) {
     if (busy) return;
     busy = true;
+    mode = nextMode;
     const id = ++job;
     onState('run');
     tts.stop();
@@ -175,7 +243,7 @@ globalThis.VisorPopup = (() => {
     try {
       page = await read();
       if (id !== job) return; // 읽는 동안 닫혔으면 Gemini를 부르지 않는다
-      res = await send('summarize', { text: page.text });
+      res = await send('summarize', { text: page.text, title: page.title, url: page.url, mode });
     } catch (e) {
       if (!e.kind) console.error(e);
       res = e.kind ? { ok: false, kind: e.kind, message: e.message } : null;
@@ -183,10 +251,11 @@ globalThis.VisorPopup = (() => {
     if (id !== job) return;
     busy = false;
     onState(res?.ok ? 'done' : 'error');
-    if (res?.ok) showSummary(at, page, res.data);
+    if (res?.ok && res.data.panel) close(); // 사이드 패널에 보여 줬다
+    else if (res?.ok) showResult(at, page, res.data, canSwitch && ((next) => summarize(() => page, at, { mode: next, canSwitch })));
     else {
-      const error = res ?? { kind: 'retry', message: '요약하지 못했어요. 다시 시도하세요.' };
-      showError(at, error, () => summarize(read, at));
+      const error = res ?? { kind: 'retry', message: '처리하지 못했어요. 다시 시도하세요.' };
+      showError(at, error, () => summarize(read, at, { mode, canSwitch }));
     }
   }
 

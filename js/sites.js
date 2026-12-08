@@ -32,6 +32,8 @@ export async function openSite(name, url) {
     await chrome.tabs.create({ url });
     return `새 탭에서 열었어요: ${name}`;
   }
-  location.assign(url);
+  // 사이드 패널에서는 패널이 아니라 보고 있는 탭을 옮긴다.
+  if (location.pathname === '/sidepanel.html') await chrome.tabs.update({ url });
+  else location.assign(url);
   return `여는 중… ${name}`;
 }

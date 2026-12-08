@@ -24,11 +24,11 @@ function renderRead() {
 }
 
 // ── 자동 닫기: 클릭으로 실행해 자동 읽기가 끝까지 끝난 카드만 닫는다 ──
-const CLOSE_MS = 0; // 다 읽고 나서 닫기까지 기다리는 시간. 0이면 바로 닫는다
+const CLOSE_MS = 5000; // 다 읽고 나서 닫기까지 기다리는 시간
 let closing = false;
 let closeTimer;
 
-// 마우스를 올려 두었거나 카드 안의 체크박스·버튼을 쓰는 중이면 기다리고, 벗어나면 닫는다.
+// 마우스를 올려 두었거나 카드 안의 체크박스·버튼을 쓰는 중이면 기다리고, 벗어나면 다시 센다.
 function countDown() {
   clearTimeout(closeTimer);
   if (!closing || card.matches(':hover, :focus-within')) return;
@@ -109,6 +109,7 @@ async function clickAction() {
   } catch (e) {
     console.error(e);
     label = '실패 · 다시 시도';
+    if (onAction === run) cancelClose(); // 오류는 저절로 닫지 않는다
   }
   if (onAction !== run) return; // 그사이 다른 내용으로 바뀌었다
   action.textContent = label;

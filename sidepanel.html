@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>VISOR</title>
+    <link rel="stylesheet" href="css/hud.css" />
+    <link rel="stylesheet" href="css/sidepanel.css" />
+    <script defer src="js/voice.js"></script>
+    <script defer src="content/ai-guard.js"></script>
+    <script defer src="content/popup.js"></script>
+    <script defer src="content/mail-card.js"></script>
+    <script type="module" src="sidepanel.js"></script>
+  </head>
+  <body class="mini">
+    <header class="panel-head">
+      <h1>V.I.S.O.R</h1>
+      <button id="panel-close" type="button" class="icon-button" aria-label="패널 닫기" title="닫기">✕</button>
+    </header>
+
+    <section aria-label="AI 명령">
+      <form id="search-form" autocomplete="off">
+        <input id="search-input" aria-label="AI 명령" autofocus />
+      </form>
+      <section id="response" aria-live="polite" hidden>
+        <div id="response-text"></div>
+        <button id="response-read" type="button" hidden>▶ 읽기</button>
+        <button id="response-action" type="button" hidden></button>
+        <button id="response-close" type="button" class="icon-button" aria-label="닫기">✕</button>
+      </section>
+    </section>
+
+    <section class="panel alert" aria-labelledby="feed-title">
+      <h2 id="feed-title">TODAY</h2>
+      <div id="feed"></div>
+      <form id="feed-form" autocomplete="off">
+        <input name="title" required maxlength="100" placeholder="일정 또는 할 일" aria-label="제목" />
+        <div class="form-row">
+          <input name="date" type="date" required aria-label="날짜" />
+          <input name="time" type="time" aria-label="시간 (비우면 할 일)" title="비우면 할 일로 들어갑니다" />
+          <button type="submit">추가</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="panel vault" aria-labelledby="vault-title">
+      <h2 id="vault-title">VAULT</h2>
+      <ul id="vault-feed"></ul>
+    </section>
+
+    <section id="summary" class="panel" aria-labelledby="summary-title" aria-live="polite">
+      <h2 id="summary-title">SUMMARY</h2>
+      <p id="drop-hint" class="error-text" hidden></p>
+      <div id="summary-body"></div>
+    </section>
+  </body>
+</html>

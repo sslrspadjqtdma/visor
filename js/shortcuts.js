@@ -2,7 +2,7 @@
 import { get, update, onChange } from './storage.js';
 import { el, normalizeUrl } from './utils.js';
 
-const MAX = 12;
+export const MAX = 12;
 
 // fromId 항목을 toId 항목이 있던 자리로 옮긴다.
 function moveItem(list, fromId, toId) {

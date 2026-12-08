@@ -2,7 +2,9 @@
 import { listDocs } from './vault.js';
 import { showResponse, hideResponse } from './response.js';
 import { docText } from './telegram.js';
+import { exportButton } from './export.js';
 import { phoneButton } from './phone-button.js';
+import { deleteWord, findWords } from './words.js';
 import { el } from './utils.js';
 
 // 문서 전문
@@ -15,13 +17,13 @@ export function docView(doc) {
     el('div', { className: 'hint', textContent: `${day} · ${doc.file}` }),
     // 글자 그대로 보여 주므로 제목 기호(##)만 뺀다.
     el('div', { className: 'doc-body', textContent: doc.body.replace(/^#{1,6} /gm, '') }),
-    phoneButton(docText(doc)),
+    el('div', { className: 'doc-actions' }, exportButton('.md 내려받기', [doc]), phoneButton(docText(doc))),
   );
 }
 
 // 제목 목록. 문서를 열었다가 [목록]을 누르면 이 목록으로 돌아온다.
 export function listView(docs, heading = '') {
-  const back = () => showResponse(listView(docs, heading));
+  const back = () => (heading ? showResponse(listView(docs, heading)) : showVault());
   const rows = docs.map((doc) =>
     el(
       'li',
@@ -34,15 +36,62 @@ export function listView(docs, heading = '') {
       ),
     ),
   );
-  const list = el('ul', { className: 'doc-list' }, ...rows);
-  return heading ? el('div', {}, el('div', { className: 'hint', textContent: heading }), list) : list;
+  // heading이 있으면 찾은 문서만, 없으면 전체 목록이다.
+  const label = `${heading ? '찾은' : '전체'} 문서 ${docs.length}개 .md로 내려받기`;
+  const head = el('div', { className: 'doc-actions' }, exportButton(label, docs));
+  if (heading) head.prepend(el('span', { className: 'hint', textContent: heading }));
+  return el('div', {}, head, el('ul', { className: 'doc-list' }, ...rows));
 }
 
-export async function showVault() {
+// F23 단어장: 단어·품사·뜻·저장 날짜·출처·[삭제]
+export function wordsView(words, heading = '') {
+  const list = el('ul', { className: 'word-list' });
+  const showEmpty = () => !list.children.length && list.append(el('li', { className: 'hint', textContent: '저장한 단어가 없어요. 번역 결과의 [☆ 저장]을 누르면 여기에 모여요.' }));
+  const rows = words.map(({ word, meaning, pos, source, saved }) => {
+    const remove = el('button', {
+      type: 'button',
+      textContent: '삭제',
+      'aria-label': `${word} 삭제`,
+      onclick: async () => {
+        remove.disabled = true;
+        try {
+          await deleteWord(word);
+          row.remove();
+          showEmpty();
+        } catch (e) {
+          console.error(e);
+          remove.disabled = false;
+          remove.textContent = '다시 시도';
+        }
+      },
+    });
+    const info = el('div', { className: 'hint', textContent: saved });
+    if (/^https?:/.test(source)) {
+      info.append(' · ', el('a', { href: source, target: '_blank', rel: 'noopener noreferrer', textContent: new URL(source).hostname }));
+    }
+    const text = el('div', { className: 'title' }, el('strong', { textContent: word }), ` ${pos ? `(${pos}) ` : ''}${meaning}`, info);
+    const row = el('li', {}, text, remove);
+    return row;
+  });
+  list.append(...rows);
+  showEmpty();
+  return el('div', {}, ...(heading ? [el('div', { className: 'hint', textContent: heading })] : []), list);
+}
+
+// 전체 보기의 [문서] [단어장] 탭
+function tabs(now) {
+  const tab = (name, textContent) =>
+    el('button', { type: 'button', textContent, 'aria-pressed': String(name === now), onclick: () => showVault(name) });
+  return el('div', { className: 'vault-tabs' }, tab('docs', '문서'), tab('words', '단어장'));
+}
+
+export async function showVault(name) {
+  const now = name === 'words' ? 'words' : 'docs';
   hideResponse(); // 실행 중인 AI 요청이 있으면 취소한다
+  if (now === 'words') return showResponse(el('div', {}, tabs(now), wordsView(await findWords())));
   const docs = await listDocs();
-  if (!docs.length) return showResponse('저장한 문서가 없어요. AI 답변의 [Vault에 저장]을 누르면 여기에 모여요.');
-  showResponse(listView(docs));
+  const empty = '저장한 문서가 없어요. AI 답변의 [Vault에 저장]을 누르면 여기에 모여요.';
+  showResponse(el('div', {}, tabs(now), docs.length ? listView(docs) : empty));
 }
 
 export function initVault() {

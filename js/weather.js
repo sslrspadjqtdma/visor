@@ -3,6 +3,7 @@ import { get, update } from './storage.js';
 
 const API = 'https://api.openweathermap.org';
 const CACHE_MS = 30 * 60 * 1000; // 무료 호출 한도를 아끼려고 다시 쓰는 시간
+const OLD_MS = 24 * 60 * 60 * 1000; // 새로 받지 못하면 이만큼 지난 것까지 쓴다
 const TIMEOUT_MS = 8000;
 
 // kind는 GeminiError와 같은 뜻이다. 'key'면 설정 화면으로 안내한다.
@@ -82,15 +83,28 @@ async function load(appid, city, signal) {
   };
 }
 
+// oldAt은 새로 받지 못해 전에 받은 것을 쓸 때, 그 시각.
 async function getWeather(signal) {
   const { weatherKey, city } = await get('settings');
   if (!weatherKey) throw new WeatherError('key', '설정에서 OpenWeatherMap API 키를 입력하면 날씨를 알려 드려요.');
   const cache = await get('weather');
   const age = Date.now() - cache?.at;
   if (cache?.city === city && age >= 0 && age < CACHE_MS) return cache.data;
-  const data = await load(weatherKey, city, signal);
+  let data;
+  try {
+    data = await load(weatherKey, city, signal);
+  } catch (e) {
+    if (signal?.aborted || e.kind !== 'retry' || cache?.city !== city || !(age >= 0 && age < OLD_MS)) throw e;
+    return { ...cache.data, oldAt: cache.at };
+  }
   await update('weather', () => ({ city, at: Date.now(), data }));
   return data;
+}
+
+function oldNote({ oldAt }) {
+  if (!oldAt) return '';
+  const d = new Date(oldAt);
+  return `새 날씨를 받지 못해 ${d.getMonth() + 1}월 ${d.getDate()}일 ${d.toTimeString().slice(0, 5)}에 받은 자료로 알려 드려요.`;
 }
 
 // 그 도시의 현지 시각. 'YYYY-MM-DDTHH:MM…'
@@ -106,7 +120,7 @@ function byDay({ forecast, offset }) {
 
 const percent = (pop) => Math.round(pop * 100);
 
-// weather 스킬에 보낼 자료
+// weather 스킬에 보낼 자료(context)와, 오래된 자료일 때 덧붙일 말(note)
 export async function weatherContext(signal) {
   const data = await getWeather(signal);
   const { now, offset, place } = data;
@@ -115,13 +129,14 @@ export async function weatherContext(signal) {
     list
       .map((f) => `- ${localTime(f.at, offset).slice(11, 16)} ${f.sky}, ${f.temp.toFixed(1)}도, 비나 눈 올 확률 ${percent(f.pop)}%`)
       .join('\n') || '- 남은 예보 없음';
-  return [
+  const context = [
     '## 날씨 자료',
     `도시: ${place}`,
     `현재: ${now.sky}, ${now.temp.toFixed(1)}도, 체감 ${now.feels.toFixed(1)}도, 습도 ${now.humidity}%, 바람 초속 ${now.wind}m`,
     `오늘 남은 예보:\n${rows(today)}`,
     `내일 예보:\n${rows(tomorrow)}`,
   ].join('\n');
+  return { context, note: oldNote(data) };
 }
 
 // 소리 내어 읽기 좋게 음수는 '영하'로 쓴다.
@@ -136,9 +151,10 @@ export async function weatherLine(signal) {
     if (!(await get('settings')).weatherKey) return '';
     const data = await getWeather(signal);
     const { today } = byDay(data);
-    const line = `${data.place} 날씨는 지금 ${data.now.sky}, ${degrees(data.now.temp)}`;
+    const note = oldNote(data);
+    const line = `${note ? `${note} ` : ''}${data.place} 날씨는 ${note ? '그때' : '지금'} ${data.now.sky}, ${degrees(data.now.temp)}`;
     if (!today.length) return `${line}예요.`;
-    const temps = [data.now.temp, ...today.map((f) => f.temp)];
+    const temps = [...(data.oldAt ? [] : [data.now.temp]), ...today.map((f) => f.temp)];
     const [low, high] = [Math.min(...temps), Math.max(...temps)].map(degrees);
     const range = low === high ? low : `${low}에서 ${high} 사이`;
     const pop = Math.max(...today.map((f) => f.pop));

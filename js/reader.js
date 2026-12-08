@@ -33,11 +33,13 @@ export function toSpeech(text) {
 }
 
 // onEnd(오류 이름)는 끝까지 읽었거나 실패했을 때만 부른다. 중간에 멈추면 부르지 않는다.
-export async function startReading(key, text, onEnd = () => {}) {
+// english면 영어 목소리로 읽는다.
+export async function startReading(key, text, onEnd = () => {}, { english = false } = {}) {
   stopReading();
   const id = turn;
   setCurrent(key);
-  const voice = await findVoice();
+  let voice = await findVoice();
+  if (english) voice = tts.english() ?? voice;
   if (id !== turn) return;
   if (!voice || !text) return setCurrent(null);
   tts.play(text, voice, onEnd);

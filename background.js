@@ -1,9 +1,19 @@
 // 서비스 워커: 콘텐츠 스크립트의 요청을 받아 Gemini를 호출하고, 1분마다 폰 명령을 확인한다.
-import { get, onChange } from './js/storage.js';
+import './content/ai-guard.js';
+import { get, onChange, update, updateSettings } from './js/storage.js';
 import { runSkill } from './js/router.js';
 import { GeminiError } from './js/gemini.js';
+import { resultDoc } from './js/summary-doc.js';
+import { translate, lookUp } from './js/translate.js';
 import { saveDoc } from './js/vault.js';
+import { saveWord } from './js/words.js';
 import { check, docText, sendToPhone } from './js/telegram.js';
+import { recordRate } from './js/vitals-data.js';
+import { initChangelog } from './js/changelog.js';
+import { initMailAlert, MAIL_HANDLERS } from './js/mail-alert.js';
+import { initWeekly } from './js/weekly-alarm.js';
+import { initReminders } from './js/reminder-alarm.js';
+import { initTabHistory } from './js/tab-history.js';
 import { initKeySync } from './js/key-sync.js';
 import { morningBrief, runPhoneCommand } from './js/phone.js';
 
@@ -17,13 +27,62 @@ lockStorage();
 initKeySync();
 chrome.runtime.onStartup.addListener(lockStorage);
 
+// ── AI 이용 금지 사이트 ── ②④⑤는 페이지를 읽는 쪽에서 보고, 여기서는 ① 내장 목록과 ③ tdmrep.json을 본다.
+const guard = globalThis.VisorGuard;
+const GUARD_MS = 7 * 24 * 60 * 60 * 1000;
+const isFresh = ({ at }) => Date.now() - at < GUARD_MS;
+
+async function guardRules(origin) {
+  const saved = (await get('settings')).aiGuardCache[origin];
+  if (saved && isFresh(saved)) return saved.rules;
+  let rules;
+  try {
+    rules = await guard.fetchRules(origin);
+  } catch (e) {
+    console.warn('tdmrep.json:', origin, e.message);
+    return []; // 연결하지 못했으면 다음에 다시 확인한다
+  }
+  await update('settings', (s) => {
+    const fresh = Object.entries(s.aiGuardCache).filter(([, entry]) => isFresh(entry));
+    return { ...s, aiGuardCache: { ...Object.fromEntries(fresh), [origin]: { at: Date.now(), rules } } };
+  });
+  return rules;
+}
+
+// 막는 이유. 막지 않으면 ''.
+async function aiBanReason(url) {
+  if (!/^https?:/.test(url ?? '')) return '';
+  const { hostname, origin } = new URL(url);
+  const listed = guard.listReason(hostname);
+  if (listed) return listed;
+  return guard.isReserved(await guardRules(origin), url) ? '③ tdmrep.json' : '';
+}
+
 // V 버튼을 띄워도 되는 사이트인지 확인하고, 버튼·팝업 스타일을 준다.
-async function prepare({ hosts }) {
+async function prepare({ hosts, url }) {
   const { blockedSites } = await get('settings');
   const blocked = hosts.some((host) => blockedSites.some((b) => host === b || host.endsWith(`.${b}`)));
   if (blocked) return { show: false };
+  const reason = await aiBanReason(url);
+  if (reason) return { show: false, reason };
   const css = await (await fetch(chrome.runtime.getURL('content/popup.css'))).text();
   return { show: true, css };
+}
+
+// 설치하거나 새로고침하기 전에 열려 있던 탭에도 V 버튼을 넣는다. 크롬은 새로 여는 페이지에만 넣어 준다.
+async function refreshTabs() {
+  const [{ js }, gmail] = chrome.runtime.getManifest().content_scripts;
+  for (const { id, url } of await chrome.tabs.query({ url: ['http://*/*', 'https://*/*'], discarded: false })) {
+    const inject = (details) => chrome.scripting.executeScript({ injectImmediately: true, ...details });
+    try {
+      const frames = await inject({ target: { tabId: id, allFrames: true }, func: () => Boolean(globalThis.VisorPopup) });
+      const frameIds = frames.filter((f) => f.result === false).map((f) => f.frameId); // 이미 있으면 두 번 넣지 않는다
+      if (frameIds.length) await inject({ target: { tabId: id, frameIds }, files: js });
+      if (url.startsWith('https://mail.google.com/mail/')) await inject({ target: { tabId: id }, files: gmail.js }); // 스스로 두 번 실행을 막는다
+    } catch {
+      // 웹스토어처럼 넣을 수 없는 페이지
+    }
+  }
 }
 
 // 문자열만 남겨 3개를 맞춘다.
@@ -42,19 +101,6 @@ async function summarize({ text }) {
   return { lines, keywords };
 }
 
-function summaryDoc({ title, url, lines, keywords }) {
-  const points = lines.map((line, i) => `${i + 1}. ${line}`).join('\n');
-  return {
-    type: 'summary',
-    name: title,
-    title,
-    summary: lines[0],
-    tags: keywords,
-    source: url,
-    body: `## 핵심\n${points}\n\n## 키워드\n${keywords.join(', ')}\n\n## 출처\n${url}`,
-  };
-}
-
 // ── 폰 연동 (F20) ──
 const ALARM = 'telegram';
 const checkPhone = () => check({ runCommand: runPhoneCommand, morningBrief });
@@ -67,18 +113,67 @@ async function syncAlarm({ telegram }) {
 
 chrome.alarms.onAlarm.addListener((alarm) => alarm.name === ALARM && checkPhone());
 chrome.runtime.onStartup.addListener(() => {}); // 크롬을 켜면 깨어나 아래에서 알람을 확인한다
-chrome.runtime.onInstalled.addListener(() => {});
+chrome.runtime.onInstalled.addListener(refreshTabs);
+chrome.runtime.onInstalled.addListener(({ reason }) => reason === 'install' && updateSettings({ firstRun: true })); // 첫 실행 안내 (F17)
 onChange('settings', syncAlarm);
 get('settings').then(syncAlarm);
+
+initReminders(); // 리마인더 (F22)
+initMailAlert(); // 새 메일 알림 (F27)
+initWeekly(); // 주간 리포트 (F26)
+initTabHistory(); // 탭 세션 (F25)
+initChangelog(); // 변경 로그 (F4)
+onChange('schedules', recordRate); // 폰에서 바꾼 할 일도 완료율에 남긴다 (F11)
 
 // 웹페이지가 아니라 확장프로그램 화면에서 온 요청인지
 const isOwnPage = (sender) => sender.url?.startsWith(chrome.runtime.getURL(''));
 
+// ── 사이드 패널 (F19) ──
+chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch((e) => console.warn('사이드 패널:', e.message));
+
+const panels = new Map(); // 창 번호 → 그 창에 열린 패널과의 연결
+
+chrome.runtime.onConnect.addListener((port) => {
+  const windowId = Number(port.name.match(/^panel:(\d+)$/)?.[1]);
+  if (!windowId || !isOwnPage(port.sender)) return;
+  panels.set(windowId, port);
+  port.onDisconnect.addListener(() => panels.get(windowId) === port && panels.delete(windowId));
+});
+
+// 글로 할 일: 요약, 번역, 단어 뜻 (F23)
+const JOBS = { summarize, translate, word: lookUp };
+
+// 고른 글을 패널에 넘기고, 패널이 일을 끝낼 때까지 기다린다. 그동안 페이지의 V 버튼은 로딩 상태다.
+function sendToPanel(port, { text, title, url, mode }) {
+  return new Promise((resolve, reject) => {
+    const id = crypto.randomUUID();
+    const done = () => resolve({ panel: true });
+    port.onMessage.addListener((message) => {
+      if (message.id !== id) return;
+      if (message.accepted) done();
+      else reject(new GeminiError('other', '사이드 패널에서 다른 글을 처리하고 있어요. 끝난 뒤 다시 눌러 주세요.'));
+    });
+    port.onDisconnect.addListener(done); // 도중에 패널을 닫으면 그만둔다
+    port.postMessage({ id, page: { text, title, url, mode } });
+  });
+}
+
+// 웹페이지의 V 버튼은 같은 창에 패널이 열려 있으면 패널에서 보여 준다. 요약·번역·단어 모두 같은 차단 규칙을 거친다.
+async function summarizeAnywhere(message, sender) {
+  const reason = await aiBanReason(message.url);
+  if (reason) throw Object.assign(new GeminiError('other', guard.MESSAGE), { reason });
+  const port = isOwnPage(sender) ? null : panels.get(sender.tab?.windowId);
+  return port ? sendToPanel(port, message) : (JOBS[message.mode] ?? summarize)(message);
+}
+
 const HANDLERS = {
+  ...MAIL_HANDLERS,
   prepare,
-  summarize,
-  saveSummary: (message) => saveDoc(summaryDoc(message)),
-  sendSummary: (message) => sendToPhone(docText(summaryDoc(message))),
+  aiBanReason: ({ url }) => aiBanReason(url),
+  summarize: summarizeAnywhere,
+  saveSummary: (message) => saveDoc(resultDoc(message)),
+  saveWord: async ({ word, url }) => void (await saveWord(word, url)),
+  sendSummary: (message) => sendToPhone(docText(resultDoc(message))),
   // 콘텐츠 스크립트는 저장소를 읽지 못하므로 목소리 이름만 알려 준다.
   getVoiceName: async () => (await get('settings')).voiceName,
   openOptions: () => chrome.runtime.openOptionsPage(),
@@ -95,7 +190,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
     (data) => reply({ ok: true, data }),
     (e) => {
       if (!e.kind) console.error(e);
-      reply({ ok: false, kind: e.kind, message: e.kind ? e.message : '요청을 처리하지 못했어요.' });
+      reply({ ok: false, kind: e.kind, reason: e.reason, message: e.kind ? e.message : '요청을 처리하지 못했어요.' });
     },
   );
   return true; // 답을 나중에 보낸다

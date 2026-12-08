@@ -30,6 +30,7 @@ function isImminent(item, now) {
 const feed = document.querySelector('#feed');
 const form = document.querySelector('#feed-form');
 let items = [];
+let todayOnly = false; // 사이드 패널: 오늘 일정과 할 일만 보여 준다
 let pastOpen = false;
 let today = dateKey();
 let lastState = '';
@@ -89,9 +90,9 @@ function render() {
   const groups = groupItems(items, now);
   const parts = [];
   if (groups.today.length) parts.push(section('오늘', groups.today, now));
-  if (groups.later.length) parts.push(section('이후', groups.later, now));
+  if (groups.later.length && !todayOnly) parts.push(section('이후', groups.later, now));
   if (groups.todo.length) parts.push(section('할 일', groups.todo, now));
-  if (groups.past.length) {
+  if (groups.past.length && !todayOnly) {
     parts.push(
       el(
         'details',
@@ -102,7 +103,10 @@ function render() {
     );
   }
   if (!parts.length) {
-    parts.push(el('p', { className: 'empty', textContent: '일정이 없습니다. 아래에서 추가하세요.' }));
+    parts.push(el('p', { className: 'empty', textContent: `${todayOnly ? '오늘 ' : ''}일정이 없습니다. 아래에서 추가하세요.` }));
+  }
+  if (groups.later.length && todayOnly) {
+    parts.push(el('p', { className: 'hint', textContent: `이후 일정 ${groups.later.length}개는 새 탭에서 볼 수 있어요.` }));
   }
   feed.replaceChildren(...parts);
   if (focusedId) document.getElementById(focusedId)?.focus();
@@ -138,7 +142,8 @@ async function submit(e) {
   await addItem(item);
 }
 
-export async function initSchedule() {
+export async function initSchedule(options = {}) {
+  todayOnly = Boolean(options.todayOnly);
   form.elements.date.value = today;
   form.addEventListener('submit', submit);
   onChange('schedules', (list) => {

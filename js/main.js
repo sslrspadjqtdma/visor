@@ -1,4 +1,5 @@
 // 새 탭 초기화와 F6 HUD 코어(시계·날짜).
+import { initVoiceStatus } from './voice-status.js';
 import { initResponse } from './response.js';
 import { initSearch, runRoutine } from './search.js';
 import { initSchedule } from './schedule.js';
@@ -9,6 +10,9 @@ import { initVaultFeed } from './vault-feed.js';
 import { initDeck } from './deck.js';
 import { initLinkDrop } from './link-drop.js';
 import { initHud } from './hud.js';
+import { initMailCard } from './mail-view.js';
+import { initGuide } from './guide.js';
+import { initVitals } from './vitals.js';
 import { el } from './utils.js';
 
 const clock = document.querySelector('#clock');
@@ -29,6 +33,8 @@ document.querySelector('#settings-button').addEventListener('click', () => chrom
 document.querySelector('#core-button').addEventListener('click', () => runRoutine('brief'));
 
 initHud();
+initVoiceStatus();
+initVitals();
 initResponse();
 initSearch();
 initSchedule();
@@ -38,3 +44,5 @@ initVault();
 initVaultFeed();
 initDeck();
 initLinkDrop();
+initMailCard();
+initGuide();

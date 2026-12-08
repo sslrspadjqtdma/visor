@@ -1,6 +1,9 @@
 // F20 폰에서 명령: 폰이 보낸 문장을 스킬로 실행하고 답장할 글을 만든다.
 import { pickSkill } from './router.js';
 import { addSchedules, answerQuestion, searchVault, tellWeather } from './skills.js';
+import { tellFx } from './fx.js';
+import { feedReply, tellFeed } from './feeds.js';
+import { remindReply, runRemind } from './reminders.js';
 import { docText } from './telegram.js';
 import { ROUTINES } from './routines.js';
 
@@ -11,6 +14,8 @@ export const HELP = [
   '- 내일 3시 회의 추가',
   '- 오늘 일정 알려줘',
   '- 내일 비 와?',
+  '- 오늘 뉴스 알려줘',
+  '- 30분 뒤 물 마시라고 알려줘',
   '- 지난주 계획 보여줘',
   'PC의 크롬이 켜져 있을 때 1분 안에 답해요. 꺼져 있으면 켰을 때 처리해요(24시간 안).',
 ].join('\n');
@@ -30,7 +35,12 @@ const SKILLS = {
     return [...lines, ...(bad.length ? ['날짜와 시간을 함께 적어 다시 보내 주세요.'] : [])].join('\n');
   },
   async vault(text, signal, sentAt) {
-    const { docs, conditions } = await searchVault(text, signal, sentAt);
+    const { docs, words, conditions } = await searchVault(text, signal, sentAt);
+    if (words) {
+      const rows = words.slice(0, MAX_DOCS).map((w) => `- ${w.word}: ${w.meaning}`);
+      const more = words.length > MAX_DOCS ? [`그 밖에 ${words.length - MAX_DOCS}개가 더 있어요.`] : [];
+      return words.length ? [`${conditions} · ${words.length}개`, ...rows, ...more].join('\n') : `찾는 단어가 없어요. (${conditions})`;
+    }
     if (!docs.length) return `찾는 문서가 없어요. (${conditions})`;
     if (docs.length === 1) return docText(docs[0]);
     const rows = docs.slice(0, MAX_DOCS).map((doc) => `- ${doc.created.slice(0, 10)} ${doc.title}`);
@@ -38,10 +48,15 @@ const SKILLS = {
     return [`${conditions} · ${docs.length}개`, ...rows, ...more].join('\n');
   },
   weather: tellWeather,
+  feed: async (text, signal) => feedReply(await tellFeed(text, signal)),
+  remind: async (text, signal, sentAt) => remindReply(await runRemind(text, signal, sentAt)),
+  fx: async (text, signal, sentAt, args) => (await tellFx(text, signal, args)).message,
+  session: async () => '폰에서는 탭 세션을 쓸 수 없어요. PC에서 실행해 주세요.',
   open: async () => '폰에서는 사이트 열기를 쓸 수 없어요. PC에서 실행해 주세요.',
   brief: routine('brief'),
   plan: routine('plan'),
   close: routine('close'),
+  weekly: routine('weekly'),
 };
 
 const noCancel = () => new AbortController().signal;
@@ -51,8 +66,8 @@ export async function runPhoneCommand(text, sentAt) {
   if (/^\/(start|help)(\s|@|$)/.test(text)) return HELP;
   const signal = noCancel();
   try {
-    const { skill } = await pickSkill(text, signal);
-    return await SKILLS[skill](text, signal, sentAt);
+    const { skill, args } = await pickSkill(text, signal);
+    return await SKILLS[skill](text, signal, sentAt, args);
   } catch (e) {
     if (!e.kind) console.error(e);
     return e.kind ? e.message : '명령을 실행하지 못했어요.';

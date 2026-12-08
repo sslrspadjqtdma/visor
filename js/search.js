@@ -20,15 +20,19 @@ const HINTS = {
 };
 
 let mode = 'GOOGLE';
+let aiOnly = false; // 사이드 패널: 모드 전환 없이 AI 명령만 받는다
 let chosen = ''; // 커맨드 덱에서 고른 스킬. 다음 입력은 라우터 없이 이 스킬로 실행한다
 let running = null; // 실행 중인 AI 요청
 let runningRoutine = ''; // 실행 중인 하루 리듬 스킬
 
 function renderMode() {
   const ai = mode === 'AI';
-  modeButton.textContent = ai ? 'AI CMD' : 'GOOGLE';
-  modeButton.classList.toggle('ai', ai);
-  input.placeholder = HINTS[chosen] ?? (ai ? 'AI에게 명령하거나 질문하기 · Tab으로 전환' : '검색어 입력 · Tab으로 전환');
+  if (modeButton) {
+    modeButton.textContent = ai ? 'AI CMD' : 'GOOGLE';
+    modeButton.classList.toggle('ai', ai);
+  }
+  const hint = ai ? 'AI에게 명령하거나 질문하기' : '검색어 입력';
+  input.placeholder = HINTS[chosen] ?? (aiOnly ? hint : `${hint} · Tab으로 전환`);
   for (const button of document.querySelectorAll('#deck button')) {
     button.classList.toggle('chosen', button.dataset.skill === chosen);
   }
@@ -118,7 +122,7 @@ async function runAi(task, { clicked = false, query = '' } = {}) {
     const save = saveButton(result, (savedFile) => onSaved(savedFile));
     const options = { error, speech: speech ?? plain, speechKey: file, ...save, ...result.action };
     if (!error) onSaved = showLatest(skill, query, result, options);
-    showResponse(message, { ...options, autoRead: !error, autoClose: clicked });
+    showResponse(message, { ...options, autoRead: !error, autoClose: clicked && !result.keepOpen }); // 알림 목록은 저절로 닫지 않는다
     if (error) flashError();
     else pulse();
   } catch (e) {
@@ -168,8 +172,13 @@ async function submit(e) {
   runAi(task, { query });
 }
 
-export async function initSearch() {
+export async function initSearch(options = {}) {
+  aiOnly = Boolean(options.aiOnly);
   form.addEventListener('submit', submit);
+  if (aiOnly) {
+    mode = 'AI';
+    return renderMode();
+  }
   modeButton.addEventListener('click', toggleMode);
   input.addEventListener('keydown', (e) => {
     // Shift+Tab은 원래대로 두어 키보드로 빠져나갈 수 있게 한다.

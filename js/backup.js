@@ -1,5 +1,6 @@
 // F16 백업·복원: 일정·즐겨찾기·Vault·설정을 JSON 파일 하나로 내보내고 되돌린다. API 키와 텔레그램 토큰은 넣지 않는다.
-import { get, update } from './storage.js';
+import { get, updateAll } from './storage.js';
+import { TYPES } from './feeds.js';
 import { normalizeUrl } from './utils.js';
 
 const isText = (v) => typeof v === 'string';
@@ -7,19 +8,30 @@ const isTexts = (v) => Array.isArray(v) && v.every(isText);
 const isDay = (v) => isText(v) && /^\d{4}-\d{2}-\d{2}$/.test(v);
 const isTime = (v) => isText(v) && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
 const isFlag = (v) => typeof v === 'boolean';
+const isCount = (v) => Number.isInteger(v) && v >= 0;
 const oneOf = (...values) => (v) => values.includes(v);
+
+// 예전 백업에는 종류(type) 대신 분야(category)가 있다. 읽을 때 storage.js가 바꾼다.
+const isFeedType = ({ type, category }) =>
+  type === undefined ? ['video', 'dev', 'news', 'public'].includes(category) : Object.hasOwn(TYPES, type);
 
 // 내보낼 설정. 여기 없는 것(키·토큰·동기화 스위치)은 백업하지 않는다.
 const SETTINGS = {
   callName: isText,
+  feeds: (v) =>
+    Array.isArray(v) &&
+    v.every((f) => isText(f?.name) && isFeedType(f) && isText(f.url) && normalizeUrl(f.url)),
+  callLimit: isCount,
+  callWarn: isCount,
   city: isText,
   lastMode: oneOf('GOOGLE', 'AI'),
   openIn: oneOf('current', 'new'),
   blockedSites: isTexts,
   trustedSites: isTexts,
+  words: (v) => Array.isArray(v) && v.every((w) => w && [w.word, w.meaning, w.pos, w.source].every(isText) && isDay(w.saved)),
   autoRead: isFlag,
   voiceName: isText,
-  rhythm: (v) => ['brief', 'plan', 'close'].every((name) => isTime(v?.[name])),
+  rhythm: (v) => ['brief', 'plan', 'close'].every((name) => isTime(v?.[name])) && (v.weekly === undefined || isTime(v.weekly)),
 };
 
 const LISTS = {
@@ -30,7 +42,15 @@ const LISTS = {
     [d.file, d.title, d.type, d.created, d.summary, d.body].every(isText) &&
     isTexts(d.tags) &&
     (d.source === undefined || isText(d.source)),
+  sessions: (s) =>
+    isText(s.name) &&
+    Number.isFinite(s.at) &&
+    Array.isArray(s.tabs) &&
+    s.tabs.every((t) => isText(t?.title) && isText(t.url) && /^https?:/i.test(t.url)),
 };
+
+// 나중에 생겨 옛 백업에는 없는 목록. 없으면 지금 것을 그대로 둔다.
+const OPTIONAL = ['sessions'];
 
 export async function makeBackup() {
   const settings = await get('settings');
@@ -50,17 +70,19 @@ export function readBackup(text) {
   }
   if (data?.app !== 'visor' || data.version !== 1) return null;
   const listsOk = Object.entries(LISTS).every(
-    ([key, ok]) => Array.isArray(data[key]) && data[key].every((v) => v && typeof v === 'object' && ok(v)),
+    ([key, ok]) =>
+      (OPTIONAL.includes(key) && data[key] === undefined) ||
+      (Array.isArray(data[key]) && data[key].every((v) => v && typeof v === 'object' && ok(v))),
   );
   if (!listsOk) return null;
   const settings = Object.fromEntries(
     Object.entries(SETTINGS).filter(([key, ok]) => ok(data.settings?.[key])).map(([key]) => [key, data.settings[key]]),
   );
-  return { schedules: data.schedules, shortcuts: data.shortcuts.slice(0, 12), vault: data.vault, settings };
+  return { schedules: data.schedules, shortcuts: data.shortcuts.slice(0, 12), vault: data.vault, ...(data.sessions && { sessions: data.sessions }), settings };
 }
 
-// 지금 데이터를 백업 내용으로 바꾼다. 키와 토큰은 그대로 둔다.
+// 지금 데이터를 백업 내용으로 한 번에 바꾼다. 실패하면 기존 데이터가 그대로 남는다. 키와 토큰은 그대로 둔다.
 export async function restoreBackup({ settings, ...lists }) {
-  for (const [key, list] of Object.entries(lists)) await update(key, () => list);
-  await update('settings', (s) => ({ ...s, ...settings }));
+  const changes = Object.fromEntries(Object.entries(lists).map(([key, list]) => [key, () => list]));
+  await updateAll({ ...changes, settings: (s) => ({ ...s, ...settings }) });
 }

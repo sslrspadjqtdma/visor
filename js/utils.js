@@ -11,6 +11,13 @@ export function el(tag, props = {}, ...children) {
   return node;
 }
 
+// 내용(Blob)을 파일로 내려받는다.
+export function downloadFile(name, blob) {
+  const url = URL.createObjectURL(blob);
+  el('a', { href: url, download: name }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
 // 현지 시간 기준 YYYY-MM-DD (toISOString은 UTC라 오전 9시 전에 하루가 밀린다)
 export function dateKey(d = new Date()) {
   const pad = (n) => String(n).padStart(2, '0');

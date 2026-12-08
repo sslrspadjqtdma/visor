@@ -7,7 +7,9 @@
     <link rel="stylesheet" href="css/hud.css" />
     <script defer src="lib/readability.js"></script>
     <script defer src="js/voice.js"></script>
+    <script defer src="content/ai-guard.js"></script>
     <script defer src="content/popup.js"></script>
+    <script defer src="content/mail-card.js"></script>
     <script type="module" src="js/main.js"></script>
   </head>
   <body class="hud">
@@ -16,14 +18,42 @@
         <h2 id="vitals-title">SYSTEM VITALS</h2>
         <button id="settings-button" type="button" class="icon-button" aria-label="설정" title="설정">⚙</button>
       </div>
-      <div class="placeholder">
-        <svg class="gear" viewBox="0 0 100 100" aria-hidden="true">
-          <circle cx="50" cy="50" r="44" stroke-width="8" pathLength="48" stroke-dasharray="1 1" />
-          <circle cx="50" cy="50" r="39" stroke-width="2" />
-          <circle cx="50" cy="50" r="26" stroke-width="1" pathLength="60" stroke-dasharray="0.5 1.5" />
-          <path d="M50 11v16M50 73v16M11 50h16M73 50h16" stroke-width="2" />
-        </svg>
-        <p>준비 중</p>
+      <div class="vitals-body">
+        <div class="vital">
+          <span class="vital-name"><i id="vital-lamp" class="lamp" data-state="off"></i>Gemini</span>
+          <span id="vital-link" class="vital-text">확인 중</span>
+        </div>
+        <div class="vital">
+          <span class="vital-name">오늘 AI 호출</span>
+          <span class="vital-value"><b id="vital-calls">–</b> <small id="vital-limit"></small> <span id="vital-calls-diff" class="diff" role="img"></span></span>
+        </div>
+        <div id="vital-meter" class="meter" aria-hidden="true" hidden></div>
+        <button id="vital-set-limit" type="button" hidden>하루 한도 설정하기</button>
+        <button id="vital-google" type="button" class="danger" hidden>Google 다시 연결 필요</button>
+        <p id="vital-warning" class="error-text" role="status"></p>
+        <div class="vital">
+          <span class="vital-name">Vault 문서</span>
+          <span class="vital-value"><b id="vital-docs">–</b> <span id="vital-docs-diff" class="diff" role="img"></span></span>
+        </div>
+        <div id="vital-mail-row" class="vital" hidden>
+          <span class="vital-name">안 읽은 메일</span>
+          <span class="vital-value"><b id="vital-mail">–</b></span>
+        </div>
+        <div class="dial">
+          <svg class="gear" viewBox="0 0 100 100" aria-hidden="true">
+            <circle cx="50" cy="50" r="44" stroke-width="8" pathLength="48" stroke-dasharray="1 1" />
+            <circle cx="50" cy="50" r="39" stroke-width="2" />
+          </svg>
+          <svg id="vital-pie" class="pie" viewBox="0 0 100 100" aria-hidden="true">
+            <circle class="track" cx="50" cy="50" r="31" />
+            <circle class="fill" cx="50" cy="50" r="31" pathLength="100" />
+          </svg>
+          <b id="vital-rate">–</b>
+        </div>
+        <div class="vital">
+          <span class="vital-name">할 일 완료</span>
+          <span class="vital-value"><span id="vital-todo">–</span> <span id="vital-rate-diff" class="diff" role="img"></span></span>
+        </div>
       </div>
     </section>
 

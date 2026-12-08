@@ -2,18 +2,30 @@
 
 const DEFAULTS = {
   schedules: [],
+  reminders: [], // 맞춘 알림 [{ id, title, at: 울릴 시각(ms) }]
   shortcuts: [],
   vault: [],
+  changelog: [], // 변경 로그. 덧붙이기만 한다
+  vitals: { gemini: null, calls: {}, rates: {} }, // 시스템 바이탈: Gemini 상태, 날짜별 AI 호출 수·할 일 완료율
+  feedCache: { feeds: {}, note: null }, // 최근에 받은 RSS { 주소: { at, items } }와 AI 정리
+  sessions: [], // 탭 세션 [{ name, at: 저장 시각(ms), tabs: [{ title, url }] }]
+  fx: null, // 최근에 받은 환율 { at, date, rates }
   weather: null, // 최근에 받은 날씨 { city, at, data }
   settings: {
+    firstRun: false, // 새 탭에 첫 실행 안내를 띄울지. 처음 설치하거나 [안내 다시 보기]를 누르면 켠다
     geminiKey: '',
+    callLimit: 0, // 하루 무료 호출 한도. 0이면 모름
+    callWarn: 0, // 경고할 호출 수. 0이면 한도의 80%
     callName: '보스',
     syncKeys: false, // 키를 다른 PC와 동기화
     weatherKey: '', // OpenWeatherMap API 키
     city: 'Seoul', // 날씨를 볼 도시
+    feeds: [], // RSS 구독 [{ name, type: 'youtube' | 'blog' | 'site', url, keywords, aiSummary }]
     lastMode: 'GOOGLE', // 'GOOGLE' | 'AI'
     openIn: 'current', // 'current' | 'new'
     blockedSites: [], // V 버튼을 끄는 사이트(호스트 이름)
+    words: [], // 단어장 [{ word, meaning, pos, source, saved }]
+    aiGuardCache: {}, // 사이트별 tdmrep.json { 주소: { at, rules } }. 7일 동안 쓴다
     trustedSites: [], // 한 번 확인하고 연 사이트(호스트 이름)
     autoRead: true, // AI 명령 결과를 바로 읽는다
     voiceName: '', // 읽어 줄 목소리. ''이면 자동
@@ -27,24 +39,40 @@ const DEFAULTS = {
       alerts: true, // 일정 10분 전 알림
       alerted: [], // 이미 알린 일정
       morningBrief: false,
+      weekly: false, // 주간 리포트를 폰으로 보낸다
       lastBrief: '',
       lastUpdateId: 0,
       lastUpdateAt: 0,
     },
-    rhythm: { brief: '07:00', plan: '09:00', close: '19:00' },
+    // 새 메일 알림. 방해 금지 시간은 둘 다 적었을 때만 쓴다
+    mail: { enabled: false, speak: false, quietFrom: '', quietTo: '' },
+    google: { connected: false, needsReconnect: false, checkedAt: 0 }, // Google 연결. 토큰은 저장하지 않는다
+    rhythm: { brief: '07:00', plan: '09:00', close: '19:00', weekly: '19:00' }, // weekly는 일요일에만
+    lastWeekly: '', // 주간 리포트를 자동으로 만든 날짜
   },
 };
+
+// 예전 구독의 분야(영상·개발·뉴스·공공)를 종류로 바꾼다.
+function withType({ category, ...feed }) {
+  if (feed.type) return feed;
+  const isYoutube = /^https?:\/\/([\w-]+\.)*youtube\.com\//i.test(feed.url);
+  return { ...feed, type: isYoutube ? 'youtube' : category === 'dev' ? 'blog' : 'site' };
+}
 
 // 저장된 값에 없는 항목은 기본값으로 채운다.
 function withDefaults(key, value) {
   const base = structuredClone(DEFAULTS[key]);
   if (value === undefined) return base;
+  if (key === 'vitals' || key === 'feedCache') return { ...base, ...value };
   if (key !== 'settings') return value;
   return {
     ...base,
     ...value,
+    feeds: (value.feeds ?? base.feeds).map(withType),
     rhythm: { ...base.rhythm, ...value.rhythm },
     telegram: { ...base.telegram, ...value.telegram },
+    google: { ...base.google, ...value.google },
+    mail: { ...base.mail, ...value.mail },
   };
 }
 
@@ -60,6 +88,18 @@ export function update(key, change) {
     await chrome.storage.local.set({ [key]: next });
     return next;
   });
+}
+
+// 여러 값을 한 번에 바꾼다. 저장하지 못하면 하나도 바뀌지 않는다. changes: { 이름: 고치는 함수 }
+export async function updateAll(changes) {
+  const keys = Object.keys(changes);
+  const locked = (i) =>
+    i < keys.length
+      ? navigator.locks.request(`visor:${keys[i]}`, () => locked(i + 1))
+      : Promise.all(keys.map(async (key) => [key, changes[key](await get(key))])).then((entries) =>
+          chrome.storage.local.set(Object.fromEntries(entries)),
+        );
+  await locked(0);
 }
 
 export function updateSettings(patch) {
