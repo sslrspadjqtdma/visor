@@ -25,13 +25,24 @@ const PHONE_NOTE = '지금은 사용자가 휴대폰에서 불렀다. PC 화면�
 
 // ── 답 만들기 ──
 
-const sentences = (text) => text.replace(/\s+/g, ' ').match(/[^.!?。]+[.!?。]?/g)?.map((s) => s.trim()).filter(Boolean) ?? [];
+// 줄바꿈과 마침표로 문장을 나눈다(목록 한 줄도 한 문장).
+export const sentences = (text) =>
+  String(text ?? '')
+    .split(/\n+/)
+    .flatMap((line) => line.replace(/\s+/g, ' ').match(/[^.!?。]+[.!?。]?/g) ?? [])
+    .map((s) => s.trim())
+    .filter(Boolean);
 
-// 두 문장까지는 음성으로, 넘치면 전체를 detailText로 둔다(텔레그램으로 보낸다).
+// 읽을 문장들을 잇는다. 마침표 없는 목록 줄에는 마침표를 붙여 TTS가 끊어 읽게 한다.
+export const speak = (list) => list.map((s) => (/[.!?。]$/.test(s) ? s : `${s}.`)).join(' ');
+
+const SPEAK_MAX = 140; // 두 문장이어도 이보다 길면 텔레그램으로도 보낸다
+
+// F42: 두 문장까지는 음성(speakText)으로, 넘치면 전체를 detailText로 둔다(/command가 텔레그램으로 보낸다).
 export function reply(text, { openUrl = '', buttons = [] } = {}) {
   const all = sentences(text);
-  const long = all.length > 2 || text.length > 140;
-  return { speakText: long ? all.slice(0, 2).join(' ') : text.replace(/\s+/g, ' ').trim(), detailText: long ? text : '', openUrl, buttons };
+  const long = all.length > 2 || all.join(' ').length > SPEAK_MAX;
+  return { speakText: speak(all.slice(0, 2)), detailText: long ? text : '', openUrl, buttons };
 }
 
 function dateLabel(date, today) {

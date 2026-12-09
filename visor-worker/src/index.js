@@ -3,7 +3,7 @@
 import { addDays, spokenTime } from '../../js/when.js';
 import { dateKey, seoulTime } from '../../js/utils.js';
 import { dueCandidates, markNotified } from './db.js';
-import { runCommand } from './skills.js';
+import { runCommand, sentences, speak } from './skills.js';
 import { sync } from './sync.js';
 import { sendTelegram } from './telegram.js';
 
@@ -22,21 +22,29 @@ function sameSecret(a, b) {
 
 const bearer = (request) => request.headers.get('Authorization')?.match(/^Bearer\s+(.+)$/)?.[1] ?? '';
 
-// 폰(MacroDroid·미니 HUD) 글 명령 → { speakText, detailText, openUrl, buttons }
-// 음성은 두 문장까지. 넘치면 "자세한 건 텔레그램에 보냈어요"와 함께 전체를 텔레그램으로 보낸다.
-async function command(request, env, ctx) {
+const SENT_NOTICE = '자세한 건 텔레그램에 보냈어요.';
+
+// F42 피드백 규칙: 음성은 두 문장까지. detailText가 있으면 텔레그램으로 보내고,
+// 보냈으면 첫 문장 + "자세한 건 텔레그램에 보냈어요."(두 문장), 못 보냈으면 앞 두 문장만 읽는다.
+// → { speakText, detailText, openUrl, buttons, telegram: 텔레그램으로 보냈는지 }
+async function fitSpeech(env, result) {
+  const all = sentences(result.speakText);
+  if (!result.detailText) return { ...result, speakText: speak(all.slice(0, 2)), telegram: false };
+  const links = (result.buttons ?? []).filter((b) => b.url).map((b) => `${b.label}: ${b.url}`);
+  const sent = await sendTelegram(env, [result.detailText, ...links].join('\n'));
+  const speakText = sent ? speak([all[0], SENT_NOTICE].filter(Boolean)) : speak(all.slice(0, 2));
+  return { ...result, speakText, telegram: sent };
+}
+
+// 폰(MacroDroid·미니 HUD) 글 명령 → fitSpeech의 모양. 오류도 200으로 speakText에 담아 폰이 그대로 읽게 한다.
+async function command(request, env) {
   const { text } = await request.json().catch(() => ({}));
   if (typeof text !== 'string' || !text.trim()) return json({ error: 'text가 필요해요.' }, 400);
   try {
-    const result = await runCommand(env, text.trim().slice(0, MAX_TEXT));
-    if (result.detailText) {
-      ctx.waitUntil(sendTelegram(env, result.detailText));
-      result.speakText = `${result.speakText} 자세한 건 텔레그램에 보냈어요.`;
-    }
-    return json(result);
+    return json(await fitSpeech(env, await runCommand(env, text.trim().slice(0, MAX_TEXT))));
   } catch (e) {
     console.warn('명령 실패:', e.message);
-    return json({ speakText: e.message || '명령을 처리하지 못했어요.', detailText: '', openUrl: '', buttons: [], error: true }, 200);
+    return json({ speakText: e.message || '명령을 처리하지 못했어요.', detailText: '', openUrl: '', buttons: [], telegram: false, error: true });
   }
 }
 
