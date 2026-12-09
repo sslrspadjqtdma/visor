@@ -89,9 +89,10 @@ export function onSessionsChange(callback) {
 
 // ── 고치기 ──
 
-async function add(wanted, tabs) {
+async function add(wanted, tabs, pickedId) {
   const folder = (await findFolder()) || (await makeFolder());
-  const old = (await read(folder)).find((s) => sameName(s.name, wanted));
+  const sessions = await read(folder);
+  const old = sessions.find((s) => s.id === pickedId) ?? sessions.find((s) => sameName(s.name, wanted));
   const { id, name } = old ?? { id: (await api.create({ parentId: folder, title: wanted })).id, name: wanted };
   const urls = new Set(old?.tabs.map((t) => t.url));
   const before = urls.size;
@@ -105,7 +106,8 @@ async function add(wanted, tabs) {
 
 // 같은 이름의 세션이 있으면 뒤에 더하고, 없으면 새로 만든다. 이미 있는 주소면 더하지 않는다.
 // 'VISOR 세션' 폴더가 없으면 새로 만든다. → { name, count: 탭 수, added }
-export const addTabs = (wanted, tabs) => locked(() => add(wanted, tabs));
+// 목록에서 고른 세션이면 pickedId(폴더 ID)로 찾는다. 이름이 같은 세션이 여럿일 수 있다.
+export const addTabs = (wanted, tabs, pickedId) => locked(() => add(wanted, tabs, pickedId));
 
 // 'VISOR 세션' 폴더 안에 있는 것인지. 그사이 밖으로 옮긴 북마크는 건드리지 않는다.
 async function isInside(id, folder) {

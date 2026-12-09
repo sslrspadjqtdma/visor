@@ -16,6 +16,7 @@ const DEFAULTS = {
   priceCategories: [], // 상품마다 직접 고른 카테고리(F30) [{ url, category }] 최근 200개
   priceQueries: [], // 상품마다 AI가 정한 검색어·카테고리(F30) [{ url, query, category }] 최근 200개
   videos: [], // 요약한 유튜브 영상(F31) [{ id, title, channels, lines, keywords, scenes, at }] 최근 100개
+  sessionsOpen: false, // 떠 있는 창의 SESSIONS를 펼쳤는지(F25)
   floatBox: null, // 떠 있는 창(F19)의 자리와 크기 { left, top, width, height }
   fx: null, // 최근에 받은 환율 { at, date, rates }
   wikiCache: {}, // 하루 동안 다시 쓰는 위키백과 답(F33) { 질문: { at, lines, title, url } }

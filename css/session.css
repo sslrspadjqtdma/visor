@@ -134,11 +134,72 @@
   margin-top: 8px;
 }
 
+#session-toggle {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-shadow: inherit;
+}
+
+#session-toggle::before {
+  content: '▸ ';
+}
+
+#session-toggle[aria-expanded='true']::before {
+  content: '▾ ';
+}
+
+#session-pick {
+  max-height: 30vh;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  list-style: none;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+#session-pick button {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  width: 100%;
+  padding: 6px 10px;
+  border-color: transparent;
+  background: none;
+  text-align: left;
+}
+
+#session-pick button:is(:hover, :focus-visible) {
+  border-color: var(--cyan);
+}
+
+#session-pick span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#session-pick small {
+  flex: none;
+}
+
+/* 목록이 길어도 [새 세션 만들기]는 늘 맨 아래에 보인다 */
+#session-pick li:last-child {
+  position: sticky;
+  bottom: 0;
+  border-top: 1px solid var(--line);
+  background: rgb(var(--panel-rgb));
+  color: var(--cyan);
+}
+
 #session-form input {
   flex: 1;
 }
 
-#session-form button {
+#session-new button {
   flex: none;
 }
 

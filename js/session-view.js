@@ -70,9 +70,9 @@ function listView(top, list) {
 }
 
 // 떠 있는 창의 [+ 세션에 추가]도 쓴다.
-export async function save(wanted, tab) {
+export async function save(wanted, tab, pickedId) {
   if (!tab) return { message: '저장할 탭이 없어요. 웹페이지(http·https)를 보다가 다시 말해 주세요.', error: true };
-  const { name, count, added } = await addTabs(wanted || `세션 ${timeLabel(Date.now())}`, [tab]);
+  const { name, count, added } = await addTabs(wanted || `세션 ${timeLabel(Date.now())}`, [tab], pickedId);
   if (!added) return { message: `'${name}' 세션에 이미 있어요.\n${tab.title}`, speech: `${name} 세션에 이미 있어요.` };
   return { message: `'${name}' 세션에 저장했어요. (탭 ${count}개)\n${tab.title}`, speech: `${name} 세션에 저장했어요.` };
 }

@@ -53,18 +53,18 @@
 
     <section id="sessions" class="panel" aria-labelledby="sessions-title">
       <div class="panel-head">
-        <h2 id="sessions-title">SESSIONS <small></small></h2>
+        <h2 id="sessions-title"><button id="session-toggle" type="button" aria-expanded="false" aria-controls="session-list">SESSIONS <small></small></button></h2>
         <button id="session-add" type="button" aria-expanded="false">+ 세션에 추가</button>
       </div>
       <form id="session-form" autocomplete="off" hidden>
-        <div class="form-row">
-          <input name="session" class="grow" maxlength="40" list="session-names" placeholder="세션 이름 (비우면 날짜)" aria-label="세션 이름" />
+        <ul id="session-pick" aria-label="담을 세션"></ul>
+        <div id="session-new" class="form-row" hidden>
+          <input name="session" class="grow" maxlength="40" placeholder="세션 이름 (비우면 날짜)" aria-label="세션 이름" />
           <button type="submit">담기</button>
         </div>
-        <datalist id="session-names"></datalist>
       </form>
       <p id="session-status" class="hint" role="status" hidden></p>
-      <ul class="session-cards"></ul>
+      <ul id="session-list" class="session-cards" hidden></ul>
     </section>
 
     <section id="summary" class="panel" aria-labelledby="summary-title" aria-live="polite">
