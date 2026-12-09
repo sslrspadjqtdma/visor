@@ -294,14 +294,16 @@ function setTelegramStatus(message, className = '') {
 }
 
 function renderTelegram({ token, bot, chatId, owner, error, alerts, morningBrief, weekly, workers }) {
-  waiting = Boolean(token && !chatId && !error);
+  waiting = Boolean(token && !chatId && !error && !workers);
   $('#telegram-disconnect').disabled = !token;
   $('#telegram-alerts').checked = alerts;
   $('#telegram-brief').checked = morningBrief;
   $('#telegram-weekly').checked = weekly;
   $('#telegram-workers').checked = workers;
   $('#telegram-brief').disabled = workers; // Workers 연동이면 폰 아침 브리핑은 이 컴퓨터가 보내지 않는다
-  if (error) setTelegramStatus(error, 'error-text');
+  // F41 Workers 연동이면 이 컴퓨터는 봇을 읽지 않으므로 getUpdates 충돌 오류는 보이지 않는다.
+  if (workers && token) setTelegramStatus('Workers가 봇 메시지를 받고 있어요.', 'ok-text');
+  else if (error) setTelegramStatus(error, 'error-text');
   else if (waiting) setTelegramStatus(`폰에서 @${bot} 봇을 열고 /start를 보내세요. 기다리는 중…`);
   else if (token) setTelegramStatus(`연결됐어요. @${bot} ↔ ${owner}`, 'ok-text');
   else setTelegramStatus('');
@@ -332,7 +334,9 @@ $('#telegram-disconnect').addEventListener('click', async () => {
 for (const [id, name] of [['#telegram-alerts', 'alerts'], ['#telegram-brief', 'morningBrief'], ['#telegram-weekly', 'weekly'], ['#telegram-workers', 'workers']]) {
   $(id).addEventListener('change', async (e) => {
     const { checked } = e.target;
-    await update('settings', (s) => ({ ...s, telegram: { ...s.telegram, [name]: checked } }));
+    // Workers 연동을 켜면 저장된 텔레그램 오류(다른 프로그램이 봇을 읽는 중 등)도 지운다.
+    const clear = name === 'workers' && checked ? { error: '' } : {};
+    await update('settings', (s) => ({ ...s, telegram: { ...s.telegram, [name]: checked, ...clear } }));
     flashSaved();
   });
 }
