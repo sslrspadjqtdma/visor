@@ -1,5 +1,7 @@
 // F25 떠 있는 창·사이드 패널의 세션: 접었다 펴는 작은 목록과 [+ 세션에 추가].
 import { initSessionCards } from './session-cards.js';
+import { initGroupSave } from './group-save.js';
+import { initRecentClosed } from './recent-closed.js';
 import { save } from './session-view.js';
 import { get, onChange, update } from './storage.js';
 import { currentTab, listSessions } from './sessions.js';
@@ -80,7 +82,15 @@ async function initFold(box) {
 export function initPanelSessions() {
   const box = document.querySelector('#sessions');
   initFold(box).catch(console.error);
-  add.addEventListener('click', () => toggle(form.hidden));
+  // 고르는 목록은 하나만 열어 둔다.
+  const group = box.querySelector('.group-save');
+  const closeGroups = initGroupSave(group, box.querySelector('.group-pick'), say);
+  group.addEventListener('click', () => toggle(false));
+  add.addEventListener('click', () => {
+    closeGroups();
+    toggle(form.hidden);
+  });
+  initRecentClosed(document.querySelector('.recent-closed ul')).catch(console.error);
   form.addEventListener('submit', submit);
   form.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || e.isComposing) return;

@@ -54,15 +54,17 @@
     <section id="sessions" class="panel" aria-labelledby="sessions-title">
       <div class="panel-head">
         <h2 id="sessions-title"><button id="session-toggle" type="button" aria-expanded="false" aria-controls="session-list">SESSIONS <small></small></button></h2>
+        <button type="button" class="group-save" aria-expanded="false" title="열려 있는 탭 그룹을 세션으로 저장">그룹을 세션으로</button>
         <button id="session-add" type="button" aria-expanded="false">+ 세션에 추가</button>
       </div>
       <form id="session-form" autocomplete="off" hidden>
-        <ul id="session-pick" aria-label="담을 세션"></ul>
+        <ul id="session-pick" class="session-pick" aria-label="담을 세션"></ul>
         <div id="session-new" class="form-row" hidden>
           <input name="session" class="grow" maxlength="40" placeholder="세션 이름 (비우면 날짜)" aria-label="세션 이름" />
           <button type="submit">담기</button>
         </div>
       </form>
+      <ul class="session-pick group-pick" aria-label="저장할 탭 그룹" hidden></ul>
       <p id="session-status" class="hint" role="status" hidden></p>
       <ul id="session-list" class="session-cards" hidden></ul>
     </section>
@@ -75,6 +77,11 @@
       </div>
       <p id="drop-hint" class="error-text" hidden></p>
       <div id="summary-body"></div>
+    </section>
+
+    <section class="panel recent-closed" aria-labelledby="closed-title">
+      <h2 id="closed-title">최근 닫은 탭·창</h2>
+      <ul></ul>
     </section>
   </body>
 </html>

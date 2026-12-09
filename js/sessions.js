@@ -1,4 +1,6 @@
 // F25 탭 세션: 지금 보는 탭을 찾고, 세션을 새 창에서 다시 연다. 저장은 session-folder.js가 한다. (화면은 session-view.js)
+import { addTabs, listSessions } from './session-folder.js';
+import { get, update } from './storage.js';
 import { dateKey, timeKey } from './utils.js';
 import { recentTabs } from './tab-history.js';
 
@@ -39,7 +41,53 @@ export async function currentTab() {
   return tab && { title: tab.title || tab.url, url: tab.url };
 }
 
-export async function openSession({ tabs }) {
+// ── 탭 그룹 ──
+
+const COLORS = ['blue', 'green', 'purple', 'orange', 'cyan', 'pink', 'yellow', 'red'];
+
+// 처음 열 때 덜 쓴 색을 골라 기억한다. 지운 세션의 색은 버린다.
+async function colorOf(id) {
+  const saved = (await get('sessionColors'))[id];
+  if (saved) return saved;
+  const ids = new Set((await listSessions()).map((s) => s.id));
+  const next = await update('sessionColors', (colors) => {
+    const kept = Object.fromEntries(Object.entries(colors).filter(([key]) => ids.has(key)));
+    const uses = (color) => Object.values(kept).filter((c) => c === color).length;
+    return { ...kept, [id]: kept[id] ?? COLORS.toSorted((a, b) => uses(a) - uses(b))[0] };
+  });
+  return next[id];
+}
+
+// 새 창에서 열고 세션 이름의 탭 그룹으로 묶는다. 빈 세션이면 열지 않는다.
+export async function openSession({ id, name, tabs }) {
   const url = tabs.map((t) => t.url).filter(isWeb);
-  if (url.length) await chrome.windows.create({ url, focused: true }); // 빈 세션이면 열지 않는다
+  if (!url.length) return;
+  const { id: windowId } = await chrome.windows.create({ url, focused: true });
+  try {
+    const tabIds = (await chrome.tabs.query({ windowId })).map((t) => t.id);
+    const groupId = await chrome.tabs.group({ tabIds, createProperties: { windowId } });
+    await chrome.tabGroups.update(groupId, { title: name, color: await colorOf(id) });
+  } catch (e) {
+    console.warn('탭 그룹:', e.message); // 탭은 열렸으므로 그대로 둔다
+  }
+}
+
+// 열려 있는 탭 그룹 [{ name, color, tabs: [{ title, url }] }]. 지금 창의 그룹부터. 시크릿 창은 뺀다.
+export async function listGroups() {
+  const [groups, { id: here }] = await Promise.all([chrome.tabGroups.query({}), chrome.windows.getCurrent()]);
+  const read = async ({ id, title, color, windowId }) => {
+    const tabs = (await chrome.tabs.query({ windowId })).filter((t) => t.groupId === id && !t.incognito && isWeb(t.url));
+    return { name: title?.replace(/\s+/g, ' ').trim() ?? '', color, windowId, tabs: tabs.map((t) => ({ title: t.title || t.url, url: t.url })) };
+  };
+  const found = (await Promise.all(groups.map(read))).filter((g) => g.tabs.length);
+  return found
+    .sort((a, b) => (b.windowId === here) - (a.windowId === here))
+    .map((g) => ({ ...g, name: g.name || `그룹 ${timeLabel(Date.now())}` }));
+}
+
+// 그룹의 탭을 같은 이름의 세션에 담고 색도 기억한다. → { name, count, added }
+export async function saveGroup({ name, color, tabs }) {
+  const result = await addTabs(name, tabs);
+  await update('sessionColors', (colors) => ({ ...colors, [result.id]: color }));
+  return result;
 }

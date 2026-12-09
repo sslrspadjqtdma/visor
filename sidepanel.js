@@ -38,7 +38,7 @@ function closePanel() {
 function closeByEsc(e) {
   if (e.key !== 'Escape' || e.isComposing) return;
   if (document.querySelector('dialog[open], #response:not([hidden]), #list-popup:not([hidden])')) return;
-  if (e.target.closest?.('.session-rename, #session-form')) return; // 이름 쓰기만 그만둔다
+  if (e.target.closest?.('.session-rename, #session-form, .group-pick')) return; // 이름 쓰기나 고르기만 그만둔다
   closePanel();
 }
 

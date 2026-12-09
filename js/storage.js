@@ -10,6 +10,7 @@ const DEFAULTS = {
   vitals: { gemini: null, calls: {}, rates: {} }, // 시스템 바이탈: Gemini 상태, 날짜별 AI 호출 수·할 일 완료율
   feedCache: { feeds: {}, note: null }, // 최근에 받은 RSS { 주소: { at, items } }와 AI 정리
   sessionFolder: '', // 세션을 담는 북마크 폴더의 ID(F25)
+  sessionColors: {}, // 세션을 열 때 쓰는 탭 그룹 색(F25) { 북마크 폴더 ID: 색 }
   sessionsMoved: false, // 예전 세션을 북마크로 옮겼는지
   sessions: [], // 북마크로 옮기기 전의 탭 세션. 더 쓰지 않는다 [{ name, at: 저장 시각(ms), tabs: [{ title, url }] }]
   prices: [], // 가격 기록(F30). 최근에 본 상품 200개. 모양은 price.js

@@ -124,7 +124,8 @@
   font-size: 12px;
 }
 
-#session-add {
+#session-add,
+.group-save {
   padding: 2px 10px;
   color: var(--cyan);
   font: 13px var(--font);
@@ -135,6 +136,7 @@
 }
 
 #session-toggle {
+  white-space: nowrap;
   padding: 0;
   border: 0;
   background: none;
@@ -152,7 +154,7 @@
   content: '▾ ';
 }
 
-#session-pick {
+.session-pick {
   max-height: 30vh;
   border: 1px solid var(--line);
   border-radius: 4px;
@@ -161,10 +163,10 @@
   scrollbar-width: thin;
 }
 
-#session-pick button {
+.session-pick button {
   display: flex;
   gap: 8px;
-  justify-content: space-between;
+  align-items: center;
   width: 100%;
   padding: 6px 10px;
   border-color: transparent;
@@ -172,17 +174,18 @@
   text-align: left;
 }
 
-#session-pick button:is(:hover, :focus-visible) {
+.session-pick button:is(:hover, :focus-visible) {
   border-color: var(--cyan);
 }
 
-#session-pick span {
+.session-pick span {
+  flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-#session-pick small {
+.session-pick small {
   flex: none;
 }
 
@@ -207,4 +210,88 @@
   margin-top: 6px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.side .session-pick {
+  flex: none;
+}
+
+.mini :is(#session-add, .group-save) {
+  padding: 2px 7px;
+  font-size: 12px;
+}
+
+.mini .group-pick {
+  margin-top: 8px;
+}
+
+#sessions .panel-head {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+#sessions-title {
+  flex: 1;
+}
+
+.group-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #9aa0a6;
+}
+
+.group-dot[data-color='blue'] { background: #8ab4f8; }
+.group-dot[data-color='red'] { background: #f28b82; }
+.group-dot[data-color='yellow'] { background: #fdd663; }
+.group-dot[data-color='green'] { background: #81c995; }
+.group-dot[data-color='pink'] { background: #ff8bcb; }
+.group-dot[data-color='purple'] { background: #c58af9; }
+.group-dot[data-color='cyan'] { background: #78d9ec; }
+.group-dot[data-color='orange'] { background: #fcad70; }
+
+/* 최근 닫은 탭·창 (js/recent-closed.js) */
+.side .recent-closed {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.recent-closed h3 {
+  color: var(--cyan);
+  font-size: 14px;
+}
+
+.recent-closed ul {
+  max-height: 180px;
+  margin-top: 6px;
+  list-style: none;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.recent-closed button {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  padding: 4px 8px;
+  border-color: transparent;
+  background: none;
+  text-align: left;
+}
+
+.recent-closed button:hover {
+  border-color: var(--cyan);
+}
+
+.recent-closed span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recent-closed :is(img, small) {
+  flex: none;
 }

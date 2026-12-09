@@ -1,6 +1,8 @@
 // F32 3D 회전 화면: 앞(HUD) → 오른쪽(단어장) → 뒤(세션) → 왼쪽(메모장) → 앞으로 이어지는 네 면을 돌려 본다. 모양은 css/cube.css에 있다.
 // 멈춰 있을 때는 변형을 모두 떼어 지금 면만 평평하게 보여 주고, 도는 동안에만 정육면체를 만든다.
 import { initMemoFace } from './memo-face.js';
+import { initGroupSave } from './group-save.js';
+import { initRecentClosed } from './recent-closed.js';
 import { initSessionCards } from './session-cards.js';
 import { initWordFace } from './word-face.js';
 
@@ -213,8 +215,19 @@ function onDeckKey(e) {
 // 처음 돌릴 때 한 번만 읽는다.
 function sessionFace() {
   const face = document.querySelector('#session-face');
+  const note = face.querySelector('.session-note');
+  const say = (message, error = false) => {
+    note.textContent = message;
+    note.className = `session-note ${error ? 'error-text' : 'hint'}`;
+    note.hidden = !message;
+  };
+  const init = () => {
+    initGroupSave(face.querySelector('.group-save'), face.querySelector('.group-pick'), say);
+    initRecentClosed(face.querySelector('.recent-closed ul')).catch(console.error);
+    return initSessionCards(face.querySelector('.session-cards'), face.querySelector('h2 small'));
+  };
   let ready = null;
-  return () => (ready ??= initSessionCards(face.querySelector('ul'), face.querySelector('h2 small')));
+  return () => (ready ??= init());
 }
 
 export function initCube() {

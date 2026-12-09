@@ -19,6 +19,19 @@ const locked = (run) => navigator.locks.request('visor:session-bookmarks', run);
 
 // ── 폴더 찾기 ──
 
+// 같은 페이지를 두 번 담지 않게 주소를 정리한다: 추적 매개변수와 끝의 #, / 를 뺀다. #뒤의 글은 화면을 정하는 사이트가 있어 남긴다.
+const TRACKING = /^(?:utm_\w+|fbclid|gclid|dclid|gbraid|wbraid|msclkid|igshid|mc_cid|mc_eid|yclid|n_media|n_query|n_rank|n_ad_group|n_ad|n_keyword_id|n_keyword|n_campaign_type|NaPm)$/i;
+
+export function cleanUrl(href) {
+  if (!URL.canParse(href)) return href;
+  const url = new URL(href);
+  const extra = [...url.searchParams.keys()].filter((key) => TRACKING.test(key));
+  for (const key of extra) url.searchParams.delete(key);
+  if (!url.hash) url.hash = '';
+  if (!url.search && !url.hash) url.pathname = url.pathname.replace(/\/+$/, '');
+  return url.href;
+}
+
 // '기타 북마크'. 로그인한 크롬에는 둘(동기화용·이 PC용)일 수 있어 동기화되는 것을 앞에 둔다.
 async function otherFolders() {
   const [root] = await api.getTree();
@@ -94,18 +107,19 @@ async function add(wanted, tabs, pickedId) {
   const sessions = await read(folder);
   const old = sessions.find((s) => s.id === pickedId) ?? sessions.find((s) => sameName(s.name, wanted));
   const { id, name } = old ?? { id: (await api.create({ parentId: folder, title: wanted })).id, name: wanted };
-  const urls = new Set(old?.tabs.map((t) => t.url));
+  const urls = new Set(old?.tabs.map((t) => cleanUrl(t.url)));
   const before = urls.size;
-  for (const { title, url } of tabs) {
+  for (const { title, url: raw } of tabs) {
+    const url = cleanUrl(raw);
     if (!isWeb(url) || urls.has(url)) continue;
     await api.create({ parentId: id, title, url });
     urls.add(url);
   }
-  return { name, count: (old?.tabs.length ?? 0) + urls.size - before, added: urls.size > before };
+  return { id, name, count: (old?.tabs.length ?? 0) + urls.size - before, added: urls.size > before };
 }
 
 // 같은 이름의 세션이 있으면 뒤에 더하고, 없으면 새로 만든다. 이미 있는 주소면 더하지 않는다.
-// 'VISOR 세션' 폴더가 없으면 새로 만든다. → { name, count: 탭 수, added }
+// 'VISOR 세션' 폴더가 없으면 새로 만든다. → { id, name, count: 탭 수, added }
 // 목록에서 고른 세션이면 pickedId(폴더 ID)로 찾는다. 이름이 같은 세션이 여럿일 수 있다.
 export const addTabs = (wanted, tabs, pickedId) => locked(() => add(wanted, tabs, pickedId));
 

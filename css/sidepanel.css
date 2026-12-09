@@ -82,6 +82,10 @@ html:has(> .mini) {
   :root:not([data-holo='off'], .back) .mini > section:nth-of-type(5) {
     animation-delay: 0.55s;
   }
+
+  :root:not([data-holo='off'], .back) .mini > section:nth-of-type(6) {
+    animation-delay: 0.65s;
+  }
 }
 
 .mini .panel {
