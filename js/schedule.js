@@ -5,15 +5,20 @@ import { el, dateKey, seoulTime } from './utils.js';
 
 const IMMINENT_MS = 10 * 60 * 1000;
 const NOTICE_MS = 5000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const UPCOMING_DAYS = 7;
+const UPCOMING_MAX = 5; // 펼치기 전에 보여 줄 개수
 
 // ── 계산 (화면과 무관) ──────────────────────────────
 
 function groupItems(items, now) {
   const today = dateKey(now);
+  const until = dateKey(new Date(now.getTime() + UPCOMING_DAYS * DAY_MS));
   const timed = items.filter((i) => i.time).sort(byWhen);
   return {
     today: timed.filter((i) => i.date === today),
-    later: timed.filter((i) => i.date > today),
+    upcoming: timed.filter((i) => i.date > today && i.date <= until),
+    later: timed.filter((i) => i.date > until),
     todo: items.filter((i) => !i.time).sort((a, b) => a.done - b.done || byWhen(a, b)),
     past: timed.filter((i) => i.date < today).reverse(),
   };
@@ -34,12 +39,17 @@ const notice = el('p', { className: 'hint', hidden: true });
 notice.setAttribute('role', 'status');
 let noticeTimer;
 let items = [];
-let todayOnly = false; // 사이드 패널: 오늘 일정과 할 일만 보여 준다
+let hidePast = false; // 미니 HUD: 지난 일정을 보여 주지 않는다
 let pastOpen = false;
+let laterOpen = false;
+let upcomingOpen = false; // UPCOMING을 모두 펼쳤는지
 let today = dateKey();
 let lastState = '';
 
 const shortDate = (date) => `${Number(date.slice(5, 7))}/${Number(date.slice(8))}`;
+
+// 12월 10일 (목)
+const dayFormat = new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric', weekday: 'short', timeZone: 'Asia/Seoul' });
 
 function whenLabel(item) {
   const day = item.date === today ? '' : shortDate(item.date);
@@ -61,7 +71,7 @@ function failed(e) {
   say('저장하지 못했어요. 새로고침하고 다시 시도하세요.');
 }
 
-function row(item, now) {
+function row(item, now, when = whenLabel(item)) {
   const check = el('input', {
     type: 'checkbox',
     id: `check-${item.id}`,
@@ -85,7 +95,7 @@ function row(item, now) {
       'label',
       {},
       check,
-      el('span', { className: 'when', textContent: whenLabel(item) }),
+      el('span', { className: 'when', textContent: when }),
       el('span', { className: 'title', textContent: item.title }),
     ),
     remove,
@@ -94,6 +104,32 @@ function row(item, now) {
 
 function section(title, list, now) {
   return el('section', {}, el('h3', { textContent: title }), el('ul', {}, ...list.map((i) => row(i, now))));
+}
+
+// 내일부터 7일 안의 일정을 날짜별로 묶는다.
+function upcomingSection(list, now) {
+  const shown = upcomingOpen ? list : list.slice(0, UPCOMING_MAX);
+  const days = [...new Set(shown.map((i) => i.date))].flatMap((date) => [
+    el('h4', { textContent: dayFormat.format(seoulTime(date)) }),
+    el('ul', {}, ...shown.filter((i) => i.date === date).map((i) => row(i, now, i.time))),
+  ]);
+  const toggle = el('button', {
+    type: 'button',
+    id: 'upcoming-more',
+    textContent: upcomingOpen ? '접기' : `+${list.length - UPCOMING_MAX}개 더`,
+    'aria-expanded': upcomingOpen,
+    onclick: () => {
+      upcomingOpen = !upcomingOpen;
+      render();
+    },
+  });
+  return el('section', {}, el('h3', { textContent: 'UPCOMING' }), ...days, ...(list.length > UPCOMING_MAX ? [toggle] : []));
+}
+
+// 접어 두는 목록
+function folded(title, list, now, open, onOpen) {
+  const rows = el('ul', {}, ...list.map((i) => row(i, now)));
+  return el('details', { open, ontoggle: (e) => onOpen(e.target.open) }, el('summary', { textContent: `${title} ${list.length}` }), rows);
 }
 
 // 시간이 흘러 화면이 달라져야 하는지 비교하는 값
@@ -107,26 +143,15 @@ function render() {
   const focusedId = feed.contains(document.activeElement) ? document.activeElement.id : '';
 
   const groups = groupItems(items, now);
-  const parts = [];
-  if (groups.today.length) parts.push(section('오늘', groups.today, now));
-  if (groups.later.length && !todayOnly) parts.push(section('이후', groups.later, now));
-  if (groups.todo.length) parts.push(section('할 일', groups.todo, now));
-  if (groups.past.length && !todayOnly) {
-    parts.push(
-      el(
-        'details',
-        { open: pastOpen, ontoggle: (e) => (pastOpen = e.target.open) },
-        el('summary', { textContent: `지난 일정 ${groups.past.length}` }),
-        el('ul', {}, ...groups.past.map((i) => row(i, now))),
-      ),
-    );
-  }
-  if (!parts.length) {
-    parts.push(el('p', { className: 'empty', textContent: `${todayOnly ? '오늘 ' : ''}일정이 없습니다. 아래에서 추가하세요.` }));
-  }
-  if (groups.later.length && todayOnly) {
-    parts.push(el('p', { className: 'hint', textContent: `이후 일정 ${groups.later.length}개는 새 탭에서 볼 수 있어요.` }));
-  }
+  const isEmpty = !groups.today.length && !groups.upcoming.length && !groups.later.length && !groups.todo.length;
+  const todo = groups.todo.length ? [section('할 일', groups.todo, now)] : [];
+  const upcoming = groups.upcoming.length ? [upcomingSection(groups.upcoming, now)] : [];
+  const parts = groups.today.length
+    ? [section('오늘', groups.today, now), ...todo, ...upcoming]
+    : [...upcoming, ...todo]; // 오늘 일정이 없으면 다가오는 일정을 위로
+  if (isEmpty) parts.push(el('p', { className: 'empty', textContent: '일정이 없습니다. 아래에서 추가하세요.' }));
+  if (groups.later.length) parts.push(folded('그 이후', groups.later, now, laterOpen, (open) => (laterOpen = open)));
+  if (groups.past.length && !hidePast) parts.push(folded('지난 일정', groups.past, now, pastOpen, (open) => (pastOpen = open)));
   feed.replaceChildren(...parts);
   if (focusedId) document.getElementById(focusedId)?.focus();
 }
@@ -168,7 +193,7 @@ async function submit(e) {
 }
 
 export async function initSchedule(options = {}) {
-  todayOnly = Boolean(options.todayOnly);
+  hidePast = Boolean(options.hidePast);
   form.elements.date.value = today;
   form.after(notice);
   form.addEventListener('submit', submit);

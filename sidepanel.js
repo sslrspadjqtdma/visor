@@ -61,7 +61,7 @@ async function init() {
   initVoiceStatus();
   initResponse();
   initSearch({ aiOnly: true });
-  initSchedule({ todayOnly: true });
+  initSchedule({ hidePast: true });
   initVaultFeed({ recent: 3 });
   initPanelSessions();
   initPanelSummary(isFloat ? (await chrome.tabs.getCurrent()).id : null);
