@@ -5,11 +5,8 @@ import { el } from './utils.js';
 
 // ── 숫자 보여 주기 ──
 
-function fmt(value) {
-  const v = Number(value.toPrecision(12)); // 0.1+0.2 같은 부동소수 찌꺼기를 지운다
-  const digits = Math.abs(v) < 1 && v !== 0 ? { maximumSignificantDigits: 6 } : { maximumFractionDigits: 4 };
-  return new Intl.NumberFormat('ko-KR', digits).format(v);
-}
+// 소수 둘째 자리까지 반올림, 정수면 소수 없이
+const fmt = (value) => new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 2 }).format(Number(value.toPrecision(12)));
 
 // 질문 끝에 붙는 말. 단위·식을 뺀 나머지가 이것뿐이어야 계산으로 본다.
 const FILLERS = [
