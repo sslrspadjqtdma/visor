@@ -1,0 +1,27 @@
+# F41 Workers 허브. 비밀값(GEMINI_KEY, TELEGRAM_TOKEN, API_TOKEN, CHAT_ID)은 여기에 적지 않고 `wrangler secret put`으로만 넣는다.
+name = "visor-worker"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+# 스킬 설명·지시문은 확장프로그램의 skills/*/SKILL.md를 그대로 글자로 불러 쓴다.
+[[rules]]
+type = "Text"
+globs = ["**/*.md"]
+fallthrough = true
+
+# 매분: 일정 10분 전·정시 텔레그램 알림
+[triggers]
+crons = ["* * * * *"]
+
+[vars]
+CALL_NAME = "보스"
+REMIND_BEFORE = "10"      # 미리 알림(분). 0이면 정시만
+WEATHER_PLACE = "서울"
+WEATHER_LAT = "37.5665"
+WEATHER_LON = "126.978"
+
+# `wrangler d1 create visor`가 알려 준 database_id로 바꾼다(비밀값 아님).
+[[d1_databases]]
+binding = "DB"
+database_name = "visor"
+database_id = "00000000-0000-0000-0000-000000000000"

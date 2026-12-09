@@ -1,0 +1,14 @@
+{
+  "name": "visor-worker",
+  "private": true,
+  "type": "module",
+  "description": "VISOR 3차 F41 Workers 허브",
+  "scripts": {
+    "dev": "wrangler dev --test-scheduled",
+    "deploy": "wrangler deploy",
+    "db:init": "wrangler d1 execute visor --remote --file=schema.sql"
+  },
+  "devDependencies": {
+    "wrangler": "^4"
+  }
+}

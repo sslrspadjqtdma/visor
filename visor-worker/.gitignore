@@ -1,0 +1,6 @@
+# 비밀값: 로컬 개발용 비밀은 .dev.vars, 배포용은 wrangler secret에만 둔다.
+.dev.vars*
+.env*
+.wrangler/
+node_modules/
+dist/
