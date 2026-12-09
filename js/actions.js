@@ -1,7 +1,8 @@
 // 라우터가 고른 스킬을 실행하고, 결과를 피드 추가 같은 동작으로 옮긴다.
 import { pickSkill, runSkill } from './router.js';
 import { addSchedules, guessLine, answerQuestion, searchVault, tellWeather } from './skills.js';
-import { WIKI_NOTICE, askWiki } from './wiki.js';
+import { WIKI_NOTICE, askWiki, pickPage } from './wiki.js';
+import { TYPE_LABELS, lastCapture, scanImage } from './scan.js';
 import { itemLabel, recall } from './recall.js';
 import { openList } from './list-popup.js';
 import { readFx, tellFx } from './fx.js';
@@ -108,9 +109,13 @@ async function wiki(text, signal, args) {
   const found = await askWiki(text, signal, args);
   if (!found) return ask(text, signal);
   const answer = found.lines.join('\n');
-  const link = el('a', { href: found.url, target: '_blank', rel: 'noopener noreferrer', textContent: found.title });
-  const source = el('div', { className: 'answer-source hint' }, `${WIKI_NOTICE} · `, link);
-  return { message: el('div', {}, el('div', { textContent: answer }), source), speech: answer };
+  return { message: el('div', {}, el('div', { textContent: answer }), wikiSource(found)), speech: answer };
+}
+
+// 위키백과 출처 줄: 'CC BY-SA · 문서 링크'
+function wikiSource({ url, title }) {
+  const link = el('a', { href: url, target: '_blank', rel: 'noopener noreferrer', textContent: title });
+  return el('div', { className: 'answer-source hint' }, `${WIKI_NOTICE} · `, link);
 }
 
 // AI 이용을 막은 사이트면 이유를, 아니면 ''을 돌려준다.
@@ -118,6 +123,40 @@ async function banReason(url) {
   const res = await chrome.runtime.sendMessage({ type: 'aiBanReason', url });
   if (!res?.ok) throw new Error('AI 이용 금지 여부를 확인하지 못함');
   return res.data;
+}
+
+const WIKI_SENTENCES = 3;
+const firstSentences = (text) => text.split(/(?<=[.!?。])\s+/).slice(0, WIKI_SENTENCES).join(' ');
+
+// F36 마지막 캡처를 스캔한다. Gemini는 그림 1회만 쓰고, 상품이면 가격 비교 카드, 그 밖이면 위키백과 요약을 붙인다.
+async function scan(text, signal) {
+  const shot = await lastCapture();
+  if (!shot) return { message: '먼저 스샷을 찍어 주세요. 미니 HUD에 "스샷"이라고 하면 찍히고, 10분 안에 스캔할 수 있어요.', error: true };
+  const reason = await banReason(shot.url);
+  if (reason) return { message: `AI 이용을 막은 사이트에서 찍은 캡처라 스캔하지 않아요. (${reason})`, error: true };
+
+  const found = await scanImage(text, shot, signal);
+  signal.throwIfAborted();
+  const label = TYPE_LABELS[found.type];
+  const shown = found.name || found.nameEn;
+  const both = found.name && found.nameEn && found.name !== found.nameEn ? `${found.name} (${found.nameEn})` : shown;
+  const head = found.unknown ? '누구인지 알 수 없어요.' : shown ? `${label}: ${both}` : `${label} · 이름을 알 수 없어요.`;
+  const lines = [head, ...(!found.unknown && shown && !found.sure ? ['확실하지 않아요.'] : []), found.summary].filter(Boolean);
+  const view = el('div', {}, el('div', { textContent: lines.join('\n') }));
+  const result = { title: `스캔: ${shown || label}`, message: view, speech: lines.join('\n') };
+
+  if (found.type === 'product' && shown) {
+    const card = await queryCard(shown, found.category);
+    signal.throwIfAborted();
+    await showCardHere(card);
+    view.append(el('div', { className: 'answer-source hint', textContent: '가격 비교 카드를 띄웠어요.' }));
+    return { ...result, action: { actionLabel: '카드 다시 보기', onClick: () => showCardHere(card) } };
+  }
+  if (found.unknown || !shown) return result;
+  const page = await pickPage(found.name || found.nameEn, found.nameEn, signal);
+  signal.throwIfAborted();
+  if (page) view.append(el('div', { className: 'answer-source', textContent: `위키백과: ${firstSentences(page.extract)}` }), wikiSource(page));
+  return result;
 }
 
 // F33 내 기록으로 답한다. 근거를 누르면 문서·메모는 카드로, 단어·세션은 저장 목록 팝업으로 연다.
@@ -294,6 +333,7 @@ const ACTIONS = {
   price,
   memo: (text, signal, args) => runMemo(text, args),
   mute, // F35
+  scan, // F36 라우터가 고르지 않는다. "스캔"이 들어가면 search.js가 바로 부른다
   brief: routine('brief'),
   plan: routine('plan'),
   close: routine('close'),

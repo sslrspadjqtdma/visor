@@ -135,8 +135,8 @@ async function tracked(key, options) {
 }
 
 // 지시문(system)과 입력(text)을 보내고 답변 글자를 받는다. json이면 파싱한 값을 돌려준다. temperature가 0이면 같은 입력에 되도록 같은 답을 한다.
-// video: 함께 볼 유튜브 주소. 한도를 아끼려고 낮은 해상도로 보낸다.
-export async function generate({ system, text, signal, json = false, temperature, video = '', timeoutMs }) {
+// video: 함께 볼 유튜브 주소. 한도를 아끼려고 낮은 해상도로 보낸다. image: 함께 볼 그림 { mimeType, data(base64) }
+export async function generate({ system, text, signal, json = false, temperature, video = '', image = null, timeoutMs }) {
   const { geminiKey } = await get('settings');
   const data = await tracked(geminiKey, {
     signal,
@@ -144,7 +144,7 @@ export async function generate({ system, text, signal, json = false, temperature
     timeoutMs,
     body: {
       systemInstruction: { parts: [{ text: system }] },
-      contents: [{ role: 'user', parts: [...(video ? [{ file_data: { file_uri: video } }] : []), { text }] }],
+      contents: [{ role: 'user', parts: [...(video ? [{ file_data: { file_uri: video } }] : []), ...(image ? [{ inline_data: { mime_type: image.mimeType, data: image.data } }] : []), { text }] }],
       generationConfig: { ...(json && { responseMimeType: 'application/json' }), ...(temperature !== undefined && { temperature }), ...(video && { mediaResolution: 'MEDIA_RESOLUTION_LOW' }) },
     },
   });

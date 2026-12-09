@@ -4,6 +4,7 @@ import { showResponse, hideResponse } from './response.js';
 import { runCommand, runAction } from './actions.js';
 import { searchWeb } from './sites.js';
 import { isMemo } from './memo.js';
+import { isScan } from './scan.js';
 import { closeList, initList, openList } from './list-popup.js';
 import { listKind } from './list-kind.js';
 import { saveDoc } from './vault.js';
@@ -201,13 +202,15 @@ async function submit(e) {
 
   if (mode === 'GOOGLE') return searchWeb(query);
 
-  if (aiOnly && isCapture(query)) {
+  // F36 "스캔"이 들어가면 라우터 없이 마지막 캡처를 스캔한다. "캡처한 거 스캔"도 스캔이다.
+  const scan = isScan(query);
+  if (aiOnly && isCapture(query) && !scan) {
     input.select();
     return capture();
   }
 
   // 종류만 말한 저장 목록은 AI 없이 바로 연다.
-  const kind = !chosen || chosen === 'vault' ? listKind(query) : '';
+  const kind = !scan && (!chosen || chosen === 'vault') ? listKind(query) : '';
   if (kind) {
     unchoose();
     hideResponse(); // 실행 중인 AI 요청이 있으면 취소한다
@@ -215,7 +218,7 @@ async function submit(e) {
     return openList({ kind });
   }
 
-  const skill = isMemo(query) ? 'memo' : chosen; // '메모:'는 AI 없이 바로 저장한다
+  const skill = isMemo(query) ? 'memo' : scan ? 'scan' : chosen; // '메모:'는 AI 없이 바로 저장한다
   const { geminiKey } = await get('settings');
   if (!geminiKey && !isMemo(query)) return showKeyNotice();
   input.select(); // 바로 다음 질문을 칠 수 있게
