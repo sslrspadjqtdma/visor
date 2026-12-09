@@ -13,7 +13,8 @@ import { recordRate } from './js/vitals-data.js';
 import { initChangelog } from './js/changelog.js';
 import { DOWNLOAD_HANDLERS, initDownloadAlert } from './js/download-alert.js';
 import { initMailAlert, MAIL_HANDLERS } from './js/mail-alert.js';
-import { initWeekly } from './js/weekly-alarm.js';
+import { initRhythmAlarms, syncRhythmAlarms } from './js/rhythm-alarm.js';
+import { check as checkWeekly, initWeekly } from './js/weekly-alarm.js';
 import { initPrice, PRICE_HANDLERS } from './js/price-alert.js';
 import { initReminders } from './js/reminder-alarm.js';
 import { SPEECH_HANDLERS } from './js/speech.js';
@@ -116,7 +117,14 @@ async function syncAlarm({ telegram }) {
 }
 
 chrome.alarms.onAlarm.addListener((alarm) => alarm.name === ALARM && checkPhone());
-chrome.runtime.onStartup.addListener(() => {}); // 크롬을 켜면 깨어나 아래에서 알람을 확인한다
+
+// 하루 리듬·주간 리포트·텔레그램(아침 브리핑) 알람을 다시 맞춘다. 크롬을 켤 때, 설치·업데이트할 때, 새 탭을 열 때 부른다.
+async function syncRhythm() {
+  await Promise.all([syncRhythmAlarms(), checkWeekly(), get('settings').then(syncAlarm)]);
+}
+chrome.runtime.onStartup.addListener(syncRhythm);
+chrome.runtime.onStartup.addListener(() => chrome.storage.session.set({ autoBrief: true })); // 놓친 Morning Brief를 새 탭이 한 번 실행한다
+chrome.runtime.onInstalled.addListener(syncRhythm);
 chrome.runtime.onInstalled.addListener(refreshTabs);
 chrome.runtime.onInstalled.addListener(({ reason }) => reason === 'install' && updateSettings({ firstRun: true })); // 첫 실행 안내 (F17)
 onChange('settings', syncAlarm);
@@ -126,6 +134,7 @@ initReminders(); // 리마인더 (F22)
 initMailAlert(); // 새 메일 알림 (F27)
 initDownloadAlert(); // 다운로드 알림 (F28)
 initPrice(); // 가격 비교 (F30)
+initRhythmAlarms(); // 하루 리듬
 initWeekly(); // 주간 리포트 (F26)
 initTabHistory(); // 탭 세션 (F25)
 initChangelog(); // 변경 로그 (F4)
@@ -180,6 +189,9 @@ const HANDLERS = {
   ...PRICE_HANDLERS,
   ...FLOAT_HANDLERS,
   ...SPEECH_HANDLERS,
+  syncRhythm: async (message, sender) => {
+    if (isOwnPage(sender)) await syncRhythm();
+  },
   prepare,
   aiBanReason: ({ url }) => aiBanReason(url),
   summarize: summarizeAnywhere,

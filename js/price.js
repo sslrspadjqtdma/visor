@@ -8,7 +8,7 @@ import { clock } from './hud-alert.js';
 import { CATEGORIES, isCategory, matchCategory, OTHER } from './categories.js';
 import { comparePrices } from './price-match.js';
 import { getShops, handles, shopNamer } from './shops.js';
-import { dateKey } from './utils.js';
+import { dateKey, dateParts } from './utils.js';
 
 export const MAX_PRICES = 200;
 export const MAX_QUERY = 60;
@@ -50,7 +50,7 @@ export function readMoney(text) {
   return price <= 1e10 ? price : 0;
 }
 
-const monthDay = (at) => `${new Date(at).getMonth() + 1}/${new Date(at).getDate()}`;
+const monthDay = (at) => dateParts(new Date(at)).slice(1).join('/');
 
 function difference(now, before, currency) {
   if (now === before) return '변동 없음';
@@ -212,7 +212,8 @@ async function makeCard(parts, { heading = parts.query, lines = [] } = {}) {
 function seenDay(at) {
   const date = new Date(at);
   if (dateKey(date) === dateKey(new Date())) return '오늘';
-  return date.getFullYear() === new Date().getFullYear() ? monthDay(at) : `${date.getFullYear()}/${monthDay(at)}`;
+  const [year] = dateParts(date);
+  return year === dateParts()[0] ? monthDay(at) : `${year}/${monthDay(at)}`;
 }
 
 // 카드에 그릴 { title, rows: [{ shop, name, price, unit, day, best }] }. 견줄 것이 없으면 null

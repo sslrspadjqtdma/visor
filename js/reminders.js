@@ -3,7 +3,7 @@
 import { get, update } from './storage.js';
 import { runSkill } from './router.js';
 import { isDate, isTime } from './skills.js';
-import { dateKey } from './utils.js';
+import { dateKey, seoulTime, timeKey } from './utils.js';
 
 export const NO_REMINDERS = '예약된 알림이 없어요';
 const MAX = 50;
@@ -17,14 +17,13 @@ export async function listReminders() {
 export const cancelReminders = (ids) => update('reminders', (list) => list.filter((r) => !ids.includes(r.id)));
 
 // 오늘 17:00, 내일 09:00, 12월 10일 (목) 09:00
-const dayFormat = new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric', weekday: 'short' });
+const dayFormat = new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric', weekday: 'short', timeZone: 'Asia/Seoul' });
 export function whenLabel({ at }) {
   const d = new Date(at);
-  const tomorrow = new Date();
-  tomorrow.setDate(tomorrow.getDate() + 1);
+  const tomorrow = new Date(Date.now() + DAY_MS);
   const day = { [dateKey()]: '오늘', [dateKey(tomorrow)]: '내일' }[dateKey(d)] ?? dayFormat.format(d);
   const missed = at < Date.now() ? ' (울리지 못함)' : '';
-  return `${day} ${d.toTimeString().slice(0, 5)}${missed}`;
+  return `${day} ${timeKey(d)}${missed}`;
 }
 
 const line = (r) => `- ${whenLabel(r)} ${r.title}`;
@@ -33,16 +32,14 @@ const line = (r) => `- ${whenLabel(r)} ${r.title}`;
 export function timeOf({ minutes, date, time, exact }, now) {
   if (typeof minutes === 'number' && minutes > 0) return now.getTime() + Math.round(minutes * 60000);
   if (!isTime(time)) return 0;
-  const at = new Date(`${isDate(date) ? date : dateKey(now)}T${time}`);
+  const at = seoulTime(isDate(date) ? date : dateKey(now), time);
   if (at > now) return at.getTime();
   // 오후 1시에 "9시에 알려줘"라고 하면 오늘 밤 9시로 본다.
-  if (!exact && at.getHours() < 12 && dateKey(at) === dateKey(now)) {
-    const evening = new Date(at);
-    evening.setHours(at.getHours() + 12);
+  if (!exact && time < '12:00' && dateKey(at) === dateKey(now)) {
+    const evening = new Date(at.getTime() + DAY_MS / 2);
     if (evening > now) return evening.getTime();
   }
-  if (!date) at.setDate(at.getDate() + 1); // 오늘은 지났으니 내일
-  return at.getTime();
+  return at.getTime() + (date ? 0 : DAY_MS); // 오늘은 지났으니 내일
 }
 
 async function add(items, now) {

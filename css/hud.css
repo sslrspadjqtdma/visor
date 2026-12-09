@@ -801,6 +801,15 @@ h2,
   font-size: 12px;
 }
 
+.badge.done {
+  border: 1px solid var(--green);
+  border-radius: 4px;
+}
+
+.badge.done .hint {
+  color: var(--green);
+}
+
 /* 즐겨찾기 */
 #shortcut-count {
   color: var(--muted);

@@ -1,5 +1,6 @@
 // F22 리마인더 울리기 (서비스 워커): 저장한 알림마다 chrome.alarms를 걸고, 시간이 되면 크롬 알림·음성·폰으로 알린다.
 import { get, onChange, update } from './storage.js';
+import { timeKey } from './utils.js';
 import { speak } from './speech.js';
 import { sendToPhone } from './telegram.js';
 
@@ -47,7 +48,7 @@ const notify = ({ id, title, at }) =>
     type: 'basic',
     iconUrl: chrome.runtime.getURL('assets/icons/visor-128.png'),
     title,
-    message: `VISOR 알림 · ${new Date(at).toTimeString().slice(0, 5)}`,
+    message: `VISOR 알림 · ${timeKey(new Date(at))}`,
     priority: 2,
     requireInteraction: true, // 닫을 때까지 남겨 둔다
   });

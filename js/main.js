@@ -15,13 +15,15 @@ import { initGuide } from './guide.js';
 import { initVitals } from './vitals.js';
 import { el } from './utils.js';
 
+const timeZone = 'Asia/Seoul';
+
 const clock = document.querySelector('#clock');
 const dateLabel = document.querySelector('#date');
-const dateFormat = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'full' });
+const dateFormat = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'full', timeZone });
 
 function tickClock() {
   const now = new Date();
-  const chars = [...now.toLocaleTimeString('en-GB')];
+  const chars = [...now.toLocaleTimeString('en-GB', { timeZone })];
   clock.replaceChildren(...chars.map((c) => el('span', { className: c === ':' ? 'colon' : '', textContent: c })));
   dateLabel.textContent = dateFormat.format(now);
 }

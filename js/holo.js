@@ -101,7 +101,7 @@
     if (mode === 'short') return 'slide';
     try {
       const again = cachedBoot('bootAgain');
-      const today = new Date().toDateString();
+      const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' });
       if (mode === 'first') {
         const { [BOOT_KEY]: at } = await chrome.storage.session.get(BOOT_KEY);
         const played = again === 'day' ? localStorage.getItem(BOOT_DAY) === today : at && Date.now() - at < again * 60 * 1000;

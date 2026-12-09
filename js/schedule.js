@@ -1,7 +1,7 @@
 // F9 PRIORITY FEED: 시간이 있으면 일정, 없으면 할 일.
 import { get, onChange } from './storage.js';
 import { addItem, byWhen, removeItem, setDone } from './schedule-data.js';
-import { el, dateKey } from './utils.js';
+import { el, dateKey, seoulTime } from './utils.js';
 
 const IMMINENT_MS = 10 * 60 * 1000;
 
@@ -21,7 +21,7 @@ function groupItems(items, now) {
 // 시작 10분 전부터 시작 시각까지
 function isImminent(item, now) {
   if (!item.time || item.done) return false;
-  const left = new Date(`${item.date}T${item.time}`) - now;
+  const left = seoulTime(item.date, item.time) - now;
   return left >= 0 && left <= IMMINENT_MS;
 }
 

@@ -3,17 +3,19 @@
 import { runSkill } from './router.js';
 import { GeminiError } from './gemini.js';
 import { todayItems, moveItems } from './schedule-data.js';
+import { update } from './storage.js';
 import { listDocs, saveDoc } from './vault.js';
 import { countMemos } from './memo.js';
 import { weatherLine } from './weather.js';
 import { weekly } from './weekly.js';
-import { el, dateKey } from './utils.js';
+import { el, dateKey, dateParts } from './utils.js';
 
 const RECENT_DOCS = 3;
 const MAX_DOC = 1000; // 최근 결과물 하나에서 보낼 글자 수
 const ORDER = ['첫째', '둘째', '셋째'];
 
-const monthDay = (d) => `${d.getMonth() + 1}월 ${d.getDate()}일`;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const monthDay = (d) => `${dateParts(d)[1]}월 ${dateParts(d)[2]}일`;
 const line = ({ date, time, title }, today) =>
   `- ${[date === today ? '' : date, time].filter(Boolean).join(' ')} ${title}`.replace('-  ', '- ');
 
@@ -132,7 +134,7 @@ function moveForm(open, tomorrow) {
   const rows = boxes.map(({ item, box }) =>
     el('li', {}, el('label', {}, box, el('span', { textContent: [item.time, item.title].filter(Boolean).join(' ') }))),
   );
-  const label = `고른 일을 내일(${tomorrow.getMonth() + 1}/${tomorrow.getDate()})로 옮기기`;
+  const label = `고른 일을 내일(${dateParts(tomorrow).slice(1).join('/')})로 옮기기`;
   const button = el('button', { type: 'submit', textContent: label, disabled: true });
   const status = el('p', { className: 'error-text', hidden: true, textContent: '옮기지 못했어요. 다시 시도하세요.' });
   const form = el('form', {}, el('ul', {}, ...rows), button, status);
@@ -179,7 +181,7 @@ async function close(text, signal) {
     body: `## 완료\n${list(done)}\n\n## 미완료\n${list(open)}\n\n## 돌아보기\n${review}`,
   });
 
-  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  const tomorrow = new Date(now.getTime() + DAY_MS);
   return {
     title,
     file,
@@ -200,4 +202,11 @@ async function close(text, signal) {
   };
 }
 
-export const ROUTINES = { brief, plan, close, weekly };
+// 실행한 시각을 남겨 하루 리듬 배지가 '완료'로 바뀐다. 일정이 없어 저장한 문서가 없어도 실행한 것이다.
+const recorded = (name, routine) => async (text, signal) => {
+  const result = await routine(text, signal);
+  if (!signal.aborted) await update('rhythmRuns', (runs) => ({ ...runs, [name]: Date.now() }));
+  return result;
+};
+
+export const ROUTINES = { brief: recorded('brief', brief), plan: recorded('plan', plan), close: recorded('close', close), weekly };

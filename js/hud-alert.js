@@ -1,7 +1,9 @@
 // HUD 알림 카드 띄우기 (서비스 워커): 새 메일(F27)·다운로드(F28)·가격 비교(F30)가 함께 쓴다.
 // card: { key: 같은 것은 1장만, title, time, heading, lines, buttons: [{ label, type, data, keep: 눌러도 닫지 않음 }], select, note, seen, input, failed, sticky }. 모양은 content/mail-card.js에 있다.
 
-export const clock = () => new Date().toTimeString().slice(0, 5);
+import { timeKey } from './utils.js';
+
+export const clock = () => timeKey();
 
 // 방해 금지 시간인지. 22:00~07:00처럼 자정을 넘길 수 있다.
 export function isQuiet({ quietFrom, quietTo }, time) {

@@ -61,6 +61,8 @@ async function setSpeech(speech, key, autoRead, autoClose) {
   });
 }
 
+export const isResponseOpen = () => !card.hidden;
+
 // message는 글자나 DOM 요소. doneLabel이 있으면 버튼은 한 번만 눌리고, 끝나면 그 글자로 바뀐다.
 export function showResponse(
   message,

@@ -5,13 +5,13 @@ import { addItem } from './schedule-data.js';
 import { findDocs } from './vault.js';
 import { findWords } from './words.js';
 import { weatherContext, weatherLine } from './weather.js';
-import { dateKey } from './utils.js';
+import { dateKey, seoulTime } from './utils.js';
 
-const dayFormat = new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric', weekday: 'short' });
+const dayFormat = new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric', weekday: 'short', timeZone: 'Asia/Seoul' });
 
 // 2월 30일처럼 없는 날짜도 거른다.
 export function isDate(value) {
-  return /^\d{4}-\d{2}-\d{2}$/.test(value) && dateKey(new Date(`${value}T00:00`)) === value;
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) && dateKey(seoulTime(value)) === value;
 }
 
 export const isTime = (value) => /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
@@ -25,7 +25,7 @@ function readItem(raw) {
 }
 
 function describe({ title, date, time }) {
-  const day = dayFormat.format(new Date(`${date}T00:00`));
+  const day = dayFormat.format(seoulTime(date));
   return time ? `- ${day} ${time} ${title}` : `- 할 일: ${title} (${day})`;
 }
 

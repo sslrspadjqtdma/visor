@@ -1,7 +1,7 @@
 // F4 변경 로그: Vault 문서와 단어장, 일정·할 일의 저장·수정·삭제를 한 줄씩 덧붙인다. 지우거나 고치지 않는다.
 // 어느 화면에서 바꿔도 남도록 서비스 워커가 저장소의 변화를 보고 적는다.
 import { onChange, update } from './storage.js';
-import { dateKey } from './utils.js';
+import { dateKey, timeKey } from './utils.js';
 
 const oneLine = (text) => text.replace(/\s+/g, ' ').trim();
 
@@ -38,7 +38,7 @@ export function initChangelog() {
     onChange(key, (after, before) => {
       const now = new Date();
       const { list = (items) => items } = kind;
-      const lines = diff(kind, list(after), list(before)).map((line) => `${dateKey(now)} ${now.toTimeString().slice(0, 5)} ${oneLine(line)}`);
+      const lines = diff(kind, list(after), list(before)).map((line) => `${dateKey(now)} ${timeKey(now)} ${oneLine(line)}`);
       if (lines.length) update('changelog', (log) => [...log, ...lines]).catch((e) => console.error(e));
     });
   }

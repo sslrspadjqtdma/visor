@@ -3,13 +3,13 @@ import { get } from './storage.js';
 import { runSkill } from './router.js';
 import { byWhen } from './schedule-data.js';
 import { saveDoc } from './vault.js';
-import { el } from './utils.js';
+import { dateKey, el, timeKey } from './utils.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_LIST = 20; // 종류마다 Gemini에 보낼 일의 수
 
-// 서울은 늘 UTC+9다. ['2026-12-08', '14:30']
-export const seoul = (at) => new Date(at + 9 * 60 * 60 * 1000).toISOString().split(/[T.]/).map((s, i) => (i === 1 ? s.slice(0, 5) : s));
+// 서울 기준 ['2026-12-08', '14:30']
+export const seoul = (at) => [dateKey(new Date(at)), timeKey(new Date(at))];
 
 // 그 시각이 든 주의 월요일과 일요일
 export function weekOf(at) {

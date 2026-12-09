@@ -1,16 +1,12 @@
 // F3 Vault: 스킬 결과를 Markdown 문서로 저장한다. (화면은 vault-view.js)
 import { get, update } from './storage.js';
-import { dateKey, pickOut, putBack } from './utils.js';
+import { dateKey, pickOut, putBack, seoulIso } from './utils.js';
 
 const oneLine = (text, max) => text.replace(/\s+/g, ' ').trim().slice(0, max);
 
-// 2026-12-07T07:12:00+09:00
-function localIso(d) {
-  const pad = (n) => String(n).padStart(2, '0');
-  const offset = -d.getTimezoneOffset();
-  const zone = `${offset < 0 ? '-' : '+'}${pad(Math.floor(Math.abs(offset) / 60))}:${pad(Math.abs(offset) % 60)}`;
-  return `${dateKey(d)}T${d.toTimeString().slice(0, 8)}${zone}`;
-}
+// 하루에 하나만 두는 문서
+const DAILY = ['brief', 'plan', 'close', 'weekly'];
+const sameDay = (a, b) => dateKey(new Date(a.created)) === dateKey(new Date(b.created));
 
 // 같은 날 같은 스킬이면 -2, -3을 붙인다.
 function uniqueFile(list, base) {
@@ -28,14 +24,16 @@ const fileName = (text) => text.replace(/[\\/:*?"<>|#^[\]\s.]+/g, '-').slice(0, 
 export async function saveDoc({ daily = false, type, slug = type, name = '', title, summary, body, tags = [], source = '' }) {
   const now = new Date();
   const base = [dateKey(now), slug, fileName(name)].filter(Boolean).join('-');
+  const created = seoulIso(now);
+  const isOld = (doc) => daily && (doc.file === `${base}.md` || (doc.type === type && sameDay(doc, { created })));
   const list = await update('vault', (list) => [
-    ...list.filter((doc) => !daily || doc.file !== `${base}.md`),
+    ...list.filter((doc) => !isOld(doc)),
     {
       file: daily ? `${base}.md` : uniqueFile(list, base),
       title: oneLine(title, 80),
       type,
       tags: [type, ...tags],
-      created: localIso(now),
+      created,
       summary: oneLine(summary, 80),
       ...(source && { source }),
       body,
@@ -57,10 +55,11 @@ export async function deleteDocs(docs) {
 }
 
 // 그사이 같은 이름으로 새로 저장한 문서가 있으면 이름에 번호를 붙여 되돌린다.
+// 하루에 하나만 두는 문서를 그사이 다시 만들었으면 새것만 남긴다.
 export function restoreDocs(removed) {
   return update('vault', (list) => {
     const back = removed
-      .filter(({ item }) => !list.some((doc) => sameDoc(doc, item)))
+      .filter(({ item }) => !list.some((doc) => sameDoc(doc, item) || (DAILY.includes(item.type) && doc.type === item.type && sameDay(doc, item))))
       .map(({ index, item }) => ({
         index,
         item: list.some((doc) => doc.file === item.file) ? { ...item, file: uniqueFile(list, item.file.replace(/\.md$/, '')) } : item,

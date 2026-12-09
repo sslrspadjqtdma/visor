@@ -2,6 +2,7 @@
 
 const DEFAULTS = {
   schedules: [],
+  rhythmRuns: {}, // 하루 리듬을 마지막으로 실행한 시각(ms) { brief, plan, close }
   reminders: [], // 맞춘 알림 [{ id, title, at: 울릴 시각(ms) }]
   shortcuts: [],
   vault: [],

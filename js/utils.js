@@ -18,15 +18,26 @@ export function downloadFile(name, blob) {
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
-// 현지 시간 기준 YYYY-MM-DD (toISOString은 UTC라 오전 9시 전에 하루가 밀린다)
-export function dateKey(d = new Date()) {
-  const pad = (n) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
+// ── 날짜 ── PC의 시간대와 상관없이 늘 서울 기준이다. toISOString은 UTC라 오전 9시 전에 하루가 밀리므로 쓰지 않는다.
+const timeZone = 'Asia/Seoul';
+
+// 2026-12-07
+export const dateKey = (d = new Date()) => d.toLocaleDateString('sv-SE', { timeZone });
+
+// 07:12
+export const timeKey = (d = new Date()) => d.toLocaleTimeString('sv-SE', { timeZone }).slice(0, 5);
+
+// 2026-12-07T07:12:00+09:00
+export const seoulIso = (d = new Date()) => `${d.toLocaleString('sv-SE', { timeZone }).replace(' ', 'T')}+09:00`;
+
+// 서울의 그 날짜·시각을 Date로
+export const seoulTime = (date, time = '00:00') => new Date(`${date}T${time}:00+09:00`);
+
+// [연, 월, 일] 숫자
+export const dateParts = (d = new Date()) => dateKey(d).split('-').map(Number);
 
 // AI가 '내일', '다음 주 월요일'을 날짜로 바꿀 수 있게 함께 보내는 맥락.
 export function dateContext(now = new Date()) {
-  const timeZone = 'Asia/Seoul';
   const [today, time] = now.toLocaleString('sv-SE', { timeZone }).split(' ');
   const weekday = now.toLocaleDateString('ko-KR', { timeZone, weekday: 'long' });
 

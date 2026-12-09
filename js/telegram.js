@@ -1,6 +1,6 @@
 // F20 텔레그램 폰 연동: 봇 연결, 1분마다 폰 명령 확인과 답장, 일정 알림, 폰으로 보내기. 등록된 내 chat ID만 처리한다.
 import { get, update } from './storage.js';
-import { dateKey } from './utils.js';
+import { dateKey, seoulTime } from './utils.js';
 
 const API = 'https://api.telegram.org';
 const TIMEOUT_MS = 15000;
@@ -192,7 +192,7 @@ async function sendAlerts() {
   const now = Date.now();
   const soon = (await get('schedules')).filter((i) => {
     if (!i.time || i.done) return false;
-    const left = new Date(`${i.date}T${i.time}`) - now;
+    const left = seoulTime(i.date, i.time) - now;
     return left > 0 && left <= ALERT_MS;
   });
   const key = (i) => `${i.id} ${i.date} ${i.time}`;
@@ -217,8 +217,7 @@ async function sendMorningBrief(morningBrief) {
   const { token, chatId, lastBrief } = telegram;
   if (!token || !chatId || !telegram.morningBrief) return;
   const now = new Date();
-  const [hour, minute] = rhythm.brief.split(':').map(Number);
-  const late = now.getHours() * 60 + now.getMinutes() - (hour * 60 + minute);
+  const late = Math.floor((now - seoulTime(dateKey(now), rhythm.brief)) / 60000);
   if (lastBrief === dateKey(now) || late < 0 || late > BRIEF_WINDOW_MIN) return;
   if (!(await patch(token, { lastBrief: dateKey(now) }))) return; // 실패해도 1분마다 다시 부르지 않는다
   try {

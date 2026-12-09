@@ -1,5 +1,6 @@
 // 날씨: 설정한 도시의 현재 날씨와 예보를 OpenWeatherMap에서 가져온다.
 import { get, update } from './storage.js';
+import { dateParts, timeKey } from './utils.js';
 
 const API = 'https://api.openweathermap.org';
 const CACHE_MS = 30 * 60 * 1000; // 무료 호출 한도를 아끼려고 다시 쓰는 시간
@@ -104,7 +105,8 @@ async function getWeather(signal) {
 function oldNote({ oldAt }) {
   if (!oldAt) return '';
   const d = new Date(oldAt);
-  return `새 날씨를 받지 못해 ${d.getMonth() + 1}월 ${d.getDate()}일 ${d.toTimeString().slice(0, 5)}에 받은 자료로 알려 드려요.`;
+  const [, month, day] = dateParts(d);
+  return `새 날씨를 받지 못해 ${month}월 ${day}일 ${timeKey(d)}에 받은 자료로 알려 드려요.`;
 }
 
 // 그 도시의 현지 시각. 'YYYY-MM-DDTHH:MM…'

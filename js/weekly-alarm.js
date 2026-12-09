@@ -36,7 +36,7 @@ async function sync() {
   if (alarm?.scheduledTime !== when) await chrome.alarms.create(ALARM, { when });
 }
 
-const check = () =>
+export const check = () =>
   runIfDue()
     .catch((e) => console.warn('주간 리포트:', e.message))
     .then(sync);

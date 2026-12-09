@@ -3,7 +3,7 @@
 import { get, update } from './storage.js';
 import { runSkill } from './router.js';
 import { FeedError, fetchFeed, refuseReason } from './rss.js';
-import { dateKey, normalizeUrl } from './utils.js';
+import { dateKey, dateParts, normalizeUrl, timeKey } from './utils.js';
 
 const CACHE_MS = 10 * 60 * 1000;
 const MAX_NEWS = 5;
@@ -140,13 +140,14 @@ async function summarizeTitles(items, signal) {
 function timeLabel(at, now) {
   if (!at) return '';
   const d = new Date(at);
-  const time = d.toTimeString().slice(0, 5);
-  return dateKey(d) === dateKey(now) ? time : `${d.getMonth() + 1}/${d.getDate()} ${time}`;
+  const time = timeKey(d);
+  return dateKey(d) === dateKey(now) ? time : `${dateParts(d).slice(1).join('/')} ${time}`;
 }
 
 // → { title, label, items: [{ title, url, meta }], lines, notes }. lines는 정리, notes는 알릴 것.
 export async function tellFeed(text, signal) {
   const now = new Date();
+  const [, month, day] = dateParts(now);
   const { feeds: all } = await get('settings');
   if (!all.length) throw new FeedError('key', '설정에서 RSS를 구독하면 새 소식을 알려 드려요.');
   const { feeds, label } = pickFeeds(text, all);
@@ -174,7 +175,7 @@ export async function tellFeed(text, signal) {
   signal.throwIfAborted();
   return {
     label,
-    title: `${now.getMonth() + 1}월 ${now.getDate()}일 ${label} 소식`,
+    title: `${month}월 ${day}일 ${label} 소식`,
     items: items.map(({ title, url, source, at }) => ({ title, url, meta: [source, timeLabel(at, now)].filter(Boolean).join(' · ') })),
     lines,
     notes,
