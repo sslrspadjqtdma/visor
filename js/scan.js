@@ -1,9 +1,23 @@
-// F36 이미지 스캔: 마지막 캡처(F34)를 Gemini에 그림으로 한 번 보내 무엇인지 알아본다. 라우터를 거치지 않는다.
+// F36 이미지 스캔: 지금 보이는 화면을 새로 찍어(파일로 저장하지 않음) Gemini에 그림으로 한 번 보내 무엇인지 알아본다.
+// "스캔"이 들어가면 라우터 없이(search.js), "이 건물 뭐야" 같은 말은 라우터가 scan 스킬로 보낸다.
 import { generate } from './gemini.js';
 import { CATEGORIES, OTHER, isCategory } from './categories.js';
 import { SCAN_KEY, SCAN_KEEP_MS } from './capture.js';
 
 export const isScan = (text) => /스캔/.test(text);
+// "방금 찍은 거 스캔"처럼 찍어 둔 스샷을 가리키면 새로 찍지 않는다.
+const isRecent = (text) => /방금|아까|찍어\s*둔|찍은\s*(?:거|것|사진|화면|캡처|캡쳐|스샷)/.test(text);
+
+const fail = (message) => Object.assign(new Error(message), { kind: 'other' });
+
+// 스캔할 그림 { data, mimeType, url, title }. 찍어 둔 스샷을 말했는데 없으면 null
+export async function getShot(text) {
+  if (isRecent(text)) return lastCapture();
+  const { id: windowId } = await chrome.windows.getCurrent();
+  const res = await chrome.runtime.sendMessage({ type: 'scanShot', windowId }).catch(() => null);
+  if (!res?.ok) throw fail(res?.message ?? '화면을 찍지 못했어요. 확장프로그램을 새로고침하고 다시 시도하세요.');
+  return res.data;
+}
 
 export const TYPE_LABELS = {
   product: '상품',

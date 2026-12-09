@@ -2,7 +2,7 @@
 import { pickSkill, runSkill } from './router.js';
 import { addSchedules, guessLine, answerQuestion, searchVault, tellWeather } from './skills.js';
 import { WIKI_NOTICE, askWiki, pickPage } from './wiki.js';
-import { TYPE_LABELS, lastCapture, scanImage } from './scan.js';
+import { TYPE_LABELS, getShot, scanImage } from './scan.js';
 import { itemLabel, recall } from './recall.js';
 import { openList } from './list-popup.js';
 import { readFx, tellFx } from './fx.js';
@@ -128,9 +128,9 @@ async function banReason(url) {
 const WIKI_SENTENCES = 3;
 const firstSentences = (text) => text.split(/(?<=[.!?。])\s+/).slice(0, WIKI_SENTENCES).join(' ');
 
-// F36 마지막 캡처를 스캔한다. Gemini는 그림 1회만 쓰고, 상품이면 가격 비교 카드, 그 밖이면 위키백과 요약을 붙인다.
+// F36 지금 보이는 화면("방금 찍은 거"면 찍어 둔 스샷)을 스캔한다. Gemini는 그림 1회만 쓰고, 상품이면 가격 비교 카드, 그 밖이면 위키백과 요약을 붙인다.
 async function scan(text, signal) {
-  const shot = await lastCapture();
+  const shot = await getShot(text);
   if (!shot) return { message: '먼저 스샷을 찍어 주세요. 미니 HUD에 "스샷"이라고 하면 찍히고, 10분 안에 스캔할 수 있어요.', error: true };
   const reason = await banReason(shot.url);
   if (reason) return { message: `AI 이용을 막은 사이트에서 찍은 캡처라 스캔하지 않아요. (${reason})`, error: true };
@@ -333,7 +333,7 @@ const ACTIONS = {
   price,
   memo: (text, signal, args) => runMemo(text, args),
   mute, // F35
-  scan, // F36 라우터가 고르지 않는다. "스캔"이 들어가면 search.js가 바로 부른다
+  scan, // F36 "스캔"이 들어가면 search.js가 라우터 없이 바로 부른다
   brief: routine('brief'),
   plan: routine('plan'),
   close: routine('close'),

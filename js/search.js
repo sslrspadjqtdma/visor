@@ -202,7 +202,7 @@ async function submit(e) {
 
   if (mode === 'GOOGLE') return searchWeb(query);
 
-  // F36 "스캔"이 들어가면 라우터 없이 마지막 캡처를 스캔한다. "캡처한 거 스캔"도 스캔이다.
+  // F36 "스캔"이 들어가면 라우터 없이 지금 화면을 찍어 스캔한다. "캡처한 거 스캔"도 스캔이다.
   const scan = isScan(query);
   if (aiOnly && isCapture(query) && !scan) {
     input.select();
