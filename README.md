@@ -180,6 +180,17 @@ visor/
 
 ---
 
+## 문서
+
+| 문서 | 내용 |
+| --- | --- |
+| [PRD.md](PRD.md) | 기능 요구사항(F번호)과 버전 |
+| [AGENTS.md](AGENTS.md) | 사람과 AI가 함께 지키는 프로젝트 규칙 |
+| [.github/copilot-instructions.md](.github/copilot-instructions.md) | GitHub Copilot용 규칙 요약 |
+| [SKILLS.md](SKILLS.md) | 개발 작업 절차서 |
+
+---
+
 ## 기술 스택
 
 - Chrome Extension Manifest V3

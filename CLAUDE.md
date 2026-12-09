@@ -1,3 +1,5 @@
+공통 규칙은 [AGENTS.md](AGENTS.md)
+
 # VISOR 작업 규칙
 - 스펙은 PRD.md. 전체를 읽지 말고, 내가 말한 섹션이나 기능 ID(F번호)만 찾아 읽기.
 - 바닐라 HTML/CSS/JS, MV3, 빌드 도구·외부 CDN 없음. 음성 입력(STT) 없음.
