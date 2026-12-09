@@ -1,6 +1,9 @@
 // 라우터가 고른 스킬을 실행하고, 결과를 피드 추가 같은 동작으로 옮긴다.
 import { pickSkill, runSkill } from './router.js';
 import { addSchedules, answerQuestion, searchVault, tellWeather } from './skills.js';
+import { WIKI_NOTICE, askWiki } from './wiki.js';
+import { itemLabel, recall } from './recall.js';
+import { openList } from './list-popup.js';
 import { readFx, tellFx } from './fx.js';
 import { feedDoc, feedReply, tellFeed } from './feeds.js';
 import { NO_REMINDERS, cancelReminders, listReminders, remindReply, runRemind, whenLabel } from './reminders.js';
@@ -15,7 +18,7 @@ import { get, onChange } from './storage.js';
 import { isTrusted, trust, openSite, searchWeb } from './sites.js';
 import { docView, listView, showVault } from './vault-view.js';
 import { phoneButton } from './phone-button.js';
-import { showResponse } from './response.js';
+import { hideResponse, showResponse } from './response.js';
 import { el, normalizeUrl } from './utils.js';
 
 async function schedule(text, signal) {
@@ -40,6 +43,38 @@ async function ask(text, signal) {
     onclick: () => searchWeb(text),
   });
   return { message: el('div', {}, el('div', { textContent: answer }), button), speech: answer, doc };
+}
+
+// F33 위키백과 요약으로 답한다. 문서를 찾지 못하면 ask로 넘긴다.
+async function wiki(text, signal, args) {
+  const found = await askWiki(text, signal, args);
+  if (!found) return ask(text, signal);
+  const answer = found.lines.join('\n');
+  const link = el('a', { href: found.url, target: '_blank', rel: 'noopener noreferrer', textContent: found.title });
+  const source = el('div', { className: 'answer-source hint' }, `${WIKI_NOTICE} · `, link);
+  return { message: el('div', {}, el('div', { textContent: answer }), source), speech: answer };
+}
+
+// AI 이용을 막은 사이트면 이유를, 아니면 ''을 돌려준다.
+async function banReason(url) {
+  const res = await chrome.runtime.sendMessage({ type: 'aiBanReason', url });
+  if (!res?.ok) throw new Error('AI 이용 금지 여부를 확인하지 못함');
+  return res.data;
+}
+
+// F33 내 기록으로 답한다. 근거를 누르면 문서·메모는 카드로, 단어·세션은 저장 목록 팝업으로 연다.
+async function recallMine(text, signal, args) {
+  const { answer, items, note } = await recall(text, signal, args, banReason);
+  const view = el('div', {}, el('div', { textContent: answer }));
+  const open = (item) => {
+    if (item.doc) return showResponse(docView(item.doc), { actionLabel: '답으로 돌아가기', onClick: () => showResponse(view, { speech: answer }) });
+    hideResponse();
+    return openList({ kind: item.kind === 'word' ? 'words' : 'sessions', text: item.title });
+  };
+  const rows = items.map((item) => el('li', {}, el('button', { type: 'button', textContent: itemLabel(item), onclick: () => open(item) })));
+  if (rows.length) view.append(el('div', { className: 'answer-source hint', textContent: '근거' }), el('ul', { className: 'evidence' }, ...rows));
+  if (note) view.append(el('div', { className: 'answer-source hint', textContent: note }));
+  return { message: view, speech: answer };
 }
 
 // 즐겨찾기면 바로 열고, 아니면 처음 한 번 주소를 보여 주고 확인받는다.
@@ -188,6 +223,8 @@ const routine = (name) => async (text, signal) => {
 
 const ACTIONS = {
   ask,
+  wiki,
+  recall: recallMine,
   schedule,
   open,
   vault,

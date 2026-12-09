@@ -18,6 +18,7 @@ const DEFAULTS = {
   videos: [], // 요약한 유튜브 영상(F31) [{ id, title, channels, lines, keywords, scenes, at }] 최근 100개
   floatBox: null, // 떠 있는 창(F19)의 자리와 크기 { left, top, width, height }
   fx: null, // 최근에 받은 환율 { at, date, rates }
+  wikiCache: {}, // 하루 동안 다시 쓰는 위키백과 답(F33) { 질문: { at, lines, title, url } }
   weather: null, // 최근에 받은 날씨 { city, at, data }
   settings: {
     firstRun: false, // 새 탭에 첫 실행 안내를 띄울지. 처음 설치하거나 [안내 다시 보기]를 누르면 켠다

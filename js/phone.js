@@ -1,6 +1,8 @@
 // F20 폰에서 명령: 폰이 보낸 문장을 스킬로 실행하고 답장할 글을 만든다.
 import { pickSkill } from './router.js';
 import { addSchedules, answerQuestion, searchVault, tellWeather } from './skills.js';
+import { WIKI_NOTICE, askWiki } from './wiki.js';
+import { itemLabel, recall } from './recall.js';
 import { tellFx } from './fx.js';
 import { feedReply, tellFeed } from './feeds.js';
 import { remindReply, runRemind } from './reminders.js';
@@ -32,6 +34,14 @@ const routine = (name) => async (text, signal) => {
 
 const SKILLS = {
   ask: async (text, signal) => (await answerQuestion(text, signal, PHONE_CONTEXT)).answer,
+  async wiki(text, signal, sentAt, args) {
+    const found = await askWiki(text, signal, args);
+    return found ? [...found.lines, '', WIKI_NOTICE, found.url].join('\n') : SKILLS.ask(text, signal);
+  },
+  async recall(text, signal, sentAt, args, banReason) {
+    const { answer, items, note } = await recall(text, signal, args, banReason);
+    return [answer, ...(items.length ? ['', '근거', ...items.map((i) => `- ${itemLabel(i)}`)] : []), ...(note ? ['', note] : [])].join('\n');
+  },
   async schedule(text, signal, sentAt) {
     const { lines, bad } = await addSchedules(text, signal, sentAt);
     return [...lines, ...(bad.length ? ['날짜와 시간을 함께 적어 다시 보내 주세요.'] : [])].join('\n');
@@ -66,12 +76,13 @@ const SKILLS = {
 const noCancel = () => new AbortController().signal;
 
 // sentAt은 폰에서 보낸 시각. 늦게 처리해도 '내일'을 보낸 날 기준으로 본다.
-export async function runPhoneCommand(text, sentAt) {
+// banReason(url)은 AI 이용을 막은 사이트인지 보는 함수.
+export async function runPhoneCommand(text, sentAt, banReason) {
   if (/^\/(start|help)(\s|@|$)/.test(text)) return HELP;
   const signal = noCancel();
   try {
     const { skill, args } = isMemo(text) ? { skill: 'memo' } : await pickSkill(text, signal);
-    return await SKILLS[skill](text, signal, sentAt, args);
+    return await SKILLS[skill](text, signal, sentAt, args, banReason);
   } catch (e) {
     if (!e.kind) console.error(e);
     return e.kind ? e.message : '명령을 실행하지 못했어요.';

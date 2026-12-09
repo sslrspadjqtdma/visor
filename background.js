@@ -109,7 +109,7 @@ async function summarize({ text }) {
 
 // ── 폰 연동 (F20) ──
 const ALARM = 'telegram';
-const checkPhone = () => check({ runCommand: runPhoneCommand, morningBrief });
+const checkPhone = () => check({ runCommand: (text, sentAt) => runPhoneCommand(text, sentAt, aiBanReason), morningBrief });
 
 // 텔레그램 토큰이 있을 때만 1분마다 깨어난다.
 async function syncAlarm({ telegram }) {

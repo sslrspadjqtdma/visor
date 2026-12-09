@@ -1273,6 +1273,33 @@ li:focus-within > .trash {
   margin-top: 10px;
 }
 
+/* F33 답 아래의 출처와 근거 링크 */
+.answer-source {
+  margin-top: 10px;
+}
+
+.answer-source a {
+  color: var(--cyan);
+}
+
+.evidence {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.evidence button {
+  padding: 3px 0;
+  border: 0;
+  background: none;
+  color: var(--cyan);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 /* 문서 버튼: 내려받기·폰으로 보내기 */
 .doc-actions {
   display: flex;
