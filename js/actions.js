@@ -13,7 +13,7 @@ import { fillForm } from './schedule.js';
 import { ROUTINES } from './routines.js';
 import { get, onChange } from './storage.js';
 import { isTrusted, trust, openSite, searchWeb } from './sites.js';
-import { docView, listView, showVault, wordsView } from './vault-view.js';
+import { docView, listView, showVault } from './vault-view.js';
 import { phoneButton } from './phone-button.js';
 import { showResponse } from './response.js';
 import { el, normalizeUrl } from './utils.js';
@@ -75,17 +75,13 @@ async function open(text, signal) {
   };
 }
 
-// 저장한 문서를 찾는다. 하나면 바로 펼치고, 여러 개거나 메모면 목록을 보여 준다.
+// 저장한 문서를 찾는다. 하나면 바로 펼치고, 여러 개면 목록을 보여 준다. 단어와 메모는 저장 목록 팝업으로 연다.
 async function vault(text, signal) {
-  const { type, docs, words, conditions } = await searchVault(text, signal);
-  if (words) {
-    const all = { actionLabel: '전체 단어장', onClick: () => showVault('words') };
-    if (!words.length) return { message: `찾는 단어가 없어요. (${conditions})`, action: all };
-    return { title: '단어장', message: wordsView(words, `${conditions} · ${words.length}개`), action: all };
-  }
+  const { type, docs, words, conditions, filter } = await searchVault(text, signal);
+  if (words || type === 'memo') return { list: { kind: words ? 'words' : 'memo', ...filter } };
   const action = { actionLabel: '전체 목록', onClick: showVault };
   if (!docs.length) return { message: `찾는 문서가 없어요. (${conditions})`, action };
-  if (docs.length === 1 && type !== 'memo') return { message: docView(docs[0]), action };
+  if (docs.length === 1) return { message: docView(docs[0]), action };
   return { message: listView(docs, `${conditions} · ${docs.length}개`), action };
 }
 

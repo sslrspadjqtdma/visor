@@ -4,6 +4,8 @@ import { showResponse, hideResponse } from './response.js';
 import { runCommand, runAction } from './actions.js';
 import { searchWeb } from './sites.js';
 import { isMemo } from './memo.js';
+import { closeList, initList, openList } from './list-popup.js';
+import { listKind } from './list-kind.js';
 import { saveDoc } from './vault.js';
 import { setLatest } from './vault-feed.js';
 import { startRun, lightSkill, pulse, flashError } from './hud.js';
@@ -105,6 +107,7 @@ function showLatest(skill, query, { message, doc, title, file }, options) {
 // clicked는 글을 치지 않고 클릭으로 실행했는지. 이때만 다 읽은 카드를 저절로 닫는다.
 // 카드를 닫거나 새로 물으면 이전 요청은 취소한다.
 async function runAi(task, { clicked = false, query = '' } = {}) {
+  closeList();
   running?.abort();
   const controller = new AbortController();
   running = controller;
@@ -120,6 +123,11 @@ async function runAi(task, { clicked = false, query = '' } = {}) {
   try {
     const result = await task(controller.signal, onSkill);
     if (controller.signal.aborted) return;
+    if (result.list) {
+      hideResponse();
+      openList(result.list); // 저장 목록은 카드 대신 팝업으로 보여 준다
+      return pulse();
+    }
     const { message, error = false, speech, file } = result;
     const plain = !error && typeof message === 'string' ? message : '';
     let onSaved = () => {};
@@ -165,6 +173,14 @@ async function submit(e) {
 
   if (mode === 'GOOGLE') return searchWeb(query);
 
+  // 종류만 말한 저장 목록은 AI 없이 바로 연다.
+  const kind = !chosen || chosen === 'vault' ? listKind(query) : '';
+  if (kind) {
+    unchoose();
+    hideResponse(); // 실행 중인 AI 요청이 있으면 취소한다
+    return openList({ kind });
+  }
+
   const skill = isMemo(query) ? 'memo' : chosen; // '메모:'는 AI 없이 바로 저장한다
   const { geminiKey } = await get('settings');
   if (!geminiKey && !isMemo(query)) return showKeyNotice();
@@ -179,6 +195,7 @@ async function submit(e) {
 export async function initSearch(options = {}) {
   aiOnly = Boolean(options.aiOnly);
   form.addEventListener('submit', submit);
+  initList();
   if (aiOnly) {
     mode = 'AI';
     return renderMode();

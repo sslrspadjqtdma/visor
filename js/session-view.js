@@ -86,7 +86,7 @@ export async function session(text, signal) {
 
   const name = typeof data?.name === 'string' ? data.name.replace(/\s+/g, ' ').trim().slice(0, 40) : '';
   if (data?.action === 'save') return save(name, tab);
-  if (data?.action === 'list') return listView(heading(sessions), sessions);
+  if (data?.action === 'list') return { list: { kind: 'sessions', text: name } };
   if (data?.action !== 'open' && data?.action !== 'delete') {
     return { message: '"지금 탭 저장해줘", "과제 세션 열어줘", "세션 목록"처럼 적어 주세요.', error: true };
   }
