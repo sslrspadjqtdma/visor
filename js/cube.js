@@ -1,0 +1,239 @@
+// F32 3D 회전 화면: 앞(HUD) → 오른쪽(단어장) → 뒤(세션) → 왼쪽(메모장) → 앞으로 이어지는 네 면을 돌려 본다. 모양은 css/cube.css에 있다.
+// 멈춰 있을 때는 변형을 모두 떼어 지금 면만 평평하게 보여 주고, 도는 동안에만 정육면체를 만든다.
+import { initMemoFace } from './memo-face.js';
+import { initSessionCards } from './session-cards.js';
+import { initWordFace } from './word-face.js';
+
+const TURN_MS = 550;
+const SLIDE_MS = 260;
+const DRAG_PX = 5; // 이보다 덜 움직이고 떼면 크롬 기본 메뉴를 띄운다
+const DRAG_WIDTH = 0.6; // 화면 너비의 이만큼 끌면 한 면이 돈다
+const SWIPE_PX = 60;
+const SWIPE_REST_MS = 200; // 스와이프의 관성이 이만큼 멎어야 다음 스와이프로 본다
+const NAMES = ['HUD', '단어장', '세션', '메모장']; // 오른쪽으로 도는 순서. newtab.html의 data-at과 같다
+
+// 이 위에서는 크롬 기본 메뉴를 그대로 쓴다. 글자는 onText가 따로 본다.
+const KEEP_MENU = 'a, input, textarea, select, img, [contenteditable], dialog';
+
+const root = document.documentElement;
+const stage = document.querySelector('#stage');
+const faces = [...stage.children].map((node) => ({ node, at: Number(node.dataset.at) }));
+const handles = { '-1': document.querySelector('#turn-left'), 1: document.querySelector('#turn-right') };
+const dots = [...document.querySelectorAll('#face-dots button')];
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+
+let pos = 0; // 지금 각도. 오른쪽으로 한 면 돌 때마다 1씩 커지고, 한 바퀴를 넘어도 이어진다
+let target = 0; // 도착할 각도(정수)
+let frame = 0;
+let drag = null; // 오른쪽 버튼 끌기 { id, x, y, from, moved }
+let blockMenu = false;
+
+const faceAt = (n) => ((n % 4) + 4) % 4; // 그 각도에서 보이는 면
+const distance = (at, from) => faceAt(at - from + 2) - 2; // 가까운 쪽으로 잰 거리. -2 이상 2 미만
+const isFlat = () => reduced.matches || root.dataset.holo === 'off';
+const hasDialog = () => Boolean(document.querySelector('dialog[open]'));
+
+// ── 그리기 ──
+
+function draw() {
+  const width = stage.clientWidth;
+  const flat = isFlat();
+  const back = width / 2 + width * 0.18 * Math.abs(Math.sin(pos * Math.PI)); // 모서리가 화면 밖으로 튀어나오지 않게 물러난다
+  stage.style.perspective = flat ? '' : `${Math.round(width * 1.4)}px`;
+  for (const { node, at } of faces) {
+    const away = distance(at, pos);
+    node.style.visibility = Math.abs(away) < 1 || at === faceAt(target) ? 'visible' : 'hidden'; // 도착할 면을 숨기면 초점을 잃는다
+    node.style.transform = flat ? `translateX(${away * 100}%)` : `translateZ(${-back}px) rotateY(${away * 90}deg) translateZ(${width / 2}px)`;
+    node.style.opacity = flat ? '' : String(0.25 + 0.75 * Math.cos((Math.min(1, Math.abs(away)) * Math.PI) / 2));
+  }
+}
+
+function startTurn() {
+  cancelAnimationFrame(frame);
+  root.classList.add('turning');
+  root.classList.toggle('turning-3d', !isFlat());
+  for (const face of faces) face.prepare?.();
+}
+
+function endTurn() {
+  pos = target;
+  root.classList.remove('turning', 'turning-3d');
+  stage.style.perspective = '';
+  for (const { node, at } of faces) {
+    node.style.transform = node.style.opacity = '';
+    node.style.visibility = at === faceAt(pos) ? 'visible' : 'hidden';
+  }
+}
+
+// 보는 면만 쓸 수 있게 하고, 손잡이와 점을 맞춘다.
+function select(next) {
+  const changed = faceAt(next) !== faceAt(target);
+  target = next;
+  for (const { node, at } of faces) node.inert = at !== faceAt(target);
+  for (const [step, handle] of Object.entries(handles)) {
+    const to = faceAt(target + Number(step));
+    handle.title = `${NAMES[to]} (Alt+${step < 0 ? '←' : '→'})`;
+    handle.setAttribute('aria-label', `${NAMES[to]} 보기`);
+  }
+  for (const dot of dots) dot.setAttribute('aria-current', String(Number(dot.dataset.at) === faceAt(target)));
+  return changed;
+}
+
+// ── 돌리기 ──
+
+function go(to) {
+  const changed = select(to);
+  if (pos !== to || root.classList.contains('turning')) {
+    startTurn();
+    const from = pos;
+    const time = isFlat() ? SLIDE_MS : TURN_MS;
+    let start;
+    const step = (now) => {
+      start ??= now;
+      const t = Math.min(1, (now - start) / time);
+      pos = from + (to - from) * (1 - (1 - t) ** 3);
+      draw();
+      if (t < 1) frame = requestAnimationFrame(step);
+      else endTurn();
+    };
+    frame = requestAnimationFrame(step);
+  }
+  if (!changed) return;
+  const { node, at } = faces.find((f) => f.at === faceAt(to));
+  node.style.visibility = 'visible'; // 숨은 면에는 초점을 줄 수 없다
+  (at ? node : document.querySelector('#search-input')).focus({ preventScroll: true });
+  if (root.classList.contains('turning')) draw();
+}
+
+// 그 면까지 가까운 쪽으로 돈다.
+const goFace = (at) => go(target + distance(at, target));
+
+// ── 오른쪽 버튼 끌기 ──
+
+// 글자가 실제로 그려진 자리인지
+function onText(node, x, y) {
+  const range = document.createRange();
+  return [...node.childNodes].some((child) => {
+    if (child.nodeType !== Node.TEXT_NODE || !child.data.trim()) return false;
+    range.selectNodeContents(child);
+    return [...range.getClientRects()].some((r) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom);
+  });
+}
+
+function isEmpty({ target: node, clientX, clientY }) {
+  if (!(node instanceof Element) || node.closest(KEEP_MENU)) return false;
+  return (node === root || node === document.body || stage.contains(node)) && !onText(node, clientX, clientY);
+}
+
+function onDown(e) {
+  blockMenu = false;
+  if (drag || e.button !== 2 || e.pointerType !== 'mouse' || e.shiftKey || hasDialog() || !isEmpty(e)) return;
+  drag = { id: e.pointerId, x: e.clientX, y: e.clientY, from: 0, moved: false };
+}
+
+function onMove(e) {
+  if (!drag || e.pointerId !== drag.id) return;
+  if (!(e.buttons & 2)) return drop();
+  if (!drag.moved) {
+    if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < DRAG_PX) return;
+    drag.moved = true;
+    drag.from = pos;
+    drag.x = e.clientX; // 여기서부터 돌려 툭 튀지 않게 한다
+    startTurn();
+    root.classList.add('dragging-cube');
+    root.setPointerCapture(e.pointerId); // 창 밖에서 떼도 안다
+  }
+  pos = drag.from - (e.clientX - drag.x) / (stage.clientWidth * DRAG_WIDTH);
+  draw();
+}
+
+function drop() {
+  if (!drag) return;
+  const { moved } = drag;
+  drag = null;
+  if (!moved) return;
+  blockMenu = true; // 바로 뒤에 올 contextmenu를 막는다
+  setTimeout(() => (blockMenu = false), 300);
+  root.classList.remove('dragging-cube');
+  go(Math.round(pos));
+}
+
+function onMenu(e) {
+  if ((!blockMenu && !drag?.moved) || e.shiftKey) return;
+  e.preventDefault();
+  blockMenu = false;
+}
+
+// ── 가로 스와이프 ──
+let swiped = 0;
+let swipeDone = false;
+let swipeTimer;
+
+// 가로로 스크롤할 것이 있는 자리면 그쪽에 맡긴다.
+function scrollsSideways(node) {
+  for (let n = node; n instanceof Element && n !== stage; n = n.parentElement) {
+    if (n.scrollWidth > n.clientWidth && (n.matches('input, textarea') || /auto|scroll/.test(getComputedStyle(n).overflowX))) return true;
+  }
+  return false;
+}
+
+function onWheel(e) {
+  if (e.ctrlKey || e.shiftKey || drag?.moved || hasDialog()) return;
+  if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) * 1.5 || scrollsSideways(e.target)) return;
+  e.preventDefault(); // 크롬의 뒤로 가기 스와이프
+  clearTimeout(swipeTimer);
+  swipeTimer = setTimeout(() => {
+    swiped = 0;
+    swipeDone = false;
+  }, SWIPE_REST_MS);
+  if (swipeDone) return;
+  swiped += e.deltaX * (e.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 1);
+  if (Math.abs(swiped) < SWIPE_PX) return;
+  swipeDone = true;
+  go(target + Math.sign(swiped));
+}
+
+// ── 키보드 ──
+
+const onlyAlt = (e) => e.altKey && !e.ctrlKey && !e.shiftKey && !e.metaKey;
+
+function onKey(e) {
+  if (e.isComposing || hasDialog()) return;
+  if (onlyAlt(e) && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+    e.preventDefault(); // 크롬의 뒤로·앞으로 가기
+    if (!e.repeat) go(target + (e.key === 'ArrowLeft' ? -1 : 1));
+  } else if (e.key === 'Escape' && faceAt(target) && !e.defaultPrevented) goFace(0);
+}
+
+// 커맨드 덱 단축키(js/deck.js)의 결과는 앞면에 나오므로 먼저 돌아온다.
+function onDeckKey(e) {
+  if (faceAt(target) && onlyAlt(e) && /^Digit[1-7]$/.test(e.code) && !hasDialog()) goFace(0);
+}
+
+// 처음 돌릴 때 한 번만 읽는다.
+function sessionFace() {
+  const face = document.querySelector('#session-face');
+  let ready = null;
+  return () => (ready ??= initSessionCards(face.querySelector('ul'), face.querySelector('h2 small')));
+}
+
+export function initCube() {
+  const prepare = [null, initWordFace(), sessionFace(), initMemoFace()];
+  for (const face of faces) face.prepare = prepare[face.at];
+  select(0);
+  endTurn();
+
+  addEventListener('pointerdown', onDown);
+  addEventListener('pointermove', onMove);
+  addEventListener('pointerup', (e) => e.pointerId === drag?.id && drop());
+  addEventListener('pointercancel', drop);
+  addEventListener('blur', drop);
+  addEventListener('contextmenu', onMenu, true);
+  addEventListener('wheel', onWheel, { passive: false });
+  addEventListener('keydown', onKey);
+  addEventListener('keydown', onDeckKey, true);
+  addEventListener('resize', () => root.classList.contains('turning') && draw());
+
+  for (const [step, handle] of Object.entries(handles)) handle.addEventListener('click', () => go(target + Number(step)));
+  for (const dot of dots) dot.addEventListener('click', () => goFace(Number(dot.dataset.at)));
+}

@@ -44,6 +44,13 @@ export async function saveDoc({ daily = false, type, slug = type, name = '', tit
 
 const sameDoc = (a, b) => a.file === b.file && a.created === b.created;
 
+// 문서의 일부를 고친다. 그사이 지운 문서면 false.
+export async function editDoc(doc, patch) {
+  const next = patch.title === undefined ? patch : { ...patch, title: oneLine(patch.title, 80) };
+  const list = await update('vault', (list) => list.map((d) => (sameDoc(d, doc) ? { ...d, ...next } : d)));
+  return list.some((d) => sameDoc(d, doc));
+}
+
 // 지운 문서를 원래 자리와 함께 돌려준다. restoreDocs로 되돌린다.
 export async function deleteDocs(docs) {
   let removed = [];

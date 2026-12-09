@@ -6,6 +6,9 @@
     <title>새 탭 · VISOR</title>
     <script src="js/holo.js"></script>
     <link rel="stylesheet" href="css/hud.css" />
+    <link rel="stylesheet" href="css/session.css" />
+    <link rel="stylesheet" href="css/list-popup.css" />
+    <link rel="stylesheet" href="css/cube.css" />
     <script defer src="lib/readability.js"></script>
     <script defer src="js/voice.js"></script>
     <script defer src="content/ai-guard.js"></script>
@@ -13,7 +16,10 @@
     <script defer src="content/mail-card.js"></script>
     <script type="module" src="js/main.js"></script>
   </head>
-  <body class="hud">
+  <body class="cube-page">
+    <div id="stage">
+    <!-- 앞면 -->
+    <div class="face hud" data-at="0">
     <section class="panel vitals" aria-labelledby="vitals-title">
       <div class="panel-head">
         <h2 id="vitals-title">SYSTEM VITALS</h2>
@@ -131,6 +137,58 @@
         <input id="search-input" aria-label="검색어 또는 명령" placeholder="검색어 입력 · Tab으로 전환" autofocus />
       </form>
     </footer>
+    </div>
+
+    <!-- 뒷면: 세션 (F25) -->
+    <section id="session-face" class="face side" data-at="2" tabindex="-1" aria-labelledby="session-title" inert>
+      <div class="panel">
+        <div class="panel-head">
+          <h2 id="session-title">SESSIONS <small></small></h2>
+        </div>
+        <ul class="session-cards"></ul>
+      </div>
+    </section>
+
+    <!-- 왼쪽 면: 메모장 (F32) -->
+    <section id="memo-face" class="face side" data-at="3" tabindex="-1" aria-labelledby="memo-title" inert>
+      <div class="panel">
+        <div class="panel-head">
+          <h2 id="memo-title">MEMO <small></small></h2>
+          <input type="search" placeholder="메모 찾기" aria-label="메모 찾기" />
+        </div>
+        <form autocomplete="off">
+          <textarea name="text" rows="3" maxlength="15000" placeholder="새 메모 · Ctrl+Enter로 저장" aria-label="새 메모"></textarea>
+          <button type="submit" class="primary">저장</button>
+        </form>
+        <p class="error-text" role="status" hidden></p>
+        <ul></ul>
+      </div>
+    </section>
+
+    <!-- 오른쪽 면: 단어장 (F32) -->
+    <section id="word-face" class="face side" data-at="1" tabindex="-1" aria-labelledby="word-title" inert>
+      <div class="panel">
+        <div class="panel-head">
+          <h2 id="word-title">WORDS <small></small></h2>
+          <input type="search" placeholder="단어·뜻 찾기" aria-label="단어 찾기" />
+          <select aria-label="정렬">
+            <option value="new">최신순</option>
+            <option value="name">가나다순</option>
+          </select>
+        </div>
+        <ul></ul>
+      </div>
+    </section>
+    </div>
+
+    <button id="turn-left" type="button" class="turn">‹</button>
+    <button id="turn-right" type="button" class="turn">›</button>
+    <nav id="face-dots" aria-label="화면 면">
+      <button type="button" data-at="0" aria-label="HUD" title="HUD (Esc)"></button>
+      <button type="button" data-at="1" aria-label="단어장" title="단어장"></button>
+      <button type="button" data-at="2" aria-label="세션" title="세션"></button>
+      <button type="button" data-at="3" aria-label="메모장" title="메모장"></button>
+    </nav>
 
     <dialog id="shortcut-dialog" aria-labelledby="shortcut-dialog-title">
       <form id="shortcut-form" autocomplete="off">

@@ -1,0 +1,291 @@
+/* F32 3D 회전 화면 (js/cube.js). 멈춰 있을 때는 변형이 없다. */
+html {
+  overscroll-behavior-x: none; /* 가로 스와이프로 뒤로 가지 않게 */
+}
+
+.cube-page {
+  height: 100vh;
+  overflow: hidden;
+}
+
+#stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.face {
+  position: absolute;
+  inset: 0;
+  outline: none;
+  backface-visibility: hidden;
+}
+
+/* 자바스크립트가 시작하기 전에도 앞면만 보인다 */
+.face.side {
+  visibility: hidden;
+}
+
+.turning .face {
+  pointer-events: none;
+  will-change: transform;
+}
+
+/* 도는 동안 면 가장자리의 홀로그램 빛 */
+.turning-3d .face {
+  box-shadow:
+    inset 0 0 0 2px rgb(var(--cyan-rgb) / 70%),
+    inset 0 0 90px rgb(var(--cyan-rgb) / 35%);
+}
+
+.dragging-cube,
+.dragging-cube * {
+  cursor: grabbing !important;
+}
+
+/* 가장자리 손잡이와 아래쪽 점: 화면 여백(14px) 안에 둔다 */
+.turn {
+  position: fixed;
+  top: 50%;
+  z-index: 12;
+  width: 13px;
+  height: 120px;
+  padding: 0;
+  transform: translateY(-50%);
+  border-color: var(--frame);
+  background: rgb(var(--panel-rgb) / 60%);
+  color: var(--cyan);
+  font-size: 13px;
+  opacity: 0.6;
+}
+
+.turn:hover,
+.turn:focus-visible {
+  box-shadow: var(--glow);
+  opacity: 1;
+}
+
+#turn-left {
+  left: 0;
+  border-left: 0;
+  border-radius: 0 6px 6px 0;
+}
+
+#turn-right {
+  right: 0;
+  border-right: 0;
+  border-radius: 6px 0 0 6px;
+}
+
+#face-dots {
+  position: fixed;
+  bottom: 0;
+  left: 50%;
+  z-index: 12;
+  display: flex;
+  transform: translateX(-50%);
+}
+
+#face-dots button {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 14px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+#face-dots button::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--line);
+}
+
+#face-dots button:hover::before,
+#face-dots [aria-current='true']::before {
+  background: var(--cyan);
+  box-shadow: 0 0 8px var(--cyan);
+}
+
+:root[data-boot] :is(.turn, #face-dots) {
+  visibility: hidden;
+}
+
+/* 메모장·단어장 면 */
+.side {
+  padding: 28px 32px;
+}
+
+.side > .panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(1100px, 100%);
+  height: 100%;
+  margin: 0 auto;
+}
+
+.side .panel-head {
+  gap: 10px;
+}
+
+.side .panel-head h2 {
+  flex: 1;
+  font-size: 18px;
+}
+
+.side .panel-head input {
+  width: min(280px, 40%);
+}
+
+.side ul {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+
+.side a {
+  color: var(--cyan);
+}
+
+.side .trash {
+  opacity: 0.7;
+}
+
+#memo-face form {
+  display: flex;
+  gap: 8px;
+}
+
+.side textarea {
+  flex: 1;
+  width: 100%;
+  resize: vertical;
+}
+
+.memo {
+  margin-bottom: 10px;
+  padding: 8px 12px 12px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: rgb(var(--panel-rgb) / 60%);
+}
+
+.memo.pinned {
+  border-color: var(--cyan);
+}
+
+.memo-head {
+  display: flex;
+  align-items: center;
+}
+
+.memo-text {
+  max-height: 240px;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  scrollbar-width: thin;
+}
+
+.pin {
+  filter: grayscale(1);
+  opacity: 0.6;
+}
+
+.pin[aria-pressed='true'] {
+  filter: none;
+  opacity: 1;
+}
+
+#word-face ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  grid-auto-rows: 160px;
+  gap: 12px;
+  align-content: start;
+}
+
+#word-face ul > .hint {
+  grid-column: 1 / -1;
+}
+
+.word-card {
+  position: relative;
+  perspective: 800px;
+}
+
+.word-front,
+.word-back {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  padding: 12px 12px 36px;
+  overflow: hidden auto;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--field);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  scrollbar-width: thin;
+  backface-visibility: hidden;
+}
+
+.word-front {
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.word-back {
+  border-color: var(--cyan);
+  transform: rotateY(-180deg);
+}
+
+.flipped .word-front {
+  transform: rotateY(180deg);
+}
+
+.flipped .word-back {
+  transform: none;
+}
+
+.word-close {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+
+.word-close strong {
+  color: var(--cyan);
+}
+
+.word-close span {
+  display: block;
+}
+
+.word-tools {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  display: flex;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-holo='off']) {
+    & .side > .panel {
+      transition: transform 0.2s ease-out;
+    }
+
+    & :is(.word-front, .word-back) {
+      transition: transform 0.4s ease;
+    }
+  }
+}

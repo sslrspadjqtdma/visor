@@ -131,7 +131,7 @@
 
   // ── 패널 기울기 ── 기울어진 모양이 아니라 원래 자리로 판단해, 가장자리에서 떨리지 않는다.
   function initTilt() {
-    const panels = [...document.querySelectorAll(':is(.hud, .mini) > .panel')];
+    const panels = [...document.querySelectorAll(':is(.hud, .mini, .side) > .panel')];
     const flatten = () => panels.forEach((p) => (p.style.transform = ''));
     const typing = (p) => p.contains(document.activeElement) && document.activeElement.matches('input, textarea');
 
@@ -248,7 +248,7 @@
   if (current().tilt && (preview || cachedBoot('bootMode') !== 'off')) root.dataset.boot = 'wait'; // 연출을 고를 때까지 새 탭의 섹션을 숨긴다
 
   document.addEventListener('DOMContentLoaded', async () => {
-    const isHud = document.body.classList.contains('hud');
+    const isHud = Boolean(document.querySelector('.hud'));
     if (isHud) {
       initBoot();
       if (preview) history.replaceState(null, '', location.pathname); // 새로고침하면 다시 틀지 않는다

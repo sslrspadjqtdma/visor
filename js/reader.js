@@ -1,5 +1,6 @@
 // F14 결과 읽기: 응답 카드와 Vault 피드가 함께 쓴다. key는 지금 읽는 글의 이름(문서는 파일 이름).
 import { get } from './storage.js';
+import { el } from './utils.js';
 
 const tts = globalThis.VisorVoice; // js/voice.js
 const listeners = [];
@@ -44,6 +45,21 @@ export function stopReading() {
   turn++;
   tts.stop();
   setCurrent(null);
+}
+
+// 단어의 ▶ 발음 버튼. 읽는 글이 바뀌면 data-key를 보고 ▶/■를 바꾼다.
+export function wordButton(word) {
+  const key = `word:${word}`;
+  const button = el('button', {
+    type: 'button',
+    className: 'icon-button read',
+    textContent: readLabel(key),
+    title: '발음 듣기',
+    'aria-label': `${word} 발음 듣기`,
+    onclick: () => (isReading(key) ? stopReading() : startReading(key, word, () => {}, { english: /[a-z]/i.test(word) })),
+  });
+  button.dataset.key = key;
+  return button;
 }
 
 // 다 읽었거나, 다른 화면에서 읽기 시작했거나 멈췄다.
