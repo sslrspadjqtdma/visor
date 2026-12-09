@@ -155,11 +155,12 @@ function cutName(name) {
 // 카테고리는 직접 고른 것 → 페이지의 분류 → 그 주소에 AI가 정해 둔 것 → hint(라우터가 읽은 것) 순.
 // 검색어나 카테고리를 모를 때만 Gemini를 한 번 부르고, 상품명만 보낸다. 키가 없거나 실패하면 이름 앞부분과 '기타'로 한다.
 // noAi면 Gemini를 부르지 않는다(F36 스캔 1단계).
-async function understand({ name, brand, url, categories }, { key, item, hint, signal, noAi = false }) {
+// named는 부르는 쪽이 정한 검색어(F36 스캔 1단계).
+async function understand({ name, brand, url, categories }, { key, item, hint, signal, noAi = false, named = '' }) {
   const full = brand && !name.toLowerCase().includes(brand.toLowerCase()) ? `${brand} ${name}` : name;
   const saved = key ? await savedQuery(key) : null;
   const category = (key && (await pickedCategory(key))) || matchCategory(categories ?? []) || saved?.category || item?.category || (isCategory(hint) ? hint : '');
-  const query = saved?.query || (full.length <= LONG_NAME ? full : item?.query);
+  const query = named || saved?.query || (full.length <= LONG_NAME ? full : item?.query);
   if (query && category) {
     if (item && saved && item.query !== saved.query) await edit(item.url, () => ({ query: saved.query })); // 같은 상품을 찾을 때 쓴다
     return { query, category };
@@ -244,11 +245,11 @@ export async function queryCard(query, category) {
 }
 
 // 읽은 페이지로. 시크릿 창에서는 기록하지 않는다.
-export async function pageCard(page, { incognito = false, hint = '', signal, noAi = false } = {}) {
+export async function pageCard(page, { incognito = false, hint = '', signal, noAi = false, query: named = '' } = {}) {
   const key = incognito ? '' : productKey(page.url);
   const item = page.price && !incognito ? (await record(page)).item : null;
   const { price, member, unit, currency } = page;
-  const { query, category } = await understand(page, { key, item, hint, signal, noAi });
+  const { query, category } = await understand(page, { key, item, hint, signal, noAi, named });
   const before = !price && key ? (await get('prices')).find((p) => p.url === key) : null; // 전에 직접 입력한 값 등
   const lines = [
     price ? `${member ? '일반판매가 ' : ''}${money(price, currency)}` : '이 페이지에서 가격을 읽지 못했어요.',

@@ -9,6 +9,9 @@ description: 이름을 말하지 않고 지금 화면에 보이는 것을 "이�
 - 새 탭 HUD에서는 웹페이지가 보이지 않으므로 찍지 않고 미니 HUD에서 하라고 안내한다.
 - AI 이용을 막은 사이트(ai-guard)의 화면은 페이지 글자도 읽지 않고 Gemini에 보내지 않는다.
 - 1단계(AI 없음): 찍은 탭의 JSON-LD Product, og:type=product, og:title, itemprop name·price·brand를 읽어 상품 정보가 있으면 설명과 가격 비교 카드(F30)를 바로 보여 준다. 출처 "페이지 정보".
+  - 카테고리: JSON-LD category → 경로(breadcrumb) 글자 순으로 F30 카테고리에 맞춘다("건강/영양제"는 건강식품).
+  - 검색어: 괄호·대괄호 안, 증정·사은품·리뉴얼·무료배송·당일·특가, "1+1", "+" 뒤, "/" 뒤, 끝의 "X 1개"를 빼고 브랜드+상품명+용량을 40자 안으로. 원래 제목은 카드에 작게 남긴다.
+  - 가격: JSON-LD offers.price → meta product:price:amount → itemprop price → 제목 근처에 보이는 "원" 숫자 순. 할인가를 먼저 쓴다.
 - 2단계: 상품 정보가 없으면 화면에 보이는 글자(뷰포트 안, 제목·h1·이미지 alt·캡션 먼저, 1500자 이내)를 그림과 함께 Gemini에 1회 보낸다. 입력창·비밀번호 칸·직접 고치는 칸의 글자는 넣지 않는다. 출처 "이미지 분석".
 - Gemini 답: {type: product|person|character|place|building|country|object, name, name_en, summary(2~3문장), confidence}.
 - person: 얼굴로 누구인지 추정하지 않는다. 함께 보낸 화면 글자나 페이지 제목에 이름이 그대로 있을 때만 이름을 쓰고(코드로도 확인), 확실하지 않으면 "누구인지 알 수 없어요"와 보이는 것만 말한다.

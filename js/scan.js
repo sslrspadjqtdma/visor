@@ -56,7 +56,7 @@ function readScreen(max) {
   const findLd = (data) => {
     if (!data || typeof data !== 'object') return null;
     if (Array.isArray(data)) return data.map(findLd).find(Boolean) ?? null;
-    if (isProductType(data['@type'])) return data;
+    if (isProductType(data['@type']) || (!data['@type'] && data.name && data.offers)) return data; // @type을 빠뜨린 쇼핑몰도 있다
     return findLd(data['@graph']);
   };
   let ld = null;
@@ -73,14 +73,53 @@ function readScreen(max) {
   };
   const brandOf = (b) => one(typeof b === 'string' ? b : [b].flat()[0]?.name);
   const offer = [ld?.offers].flat()[0] ?? {};
+  const toPrice = (value) => Number(String(value ?? '').replace(/[^\d.]/g, '')) || 0;
+
+  // 제목(가장 긴 h1) 근처에 보이는 '원' 가격. 할인가·판매가 이름표 → 할인율이 있으면 더 싼 값 → 첫 값. 배송비·적립·쿠폰·단위 가격은 뺀다.
+  const visiblePrice = () => {
+    const [h1] = [...document.querySelectorAll('h1')].sort((a, b) => one(b.innerText).length - one(a.innerText).length);
+    let area = '';
+    for (let el = h1; el && el !== document.documentElement; el = el.parentElement) {
+      const text = el.innerText ?? '';
+      if (text.length > 3000) break;
+      area = text;
+      if (/\d\s*원/.test(text)) break;
+    }
+    const named = area.match(/(?:할인가|판매가|최종가|혜택가|쿠폰\s*적용가)\s*:?\s*(?:\d{1,2}\s*%\s*)?([\d,]+)\s*원/);
+    if (named) return toPrice(named[1]);
+    const prices = [...area.matchAll(/([\d,]+)\s*원(?!\s*(?:적립|할인|쿠폰|포인트|이상|\/))/g)]
+      .filter((m) => !/(?:배송비?|택배비|적립금?|포인트|쿠폰|할인액|최대|월|당)\s*:?\s*$/.test(area.slice(Math.max(0, m.index - 12), m.index)))
+      .map((m) => toPrice(m[1]))
+      .filter((p) => p >= 10)
+      .slice(0, 3);
+    if (prices.length > 1 && /\d{1,2}\s*%/.test(area)) return Math.min(...prices);
+    return prices[0] ?? 0;
+  };
+
+  // 분류: JSON-LD category → BreadcrumbList → 화면의 경로 글자
+  const trails = () => {
+    const found = [[ld?.category].flat().map((c) => one(typeof c === 'object' ? c?.name : c)).filter(Boolean).join(' > ')];
+    for (const { textContent } of document.querySelectorAll('script[type="application/ld+json" i]')) {
+      try {
+        const lists = [JSON.parse(textContent)].flat().flatMap((d) => [d, ...[d?.['@graph']].flat()]).filter((d) => [d?.['@type']].flat().includes('BreadcrumbList'));
+        for (const list of lists) found.push([list.itemListElement].flat().map((i) => one(i?.name ?? i?.item?.name)).filter(Boolean).join(' > '));
+      } catch {}
+    }
+    const path = document.querySelector('[class*="breadcrumb" i], [id*="breadcrumb" i], nav[aria-label*="breadcrumb" i], [class*="category_path" i], [class*="location" i][class*="nav" i]');
+    if (path) found.push(one(path.innerText).replace(/카테고리 목록 열기|상품 카테고리 정보/g, '').replace(/\s*>\s*/g, ' > '));
+    return found.map(one).filter(Boolean).slice(0, 5);
+  };
+
   let product = null;
   if (ld || scope || /product/i.test(meta('og:type'))) {
-    const price = Number(String(offer.price || offer.lowPrice || prop('price') || meta('product:price:amount')).replace(/[^\d.]/g, '')) || 0;
+    // 가격: JSON-LD offers.price → meta product:price:amount → itemprop price → 제목 근처 보이는 '원'. offers.price가 할인가다
+    const price = toPrice(offer.price || offer.lowPrice) || toPrice(meta('product:price:amount')) || toPrice(prop('price')) || visiblePrice();
     product = {
       name: one(ld?.name) || prop('name') || meta('og:title') || one(document.title),
       brand: brandOf(ld?.brand) || prop('brand'),
       price,
-      currency: one(offer.priceCurrency) || prop('priceCurrency') || meta('product:price:currency'),
+      currency: one(offer.priceCurrency) || meta('product:price:currency') || prop('priceCurrency'),
+      categories: trails(),
     };
   }
 
@@ -115,6 +154,27 @@ function readScreen(max) {
 }
 
 const MAX_TEXT = 1500;
+const MAX_QUERY = 40;
+
+// 쇼핑몰 제목 → 검색어: 괄호·대괄호 안, 증정·사은품·리뉴얼·무료배송·당일·특가, "1+1", "+" 뒤 덧붙임, "/" 뒤, 끝의 "X 1개"를 빼고
+// 브랜드+상품명+용량만 40자 안으로 남긴다.
+export function cleanQuery(name, brand = '') {
+  let q = String(name ?? '')
+    .replace(/\[[^\]]*\]|\([^)]*\)|【[^】]*】|〔[^〕]*〕|\{[^}]*\}|<[^>]*>/g, ' ')
+    .replace(/\d+\s*\+\s*\d+/g, ' ');
+  q = q.split('+')[0].split('/')[0];
+  q = q
+    .replace(/증정|사은품|리뉴얼|무료\s*배송|당일(?:\s*(?:발송|배송|출고))?|특가/g, ' ')
+    .replace(/\s*[xX×*]\s*\d+\s*(?:개|팩|박스|세트|병|통|입|ea)?\s*$/i, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const b = clean(brand, MAX_QUERY);
+  const first = flat(q.split(' ')[0] ?? '');
+  if (b && !flat(q).includes(flat(b)) && !(first && flat(b).includes(first))) q = `${b} ${q}`.trim(); // '제주삼다수'와 '삼다수…'는 붙이지 않는다
+  if (q.length <= MAX_QUERY) return q;
+  const cut = q.slice(0, MAX_QUERY + 1);
+  return (cut.includes(' ') ? cut.slice(0, cut.lastIndexOf(' ')) : q.slice(0, MAX_QUERY)).trim();
+}
 
 // ── 캐시 ── 같은 화면(dHash 차이 6비트 이하)이면 AI 없이 저장 결과를 쓴다. 그림은 저장하지 않는다.
 const CACHE_MS = 7 * 24 * 60 * 60 * 1000;

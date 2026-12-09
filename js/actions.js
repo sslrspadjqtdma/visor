@@ -2,7 +2,7 @@
 import { pickSkill, runSkill } from './router.js';
 import { addSchedules, guessLine, answerQuestion, searchVault, tellWeather } from './skills.js';
 import { WIKI_NOTICE, askWiki } from './wiki.js';
-import { TYPE_LABELS, findScan, getShot, readPage, saveScan, scanImage, scanWiki } from './scan.js';
+import { TYPE_LABELS, cleanQuery, findScan, getShot, readPage, saveScan, scanImage, scanWiki } from './scan.js';
 import { itemLabel, recall } from './recall.js';
 import { openList } from './list-popup.js';
 import { readFx, tellFx } from './fx.js';
@@ -225,17 +225,28 @@ async function scanProduct({ product, tab }, signal) {
     unit: null,
     ...read,
     name: product.name, // JSON-LD → itemprop name → og:title 순
-    brand: read?.brand || product.brand,
-    price: read?.price || product.price,
-    currency: read?.price ? read.currency : /^[A-Za-z]{3}$/.test(product.currency) ? product.currency.toUpperCase() : (read?.currency ?? 'KRW'),
+    brand: product.brand || read?.brand || '',
+    // 분류는 JSON-LD category → 경로(breadcrumb) 글자 순
+    categories: [...product.categories, ...(read?.categories ?? [])],
+    // 가격은 JSON-LD offers.price → meta → itemprop → 제목 근처 '원'
+    price: product.price || read?.price || 0,
+    currency: /^[A-Za-z]{3}$/.test(product.currency) ? product.currency.toUpperCase() : (read?.currency ?? 'KRW'),
   };
-  const card = await pageCard(page, { incognito: tab.incognito, signal, noAi: true });
+  const query = cleanQuery(page.name, page.brand);
+  const card = await pageCard(page, { incognito: tab.incognito, signal, noAi: true, query });
   signal.throwIfAborted();
   await showCardHere(card);
-  const lines = [`상품: ${page.name}`, page.brand ? `브랜드: ${page.brand}` : '', ...card.lines].filter(Boolean);
-  const view = el('div', {}, el('div', { textContent: lines.join('\n') }), el('div', { className: 'answer-source hint', textContent: '가격 비교 카드를 띄웠어요.' }), scanSource('페이지 정보'));
+  const lines = [`상품: ${query}`, page.brand ? `브랜드: ${page.brand}` : '', `카테고리: ${card.select.value}`, ...card.lines.filter((l) => !l.startsWith('검색어:'))].filter(Boolean);
+  const view = el(
+    'div',
+    {},
+    el('div', { textContent: lines.join('\n') }),
+    el('div', { className: 'answer-source hint', textContent: `원래 제목: ${page.name}` }),
+    el('div', { className: 'answer-source hint', textContent: '가격 비교 카드를 띄웠어요.' }),
+    scanSource('페이지 정보'),
+  );
   return {
-    title: `스캔: ${page.name}`,
+    title: `스캔: ${query}`,
     message: view,
     speech: lines.join('\n'),
     action: { actionLabel: '카드 다시 보기', onClick: () => showCardHere(card) },
