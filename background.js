@@ -26,6 +26,7 @@ import { initTabHistory } from './js/tab-history.js';
 import { initKeySync } from './js/key-sync.js';
 import { morningBrief, runPhoneCommand } from './js/phone.js';
 import { CAPTURE_HANDLERS } from './js/capture.js';
+import { PDF_HANDLERS } from './js/pdf.js';
 
 const MAX_TEXT = 15000;
 
@@ -197,6 +198,7 @@ const HANDLERS = {
   ...EDIT_HANDLERS,
   ...FLOAT_HANDLERS,
   ...CAPTURE_HANDLERS,
+  ...PDF_HANDLERS, // F40
   ...SPEECH_HANDLERS,
   syncRhythm: async (message, sender) => {
     if (isOwnPage(sender)) await syncRhythm();

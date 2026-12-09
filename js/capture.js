@@ -7,7 +7,7 @@ export const SCAN_KEY = 'lastCapture';
 export const SCAN_KEEP_MS = 10 * 60 * 1000;
 const SCAN_SIZE = 1600; // 긴 변. 한도와 보관 용량을 아끼려고 줄여 JPEG로 둔다
 
-const isOwnPage = (sender) => Boolean(sender.url?.startsWith(chrome.runtime.getURL('')));
+export const isOwnPage = (sender) => Boolean(sender.url?.startsWith(chrome.runtime.getURL('')));
 const fail = (message) => Object.assign(new Error(message), { kind: 'other' });
 
 // 크롬이 찍게 해 주지 않는 페이지: chrome://, 다른 확장프로그램, 웹스토어
@@ -18,14 +18,14 @@ function canCapture(url = '') {
   return hostname !== 'chromewebstore.google.com' && !(hostname === 'chrome.google.com' && pathname.startsWith('/webstore'));
 }
 
-// capture_20261209_143005.png (서울 시각)
-function fileName(now = new Date()) {
+// VISOR/capture_20261209_143005.png (서울 시각). F40 PDF는 page_….pdf
+export function fileName(prefix = 'capture', ext = 'png', now = new Date()) {
   const stamp = now.toLocaleString('sv-SE', { timeZone: 'Asia/Seoul' }).replace(/\D/g, '');
-  return `${FOLDER}/capture_${stamp.slice(0, 8)}_${stamp.slice(8, 14)}.png`;
+  return `${FOLDER}/${prefix}_${stamp.slice(0, 8)}_${stamp.slice(8, 14)}.${ext}`;
 }
 
 // 떠 있는 창을 숨기거나 다시 보인다. 숨길 때는 화면에서 사라질 때까지 기다린다.
-const hideFloat = (tabId, hidden) =>
+export const hideFloat = (tabId, hidden) =>
   chrome.scripting
     .executeScript({ target: { tabId, frameIds: [0] }, func: (on) => globalThis.VisorFloat?.hide?.(on), args: [hidden] })
     .catch(() => {});

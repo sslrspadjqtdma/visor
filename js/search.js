@@ -7,6 +7,7 @@ import { isMemo } from './memo.js';
 import { isScan } from './scan.js';
 import { isQr } from './qr.js';
 import { calcSkill } from './calc.js';
+import { viewedTab } from './sessions.js';
 import { closeList, initList, openList } from './list-popup.js';
 import { listKind } from './list-kind.js';
 import { saveDoc } from './vault.js';
@@ -184,6 +185,38 @@ async function capture() {
   }
 }
 
+// F40 "PDF"가 들어가면 AI 없이 지금 보는 탭 전체를 PDF로 저장한다. 새 탭 HUD면 그 전에 보던 탭.
+const isPdf = (text) => /pdf/i.test(text);
+
+async function savePdf() {
+  hideResponse();
+  const endRun = startRun();
+  try {
+    const tab = await viewedTab();
+    if (!tab) {
+      flashError();
+      return showResponse('이 페이지는 PDF로 저장할 수 없어요.', { error: true });
+    }
+    showResponse('PDF로 만드는 중…', { loading: true });
+    const res = await chrome.runtime.sendMessage({ type: 'savePdf', tabId: tab.id }).catch(() => null);
+    if (!res?.ok) {
+      flashError();
+      return showResponse(res?.message ?? 'PDF로 저장하지 못했어요. 확장프로그램을 새로고침하고 다시 시도하세요.', { error: true });
+    }
+    const { id, filename } = res.data;
+    const open = () =>
+      chrome.downloads.open(id).catch((e) => {
+        console.warn('PDF 열기:', e.message);
+        showResponse('파일을 열지 못했어요. 다운로드 폴더의 VISOR 폴더를 확인하세요.', { error: true });
+      });
+    showResponse(`PDF로 저장했어요.
+다운로드 폴더/${filename}`, { actionLabel: '열기', onClick: open });
+    pulse();
+  } finally {
+    endRun();
+  }
+}
+
 // 코어·리듬 배지·커맨드 덱: 라우터 없이 바로 실행한다. 실행 중에 또 누르면 무시한다.
 export async function runRoutine(name) {
   if (runningRoutine === name) return;
@@ -209,6 +242,13 @@ async function submit(e) {
     input.select();
     unchoose();
     return runAi((signal, onSkill) => runAction('qr', query, signal, onSkill), { query });
+  }
+
+  // F40 "PDF"가 들어가면 라우터·Gemini 없이 지금 탭 전체를 PDF로 저장한다. 키가 없어도 된다.
+  if (isPdf(query)) {
+    input.select();
+    unchoose();
+    return savePdf();
   }
 
   // F39 숫자+연산·단위는 라우터 없이 바로 계산하고, 금액+통화(100달러 원화로)는 바로 fx로 보낸다. 키가 없어도 된다.
