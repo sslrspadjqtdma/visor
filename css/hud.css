@@ -1321,6 +1321,14 @@ li:focus-within > .trash {
   color: var(--cyan);
 }
 
+/* F36 스캔: 출처·라이선스 줄은 글이 스크롤돼도 카드 아래에 보인다 */
+.pinned-source {
+  position: sticky;
+  bottom: 0;
+  padding-top: 6px;
+  background: var(--glass-solid);
+}
+
 .evidence {
   margin: 4px 0 0;
   padding: 0;
