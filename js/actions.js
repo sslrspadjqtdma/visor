@@ -1,8 +1,8 @@
 // 라우터가 고른 스킬을 실행하고, 결과를 피드 추가 같은 동작으로 옮긴다.
 import { pickSkill, runSkill } from './router.js';
 import { addSchedules, guessLine, answerQuestion, searchVault, tellWeather } from './skills.js';
-import { WIKI_NOTICE, askWiki, pickPage } from './wiki.js';
-import { TYPE_LABELS, getShot, readPage, scanImage } from './scan.js';
+import { WIKI_NOTICE, askWiki } from './wiki.js';
+import { TYPE_LABELS, findScan, getShot, readPage, saveScan, scanImage, scanWiki } from './scan.js';
 import { itemLabel, recall } from './recall.js';
 import { openList } from './list-popup.js';
 import { readFx, tellFx } from './fx.js';
@@ -153,8 +153,9 @@ function wikiSentences(text) {
 
 // F36 지금 보이는 화면("방금 찍은 거"면 찍어 둔 스샷)을 스캔한다.
 // 1단계: 페이지에 상품 정보가 있으면 AI 없이 가격 비교 카드. 2단계: 없으면 그림과 화면 글자로 Gemini 1회.
-async function scan(text, signal) {
-  const shot = await getShot(text);
+// again: [다시 스캔]으로 같은 그림을 캐시 없이 다시 본다.
+async function scan(text, signal, args, again = null) {
+  const shot = again ?? (await getShot(text));
   if (!shot) return { message: '먼저 스샷을 찍어 주세요. 미니 HUD에 "스샷"이라고 하면 찍히고, 10분 안에 스캔할 수 있어요.', error: true };
   const reason = await banReason(shot.url); // 막은 사이트면 페이지 글자도 읽지 않는다
   if (reason) return { message: `AI 이용을 막은 사이트에서 찍은 캡처라 스캔하지 않아요. (${reason})`, error: true };
@@ -162,14 +163,18 @@ async function scan(text, signal) {
   signal.throwIfAborted();
   if (screen?.product?.name) return scanProduct(screen, signal);
 
-  const found = await scanImage(text, shot, signal, screen?.text ?? '');
+  // 같은 화면을 전에 스캔했으면 AI를 부르지 않는다.
+  const cached = again ? null : await findScan(shot.hash, shot.url);
+  const found = cached?.result ?? (await scanImage(text, shot, signal, screen?.text ?? ''));
   signal.throwIfAborted();
+  if (!cached) await saveScan(shot.hash, shot.url, found);
   const label = TYPE_LABELS[found.type];
   const shown = found.name || found.nameEn;
   const both = found.name && found.nameEn && found.name !== found.nameEn ? `${found.name} (${found.nameEn})` : shown;
   const head = found.unknown ? '누구인지 알 수 없어요.' : shown ? `${label}: ${both}` : `${label} · 이름을 알 수 없어요.`;
   const lines = [head, ...(!found.unknown && shown && !found.sure ? ['확실하지 않아요.'] : []), found.summary].filter(Boolean);
-  const view = el('div', {}, el('div', { textContent: lines.join('\n') }), scanSource('이미지 분석'));
+  const view = el('div', {}, el('div', { textContent: lines.join('\n') }), scanSource(cached ? '이미지 분석 · 이전 스캔 결과' : '이미지 분석'));
+  if (cached) view.append(rescanButton(text, shot));
   const result = { title: `스캔: ${shown || label}`, message: view, speech: lines.join('\n') };
 
   if (found.type === 'product' && shown) {
@@ -180,7 +185,7 @@ async function scan(text, signal) {
     return { ...result, action: { actionLabel: '카드 다시 보기', onClick: () => showCardHere(card) } };
   }
   if (found.unknown || !shown) return result;
-  const page = await pickPage(found.name || found.nameEn, found.nameEn, signal);
+  const page = await scanWiki(found.name, found.nameEn, signal);
   signal.throwIfAborted();
   const summary = page ? wikiSentences(page.extract) : '';
   // 출처 줄은 글이 길어 스크롤돼도 카드 아래에 붙어 있다. 읽기(TTS)는 speech의 설명만 읽는다.
@@ -189,6 +194,25 @@ async function scan(text, signal) {
 }
 
 const scanSource = (from) => el('div', { className: 'answer-source hint', textContent: `출처: ${from}` });
+
+// 저장 결과를 보여 줄 때: 같은 그림을 AI로 다시 보고 결과를 바꿔 저장한다.
+function rescanButton(text, shot) {
+  return el('button', {
+    type: 'button',
+    className: 'search-more',
+    textContent: '다시 스캔',
+    onclick: async () => {
+      const stop = new AbortController();
+      showResponse('다시 스캔하고 있어요…', { loading: true, onClose: () => stop.abort() });
+      try {
+        const { message, speech, error, action } = await scan(text, stop.signal, {}, shot);
+        if (!stop.signal.aborted) showResponse(message, { speech, error, ...action });
+      } catch (e) {
+        if (!stop.signal.aborted) showResponse(e.message, { error: true });
+      }
+    },
+  });
+}
 
 // 1단계: 페이지의 상품 정보(JSON-LD Product, og:type, itemprop)로 AI 없이 F30 가격 비교 카드를 띄운다.
 async function scanProduct({ product, tab }, signal) {

@@ -30,9 +30,34 @@ const hideFloat = (tabId, hidden) =>
     .executeScript({ target: { tabId, frameIds: [0] }, func: (on) => globalThis.VisorFloat?.hide?.(on), args: [hidden] })
     .catch(() => {});
 
-// 스캔용으로 줄인 JPEG → { data(base64), mimeType }
+// dHash: 9x8 흑백으로 줄여 옆 칸보다 밝으면 1. 64비트를 16진수 16자로. 같은 화면을 다시 스캔하면 AI 없이 저장 결과를 쓴다.
+function dHash(bitmap) {
+  const canvas = new OffscreenCanvas(9, 8);
+  const context = canvas.getContext('2d', { willReadFrequently: true });
+  context.drawImage(bitmap, 0, 0, 9, 8);
+  const { data } = context.getImageData(0, 0, 9, 8);
+  const gray = (x, y) => {
+    const i = (y * 9 + x) * 4;
+    return data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114;
+  };
+  let hex = '';
+  for (let y = 0; y < 8; y++) {
+    for (let half = 0; half < 2; half++) {
+      let nibble = 0;
+      for (let k = 0; k < 4; k++) {
+        const x = half * 4 + k;
+        nibble = (nibble << 1) | (gray(x, y) > gray(x + 1, y) ? 1 : 0);
+      }
+      hex += nibble.toString(16);
+    }
+  }
+  return hex;
+}
+
+// 스캔용으로 줄인 JPEG → { data(base64), mimeType, hash }
 async function toJpeg(image) {
   const bitmap = await createImageBitmap(await (await fetch(image)).blob());
+  const hash = dHash(bitmap);
   const scale = Math.min(1, SCAN_SIZE / Math.max(bitmap.width, bitmap.height));
   const canvas = new OffscreenCanvas(Math.round(bitmap.width * scale), Math.round(bitmap.height * scale));
   canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
@@ -40,10 +65,10 @@ async function toJpeg(image) {
   const bytes = new Uint8Array(await (await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.8 })).arrayBuffer());
   let binary = '';
   for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return { data: btoa(binary), mimeType: 'image/jpeg' };
+  return { data: btoa(binary), mimeType: 'image/jpeg', hash };
 }
 
-// "방금 찍은 거 스캔"용 사본: { at, data, mimeType, url, title, tabId }. 실패해도 캡처는 그대로 둔다.
+// "방금 찍은 거 스캔"용 사본: { at, data, mimeType, hash, url, title, tabId }. 실패해도 캡처는 그대로 둔다.
 async function keepForScan(image, { url = '', title = '', id: tabId }) {
   try {
     await chrome.storage.session.set({ [SCAN_KEY]: { at: Date.now(), ...(await toJpeg(image)), url, title, tabId } });
@@ -78,7 +103,7 @@ async function capture({ windowId }, sender) {
   return { id, filename };
 }
 
-// F36 스캔: 파일로 저장하지 않고 그림만 돌려준다. 새 탭 HUD는 자기 화면만 찍히므로 막는다. → { data, mimeType, url, title, tabId }
+// F36 스캔: 파일로 저장하지 않고 그림만 돌려준다. 새 탭 HUD는 자기 화면만 찍히므로 막는다. → { data, mimeType, hash, url, title, tabId }
 async function scanShot({ windowId }, sender) {
   if (sender.tab?.url?.startsWith(chrome.runtime.getURL(''))) {
     throw fail('새 탭 화면은 스캔할 수 없어요. 웹페이지에서 미니 HUD를 열고 스캔해 주세요. 찍어 둔 스샷은 "방금 찍은 거 스캔"으로 볼 수 있어요.');

@@ -3,6 +3,8 @@
 import { generate } from './gemini.js';
 import { CATEGORIES, OTHER, isCategory } from './categories.js';
 import { SCAN_KEY, SCAN_KEEP_MS } from './capture.js';
+import { pickPage } from './wiki.js';
+import { get, update } from './storage.js';
 
 export const isScan = (text) => /스캔/.test(text);
 // "방금 찍은 거 스캔"처럼 찍어 둔 스샷을 가리키면 새로 찍지 않는다.
@@ -113,6 +115,53 @@ function readScreen(max) {
 }
 
 const MAX_TEXT = 1500;
+
+// ── 캐시 ── 같은 화면(dHash 차이 6비트 이하)이면 AI 없이 저장 결과를 쓴다. 그림은 저장하지 않는다.
+const CACHE_MS = 7 * 24 * 60 * 60 * 1000;
+const MAX_CACHE = 100;
+const SAME_BITS = 6;
+const MAX_EXTRACT = 1500;
+const isFresh = ({ at }) => Date.now() - at >= 0 && Date.now() - at < CACHE_MS;
+const BITS = [0, 1, 1, 2, 1, 2, 2, 3, 1, 2, 2, 3, 2, 3, 3, 4];
+
+// 16진수 16자 두 해시의 다른 비트 수
+export function hashDistance(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return Infinity;
+  let bits = 0;
+  for (let i = 0; i < a.length; i++) bits += BITS[parseInt(a[i], 16) ^ parseInt(b[i], 16)];
+  return bits;
+}
+
+const FLAT_BITS = 8; // 1비트가 이보다 적으면 거의 단색 화면이라 다른 페이지와도 해시가 같아진다. 그때는 같은 주소일 때만 쓴다
+
+// → { hash, url, result, at } | null
+export async function findScan(hash, url) {
+  if (!hash) return null;
+  const flatScreen = hashDistance(hash, '0'.repeat(hash.length)) < FLAT_BITS;
+  return (await get('scanCache')).find((e) => isFresh(e) && hashDistance(e.hash, hash) <= SAME_BITS && (!flatScreen || e.url === url)) ?? null;
+}
+
+export async function saveScan(hash, url, result) {
+  if (!hash) return;
+  await update('scanCache', (list) =>
+    [{ hash, url, result, at: Date.now() }, ...list.filter((e) => isFresh(e) && hashDistance(e.hash, hash) > SAME_BITS)].slice(0, MAX_CACHE),
+  );
+}
+
+// 위키백과 문서는 이름별로 7일 동안 다시 쓴다. 찾지 못한 것은 저장하지 않는다(연결 실패일 수 있다).
+export async function scanWiki(name, english, signal) {
+  const key = `${name}|${english}`.toLowerCase();
+  const cache = await get('scanWikiCache');
+  const saved = Object.hasOwn(cache, key) ? cache[key] : null;
+  if (saved && isFresh(saved)) return saved.page;
+  const found = await pickPage(name || english, english, signal);
+  if (!found) return null;
+  const page = { title: found.title, url: found.url, extract: found.extract.slice(0, MAX_EXTRACT) };
+  await update('scanWikiCache', (c) =>
+    Object.fromEntries([...Object.entries(c).filter(([k, e]) => k !== key && isFresh(e)), [key, { at: Date.now(), page }]].slice(-MAX_CACHE)),
+  );
+  return page;
+}
 
 // 찍은 탭이 아직 그 페이지면 읽는다. 읽을 수 없으면 null
 export async function readPage(shot) {
