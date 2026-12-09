@@ -20,7 +20,20 @@ function sameSecret(a, b) {
   return diff === 0 && x.length > 0;
 }
 
-const bearer = (request) => request.headers.get('Authorization')?.match(/^Bearer\s+(.+)$/)?.[1] ?? '';
+// Authorization: Bearer <API_TOKEN>. MacroDroid에서 'Bearer'를 두 번 넣거나 따옴표로 감싼 값도 받아 준다.
+const bearer = (request) =>
+  (request.headers.get('Authorization') ?? '')
+    .trim()
+    .replace(/^(Bearer\s+)+/i, '')
+    .replace(/^["']|["']$/g, '');
+
+// 토큰이 틀리면 401과 함께 폰이 읽을 수 있는 speakText를 준다. 이 401은 Gemini가 아니라 Worker의 토큰 확인이다.
+function unauthorized(request) {
+  const header = request.headers.get('Authorization');
+  const why = !header ? 'Authorization 헤더 없음' : !/^\s*Bearer\s/i.test(header) ? 'Bearer로 시작하지 않음' : 'API_TOKEN 다름';
+  console.warn(`인증 실패 ${new URL(request.url).pathname}: ${why}`); // 토큰 값은 남기지 않는다
+  return json({ error: 'unauthorized', reason: why, speakText: `VISOR 토큰을 확인해 주세요. ${why}.` }, 401);
+}
 
 const SENT_NOTICE = '자세한 건 텔레그램에 보냈어요.';
 
@@ -50,7 +63,7 @@ async function command(request, env) {
 
 // 텔레그램 웹훅: setWebhook의 secret_token(=API_TOKEN) 헤더와 내 chat ID가 맞을 때만. 다른 곳의 메시지는 읽고 버린다.
 async function telegram(request, env, ctx) {
-  if (!sameSecret(request.headers.get('X-Telegram-Bot-Api-Secret-Token'), env.API_TOKEN)) return new Response('forbidden', { status: 403 });
+  if (!sameSecret(request.headers.get('X-Telegram-Bot-Api-Secret-Token'), String(env.API_TOKEN ?? '').trim())) return new Response('forbidden', { status: 403 });
   const update = await request.json().catch(() => ({}));
   const message = update.message ?? update.edited_message;
   if (!message || String(message.chat?.id) !== String(env.CHAT_ID)) return new Response('ok');
@@ -106,7 +119,7 @@ export default {
   async fetch(request, env, ctx) {
     const { pathname } = new URL(request.url);
     if (request.method === 'POST' && pathname === '/telegram') return telegram(request, env, ctx);
-    if (!sameSecret(bearer(request), env.API_TOKEN)) return json({ error: 'unauthorized' }, 401);
+    if (!sameSecret(bearer(request), String(env.API_TOKEN ?? '').trim())) return unauthorized(request);
     if (request.method === 'POST' && pathname === '/command') return command(request, env, ctx);
     if (request.method === 'GET' && pathname === '/health') return json({ ok: true });
     if (pathname === '/sync' && ['GET', 'POST'].includes(request.method)) {

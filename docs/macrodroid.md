@@ -143,7 +143,7 @@ Content-Type: application/json
 | 증상 | 확인할 것 |
 | --- | --- |
 | "연결하지 못했어요" | `visor_url` 끝에 `/`가 붙었는지, 폰 인터넷, Workers 배포 여부 |
-| 응답 코드 401 | `visor_token`이 Workers의 API_TOKEN과 같은지 |
+| 응답 코드 401 | Gemini가 아니라 Worker의 토큰 확인이다(Gemini 오류는 200에 speakText로 온다). 응답의 `reason`(헤더 없음·Bearer로 시작하지 않음·API_TOKEN 다름)을 보고 `visor_token`과 헤더를 확인 |
 | 아무 말도 안 함 | HTTP 요청의 응답 저장 변수 이름, JSON 파싱 여부, TTS 엔진(설정 → 텍스트 음성 변환)이 한국어인지 |
 | 따옴표가 든 말에서 실패 | 1번 매크로 4번(따옴표 바꾸기)을 넣었는지 |
 | 긴 답이 텔레그램으로 안 옴 | Workers의 TELEGRAM_TOKEN·CHAT_ID secret. 응답의 `telegram`이 false면 못 보낸 것 |

@@ -11,17 +11,22 @@ export class GeminiError extends Error {
   }
 }
 
+// 폰·텔레그램이 보낸 요청 헤더(Authorization 등)는 넘기지 않는다. Gemini에 Authorization이 함께 가면 키 대신 OAuth로 보고 401을 준다.
+// 헤더는 이 두 개만, 키는 env.GEMINI_KEY만 쓴다.
 async function request(key, model, body) {
   const res = await fetch(modelUrl(model), {
     method: 'POST',
-    headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' },
+    headers: new Headers([
+      ['x-goog-api-key', key],
+      ['Content-Type', 'application/json'],
+    ]),
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
   });
   if (res.ok) return res.json();
   const { error } = await res.json().catch(() => ({}));
   console.warn(`Gemini ${res.status} (${model}): ${error?.message ?? ''}`);
-  if ([401, 403].includes(res.status)) throw new GeminiError('Gemini 키가 올바르지 않아요. wrangler secret의 GEMINI_KEY를 확인하세요.', res.status);
+  if ([401, 403].includes(res.status)) throw new GeminiError(`Gemini 키가 올바르지 않아요(${res.status}). wrangler secret의 GEMINI_KEY를 확인하세요.`, res.status);
   if (res.status === 429) throw new GeminiError('Gemini 사용량을 넘었어요. 잠시 후 다시 해 주세요.', 429);
   throw new GeminiError(`Gemini 오류(${res.status})가 났어요.`, res.status);
 }
@@ -47,8 +52,9 @@ async function requestWithRetry(key, body) {
 
 // system + text → 답 글자. json이면 파싱한 값.
 export async function generate(env, { system, text, json = false, temperature }) {
-  if (!env.GEMINI_KEY) throw new GeminiError('GEMINI_KEY가 없어요. wrangler secret put GEMINI_KEY로 넣어 주세요.');
-  const data = await requestWithRetry(env.GEMINI_KEY, {
+  const key = String(env.GEMINI_KEY ?? '').trim(); // secret을 넣을 때 붙은 줄바꿈·공백은 뗀다
+  if (!key) throw new GeminiError('GEMINI_KEY가 없어요. wrangler secret put GEMINI_KEY로 넣어 주세요.');
+  const data = await requestWithRetry(key, {
     systemInstruction: { parts: [{ text: system }] },
     contents: [{ role: 'user', parts: [{ text }] }],
     generationConfig: { ...(json && { responseMimeType: 'application/json' }), ...(temperature !== undefined && { temperature }) },
