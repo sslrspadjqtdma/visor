@@ -10,6 +10,7 @@ import { feedDoc, feedReply, tellFeed } from './feeds.js';
 import { NO_REMINDERS, cancelReminders, listReminders, remindReply, runRemind, whenLabel } from './reminders.js';
 import { runMemo } from './memo.js';
 import { makeQr } from './qr.js';
+import { makeCalc } from './calc.js';
 import { session } from './session-view.js';
 import { viewedTab } from './sessions.js';
 import { muteTabs, readMute } from './mute.js';
@@ -482,6 +483,7 @@ const ACTIONS = {
   memo: (text, signal, args) => runMemo(text, args),
   mute, // F35
   tab, // F37
+  calc: makeCalc, // F39 숫자+연산·단위면 search.js가 라우터 없이 바로 부른다(AI 0회)
   qr: makeQr, // F38 "QR"·"큐알"이 들어가면 search.js가 라우터 없이 바로 부른다(AI 0회)
   scan, // F36 "스캔"이 들어가면 search.js가 라우터 없이 바로 부른다
   brief: routine('brief'),

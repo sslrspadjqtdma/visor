@@ -6,6 +6,7 @@ import { searchWeb } from './sites.js';
 import { isMemo } from './memo.js';
 import { isScan } from './scan.js';
 import { isQr } from './qr.js';
+import { calcSkill } from './calc.js';
 import { closeList, initList, openList } from './list-popup.js';
 import { listKind } from './list-kind.js';
 import { saveDoc } from './vault.js';
@@ -208,6 +209,14 @@ async function submit(e) {
     input.select();
     unchoose();
     return runAi((signal, onSkill) => runAction('qr', query, signal, onSkill), { query });
+  }
+
+  // F39 숫자+연산·단위는 라우터 없이 바로 계산하고, 금액+통화(100달러 원화로)는 바로 fx로 보낸다. 키가 없어도 된다.
+  const direct = !chosen || chosen === 'ask' ? calcSkill(query) : '';
+  if (direct) {
+    input.select();
+    unchoose();
+    return runAi((signal, onSkill) => runAction(direct, query, signal, onSkill), { query });
   }
 
   // F36 "스캔"이 들어가면 라우터 없이 지금 화면을 찍어 스캔한다. "캡처한 거 스캔"도 스캔이다.

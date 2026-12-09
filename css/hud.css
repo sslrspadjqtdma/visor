@@ -1336,6 +1336,15 @@ li:focus-within > .trash {
   overflow-wrap: anywhere;
 }
 
+/* F39 계산 카드: 식은 작게, 답은 크게 */
+.calc-answer {
+  margin: 4px 0;
+  font-size: 1.6em;
+  font-weight: 600;
+  color: var(--cyan);
+  overflow-wrap: anywhere;
+}
+
 /* F36 스캔: 출처·라이선스 줄은 글이 스크롤돼도 카드 아래에 보인다 */
 .pinned-source {
   position: sticky;
