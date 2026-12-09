@@ -28,6 +28,9 @@
 | v1.2 | 2026-12-08 | 가격 비교, 유튜브 영상 요약, 떠 있는 창, 홀로그램·부팅 연출 (F30, F31, F19) |
 | v1.3 | 2026-12-09 | 3D 회전 화면, 지식 답변, 세션 북마크, 저장 목록 팝업, 음성·하루 리듬 다듬기 (F32, F33, F25, F14) |
 | v1.4 | 2026-12-09 | 3차 휴대폰 상시 연동 기획: Cloudflare Workers 허브, 폰 호출·미니 HUD, 사진 스캔, 파일 전송, PC 작업 대기열(여러 PC 대상 지정 포함), 로컬 서버 + Claude Code (F41~F48). 로드맵 3차·4차 순서 변경 |
+| v3.0 | 2026-12-09 | F41 Workers 허브: visor-worker(D1, Bearer API_TOKEN), /command·/telegram 웹훅·Cron 일정 알림, 설정의 Workers 연동 스위치 |
+| v3.1 | 2026-12-09 | F41 /sync: 일정·메모를 Workers와 주고받기(나중에 고친 쪽 우선, deleted 표시), 설정에 Workers 주소·API_TOKEN·연결 테스트 |
+| v3.2 | 2026-12-09 | F42 MacroDroid 호출(docs/macrodroid.md, 음성 두 문장 규칙), Gemini 호출을 미국(wnam) Durable Object로 프록시, 503이면 예비 모델로 |
 
 ## 개요
 
