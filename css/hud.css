@@ -1321,6 +1321,21 @@ li:focus-within > .trash {
   color: var(--cyan);
 }
 
+/* F38 QR 카드: 흰 바탕 QR 그림과 주소 */
+.qr-image {
+  display: block;
+  width: 180px;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto 8px;
+  image-rendering: pixelated;
+}
+
+.qr-title,
+.qr-url {
+  overflow-wrap: anywhere;
+}
+
 /* F36 스캔: 출처·라이선스 줄은 글이 스크롤돼도 카드 아래에 보인다 */
 .pinned-source {
   position: sticky;

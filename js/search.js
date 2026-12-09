@@ -5,6 +5,7 @@ import { runCommand, runAction } from './actions.js';
 import { searchWeb } from './sites.js';
 import { isMemo } from './memo.js';
 import { isScan } from './scan.js';
+import { isQr } from './qr.js';
 import { closeList, initList, openList } from './list-popup.js';
 import { listKind } from './list-kind.js';
 import { saveDoc } from './vault.js';
@@ -201,6 +202,13 @@ async function submit(e) {
   if (!query) return;
 
   if (mode === 'GOOGLE') return searchWeb(query);
+
+  // F38 "QR"·"큐알"이 들어가면 라우터·Gemini 없이 지금 탭 주소를 QR로 보여 준다. 키가 없어도 된다.
+  if (isQr(query)) {
+    input.select();
+    unchoose();
+    return runAi((signal, onSkill) => runAction('qr', query, signal, onSkill), { query });
+  }
 
   // F36 "스캔"이 들어가면 라우터 없이 지금 화면을 찍어 스캔한다. "캡처한 거 스캔"도 스캔이다.
   const scan = isScan(query);
