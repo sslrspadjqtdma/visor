@@ -11,6 +11,7 @@ import { runMemo } from './memo.js';
 import { session } from './session-view.js';
 import { viewedTab } from './sessions.js';
 import { muteTabs, readMute } from './mute.js';
+import { closeTabs, duplicateTabs, findTabs, goToTab, idleLabel, idleTabs, minutesLabel, readTabArgs, restoreTabs } from './tab-tidy.js';
 import { isSameProduct, pageCard, queryCard, readQuery, readTab, tabCard } from './price.js';
 import { showCardHere } from './mail-view.js';
 import { fillForm } from './schedule.js';
@@ -66,6 +67,58 @@ async function schedule(text, signal) {
     speech: error ? '' : [...lines, ...guessed.map((i) => guessLine(i, many))].join('\n'),
     keepOpen: true,
     error,
+  };
+}
+
+// F37 탭 찾기·정리. 한 줄: 제목과 사이트(정리면 마지막으로 본 때)
+function tabRow(t, onclick, idle = false) {
+  const host = (() => {
+    try {
+      return new URL(t.url).hostname;
+    } catch {
+      return t.url;
+    }
+  })();
+  const label = el('span', { textContent: t.title || t.url });
+  const hint = el('span', { className: 'hint', textContent: ` · ${idle && t.lastAccessed ? idleLabel(t.lastAccessed) : host}` });
+  return el('li', {}, onclick ? el('button', { type: 'button', title: t.url, onclick }, label, hint) : el('span', { title: t.url }, label, hint));
+}
+
+async function tab(text, signal, args) {
+  const { action, query, minutes } = readTabArgs(text, args);
+  if (action === 'find') {
+    if (!query) return { message: '찾을 탭의 이름을 함께 말해 주세요. 예: 유튜브 탭 찾아줘', error: true };
+    const found = await findTabs(query);
+    signal.throwIfAborted();
+    if (!found.length) return { message: `'${query}' 탭을 찾지 못했어요.` };
+    if (found.length === 1) {
+      await goToTab(found[0]);
+      return { message: `탭으로 이동했어요.\n${found[0].title || found[0].url}` };
+    }
+    const heading = `'${query}' 탭 ${found.length}개. 누르면 그 탭으로 가요.`;
+    const rows = found.map((t) => tabRow(t, () => goToTab(t).catch((e) => showResponse(`그 탭으로 가지 못했어요. 이미 닫혔을 수 있어요. (${e.message})`, { error: true }))));
+    return { message: el('div', {}, el('div', { textContent: heading }), el('ul', { className: 'evidence' }, ...rows)), speech: heading, keepOpen: true };
+  }
+
+  const current = await viewedTab();
+  const list = action === 'dedupe' ? await duplicateTabs(current) : await idleTabs(minutes, current);
+  signal.throwIfAborted();
+  const what = action === 'dedupe' ? '같은 주소로 겹친 탭' : `${minutesLabel(minutes)} 넘게 안 본 탭`;
+  if (!list.length) return { message: `${what}이 없어요. 고정한 탭·소리 나는 탭·지금 탭은 빼고 봤어요.` };
+  const heading = `${what} ${list.length}개를 닫을까요? 고정한 탭·소리 나는 탭·지금 탭은 빼고 골랐어요.`;
+  const closeAll = async () => {
+    const closed = await closeTabs(list, current);
+    const undo = async () => {
+      const count = await restoreTabs(closed);
+      showResponse(count ? `탭 ${count}개를 다시 열었어요.` : '다시 열 탭을 찾지 못했어요. 최근 닫은 탭 목록에서 열어 주세요.', { error: !count });
+    };
+    showResponse(`탭 ${closed.length}개를 닫았어요.`, { actionLabel: '되돌리기', doneLabel: '되돌렸어요', onClick: undo });
+  };
+  return {
+    message: el('div', {}, el('div', { textContent: heading }), el('ul', { className: 'evidence' }, ...list.map((t) => tabRow(t, null, action === 'idle')))),
+    speech: heading,
+    keepOpen: true,
+    action: { actionLabel: '모두 닫기', doneLabel: '닫았어요', onClick: closeAll },
   };
 }
 
@@ -294,6 +347,7 @@ const ACTIONS = {
   price,
   memo: (text, signal, args) => runMemo(text, args),
   mute, // F35
+  tab, // F37
   brief: routine('brief'),
   plan: routine('plan'),
   close: routine('close'),

@@ -1,0 +1,104 @@
+// F37 탭 찾기·정리: 모든 창의 탭에서 찾아 그 탭으로 가거나, 같은 주소 탭·오래 안 본 탭을 골라 닫는다.
+// Gemini는 라우터 1번만 쓴다. 고정한 탭·소리 나는 탭·지금 탭은 닫지 않는다.
+const ACTIONS = ['find', 'dedupe', 'idle'];
+const DEFAULT_MINUTES = 60;
+const MAX_MINUTES = 30 * 24 * 60;
+const MAX_QUERY = 60;
+
+const isWeb = (url) => /^(https?|file):/i.test(url ?? '');
+const flat = (text) => String(text ?? '').toLowerCase().replace(/\s+/g, '');
+
+// "2시간" → 120. 없으면 0
+function readMinutes(text) {
+  const m = text.match(/(\d+(?:\.\d+)?)\s*(분|시간|일)/);
+  if (!m) return 0;
+  return Math.round(Number(m[1]) * { 분: 1, 시간: 60, 일: 1440 }[m[2]]);
+}
+
+// 라우터가 채운 args. 비었으면 문장에서 읽는다. → { action, query, minutes }
+export function readTabArgs(text, args = {}) {
+  const action = ACTIONS.includes(args.action) ? args.action : /중복|같은\s*(?:주소|탭|페이지)|겹치는/.test(text) ? 'dedupe' : /안\s*(?:본|쓴|쓰는|보는)|오래|방치|묵은/.test(text) ? 'idle' : 'find';
+  const picked = typeof args.query === 'string' ? args.query.trim().slice(0, MAX_QUERY) : '';
+  const query = picked || text.replace(/\s*(?:탭|창)?\s*(?:을|를)?\s*(?:찾아|어디|열려\s*있는|켜진)[\s\S]*$/, '').trim().slice(0, MAX_QUERY);
+  const asked = Number(args.minutes);
+  const minutes = Math.min(MAX_MINUTES, Math.max(1, Number.isFinite(asked) && asked > 0 ? Math.round(asked) : readMinutes(text) || DEFAULT_MINUTES));
+  return { action, query, minutes };
+}
+
+const allTabs = async () => (await chrome.tabs.query({})).filter((t) => isWeb(t.url));
+
+// 제목·주소에 query가 들어간 탭. 최근에 본 탭이 먼저
+export async function findTabs(query) {
+  const q = flat(query);
+  if (!q) return [];
+  return (await allTabs()).filter((t) => flat(t.title).includes(q) || flat(t.url).includes(q)).sort((a, b) => (b.lastAccessed ?? 0) - (a.lastAccessed ?? 0));
+}
+
+export async function goToTab({ id, windowId }) {
+  await chrome.tabs.update(id, { active: true });
+  await chrome.windows.update(windowId, { focused: true });
+}
+
+const keep = (t, current) => t.pinned || t.audible || t.id === current?.id;
+const sameUrl = (url) => url.replace(/#.*$/, '');
+
+// 같은 주소 탭 중 하나만 남긴다. 남길 탭: 닫지 않는 탭(고정·소리·지금 탭) → 최근에 본 탭. → 닫을 탭들
+export async function duplicateTabs(current) {
+  const groups = new Map();
+  for (const t of await allTabs()) groups.set(sameUrl(t.url), [...(groups.get(sameUrl(t.url)) ?? []), t]);
+  return [...groups.values()].flatMap((tabs) => {
+    if (tabs.length < 2) return [];
+    const [kept] = [...tabs].sort((a, b) => keep(b, current) - keep(a, current) || (b.lastAccessed ?? 0) - (a.lastAccessed ?? 0));
+    return tabs.filter((t) => t !== kept && !keep(t, current));
+  });
+}
+
+// minutes분 넘게 보지 않은 탭. 오래된 것이 먼저
+export async function idleTabs(minutes, current) {
+  const before = Date.now() - minutes * 60 * 1000;
+  return (await allTabs()).filter((t) => !t.active && !keep(t, current) && t.lastAccessed && t.lastAccessed < before).sort((a, b) => a.lastAccessed - b.lastAccessed);
+}
+
+// 닫고, 되돌릴 때 쓸 주소 목록을 돌려준다. 그사이 닫힌 탭은 건너뛴다.
+export async function closeTabs(tabs, current) {
+  const open = new Set((await chrome.tabs.query({})).map((t) => t.id));
+  const closing = tabs.filter((t) => open.has(t.id) && t.id !== current?.id);
+  if (closing.length) await chrome.tabs.remove(closing.map((t) => t.id));
+  return closing.map((t) => t.url);
+}
+
+// 방금 닫은 탭을 최근 닫은 목록(sessions)에서 찾아 다시 연다. → 다시 연 수
+export async function restoreTabs(urls) {
+  const left = [...urls];
+  const found = [];
+  for (const { tab } of await chrome.sessions.getRecentlyClosed()) {
+    const i = tab ? left.indexOf(tab.url) : -1;
+    if (i < 0) continue;
+    left.splice(i, 1);
+    found.push(tab.sessionId);
+  }
+  let count = 0;
+  for (const id of found.reverse()) {
+    try {
+      await chrome.sessions.restore(id);
+      count++;
+    } catch (e) {
+      console.warn('탭 되돌리기:', e.message);
+    }
+  }
+  return count;
+}
+
+// "3시간 전", "2일 전"
+export function idleLabel(at, now = Date.now()) {
+  const minutes = Math.max(1, Math.round((now - at) / 60000));
+  if (minutes < 60) return `${minutes}분 전`;
+  if (minutes < 1440) return `${Math.round(minutes / 60)}시간 전`;
+  return `${Math.round(minutes / 1440)}일 전`;
+}
+
+export function minutesLabel(minutes) {
+  if (minutes % 1440 === 0) return `${minutes / 1440}일`;
+  if (minutes % 60 === 0) return `${minutes / 60}시간`;
+  return `${minutes}분`;
+}

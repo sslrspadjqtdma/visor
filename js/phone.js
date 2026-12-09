@@ -69,6 +69,7 @@ const SKILLS = {
   mute: async (text, signal, sentAt, args) => (await muteTabs(readMute(text, args), null)).lines.join('\n'),
   session: async () => '폰에서는 탭 세션을 쓸 수 없어요. PC에서 실행해 주세요.',
   price: async () => '폰에서는 가격 비교를 쓸 수 없어요. PC에서 실행해 주세요.',
+  tab: async () => '폰에서는 탭 찾기·정리를 쓸 수 없어요. PC에서 실행해 주세요.',
   open: async () => '폰에서는 사이트 열기를 쓸 수 없어요. PC에서 실행해 주세요.',
   brief: routine('brief'),
   plan: routine('plan'),
