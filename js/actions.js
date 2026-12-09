@@ -69,6 +69,25 @@ async function schedule(text, signal) {
   };
 }
 
+// F35: 다른 탭은 조용하고 지금 탭만 소리 나면 [음소거] 버튼으로 지금 탭을 끌지 묻는다.
+async function mute(text, signal, args) {
+  const { lines, offer } = await muteTabs(readMute(text, args), await viewedTab());
+  if (!offer) return { message: lines.join('\n') };
+  const box = el('div', { textContent: lines.join('\n') });
+  const button = el('button', {
+    type: 'button',
+    className: 'search-more',
+    textContent: '음소거',
+    onclick: async () => {
+      button.disabled = true;
+      const done = await muteTabs({ target: 'current', on: true }, await chrome.tabs.get(offer.id).catch(() => null));
+      box.textContent = done.lines.join('\n');
+      button.remove();
+    },
+  });
+  return { message: el('div', {}, box, button), speech: lines.join('\n'), keepOpen: true };
+}
+
 // 실시간 정보가 필요한 질문이면 답 아래에 같은 문장으로 검색하는 버튼을 둔다.
 // doc은 사용자가 저장 버튼을 눌렀을 때 Vault에 남길 내용이다.
 async function ask(text, signal) {
@@ -274,7 +293,7 @@ const ACTIONS = {
   session,
   price,
   memo: (text, signal, args) => runMemo(text, args),
-  mute: async (text, signal, args) => ({ message: (await muteTabs(readMute(text, args), await viewedTab())).lines.join('\n') }), // F35
+  mute, // F35
   brief: routine('brief'),
   plan: routine('plan'),
   close: routine('close'),
