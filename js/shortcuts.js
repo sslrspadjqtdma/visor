@@ -1,6 +1,6 @@
 // F12 즐겨찾기: 추가·수정·삭제, 드래그 정렬, 파비콘. 최대 12개.
 import { get, update, onChange } from './storage.js';
-import { el, normalizeUrl } from './utils.js';
+import { el, faviconUrl, normalizeUrl } from './utils.js';
 
 export const MAX = 12;
 
@@ -29,13 +29,6 @@ let items = [];
 let openIn = 'current';
 let editingId = null; // null이면 새로 추가
 let dragId = null;
-
-function faviconUrl(pageUrl) {
-  const url = new URL(chrome.runtime.getURL('/_favicon/'));
-  url.searchParams.set('pageUrl', pageUrl);
-  url.searchParams.set('size', '32');
-  return url.href;
-}
 
 function tile(item) {
   const link = el(

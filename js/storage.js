@@ -9,7 +9,9 @@ const DEFAULTS = {
   changelog: [], // 변경 로그. 덧붙이기만 한다
   vitals: { gemini: null, calls: {}, rates: {} }, // 시스템 바이탈: Gemini 상태, 날짜별 AI 호출 수·할 일 완료율
   feedCache: { feeds: {}, note: null }, // 최근에 받은 RSS { 주소: { at, items } }와 AI 정리
-  sessions: [], // 탭 세션 [{ name, at: 저장 시각(ms), tabs: [{ title, url }] }]
+  sessionFolder: '', // 세션을 담는 북마크 폴더의 ID(F25)
+  sessionsMoved: false, // 예전 세션을 북마크로 옮겼는지
+  sessions: [], // 북마크로 옮기기 전의 탭 세션. 더 쓰지 않는다 [{ name, at: 저장 시각(ms), tabs: [{ title, url }] }]
   prices: [], // 가격 기록(F30). 최근에 본 상품 200개. 모양은 price.js
   priceCategories: [], // 상품마다 직접 고른 카테고리(F30) [{ url, category }] 최근 200개
   priceQueries: [], // 상품마다 AI가 정한 검색어·카테고리(F30) [{ url, query, category }] 최근 200개

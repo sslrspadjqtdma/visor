@@ -1,9 +1,10 @@
 // F16 백업·복원: 일정·즐겨찾기·Vault·가격 기록·설정을 JSON 파일 하나로 내보내고 되돌린다. API 키와 텔레그램 토큰은 넣지 않는다.
 import { get, updateAll } from './storage.js';
+import { importSessions, listSessions } from './session-folder.js';
 import { TYPES } from './feeds.js';
 import { isCategory } from './categories.js';
 import { isShops } from './shops.js';
-import { normalizeUrl } from './utils.js';
+import { normalizeUrl, seoulIso } from './utils.js';
 
 const isText = (v) => typeof v === 'string';
 const isTexts = (v) => Array.isArray(v) && v.every(isText);
@@ -73,10 +74,14 @@ const LISTS = {
 const OPTIONAL = ['sessions', 'prices', 'priceCategories', 'priceQueries'];
 const MAX_PRICES = 200;
 
+// 북마크 ID는 이 PC에서만 쓰이므로 뺀다.
+const sessionList = async () =>
+  (await listSessions()).map(({ name, at, tabs }) => ({ name, at, tabs: tabs.map(({ title, url }) => ({ title, url })) }));
+
 export async function makeBackup() {
   const settings = await get('settings');
-  const data = { app: 'visor', version: 1, created: new Date().toISOString() };
-  for (const key of Object.keys(LISTS)) data[key] = await get(key);
+  const data = { app: 'visor', version: 1, created: seoulIso() };
+  for (const key of Object.keys(LISTS)) data[key] = key === 'sessions' ? await sessionList() : await get(key);
   data.settings = Object.fromEntries(Object.keys(SETTINGS).map((key) => [key, settings[key]]));
   return JSON.stringify(data, null, 2);
 }
@@ -103,7 +108,9 @@ export function readBackup(text) {
 }
 
 // 지금 데이터를 백업 내용으로 한 번에 바꾼다. 실패하면 기존 데이터가 그대로 남는다. 키와 토큰은 그대로 둔다.
-export async function restoreBackup({ settings, ...lists }) {
+// 세션은 북마크에 있으므로 바꾸지 않고 없는 것만 더한다.
+export async function restoreBackup({ settings, sessions = [], ...lists }) {
+  await importSessions(sessions);
   const changes = Object.fromEntries(Object.entries(lists).map(([key, list]) => [key, () => list]));
   await updateAll({ ...changes, settings: (s) => ({ ...s, ...settings }) });
 }

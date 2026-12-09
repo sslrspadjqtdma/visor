@@ -1,0 +1,149 @@
+/* F25 세션 카드 (js/session-cards.js): 새 탭의 세션 면과 떠 있는 창 */
+.session-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+  gap: 12px;
+  align-content: start;
+  align-items: start;
+}
+
+.session-cards > .hint {
+  grid-column: 1 / -1;
+}
+
+.session-card {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: rgb(var(--panel-rgb) / 60%);
+}
+
+.session-card.open {
+  border-color: var(--cyan);
+}
+
+.session-open {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  padding: 12px;
+  border-color: transparent;
+  background: none;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.session-icons {
+  display: flex;
+  gap: 6px;
+  min-height: 16px;
+}
+
+.session-rename {
+  padding: 12px;
+}
+
+.session-rename input {
+  flex: 1;
+}
+
+.session-rename button {
+  flex: none;
+}
+
+.session-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 12px 8px;
+}
+
+.session-card button:not(.session-open) {
+  padding: 2px 10px;
+  font-size: 13px;
+}
+
+.session-card ul {
+  max-height: 260px;
+  padding: 0 12px 10px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+
+.session-card li {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 4px;
+}
+
+.session-card li a {
+  display: flex;
+  flex: 1;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.session-card li a:hover {
+  color: var(--cyan);
+}
+
+.session-card li span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.session-card img,
+.session-card li button {
+  flex: none;
+}
+
+/* 떠 있는 창에서는 한 줄로 작게 */
+.mini .session-cards {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  max-height: 40vh;
+  margin-top: 8px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.mini .session-open {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 8px;
+  padding: 6px 10px;
+}
+
+.mini .session-open .hint {
+  grid-column: 1 / -1;
+  font-size: 12px;
+}
+
+#session-add {
+  padding: 2px 10px;
+  color: var(--cyan);
+  font: 13px var(--font);
+}
+
+#session-form {
+  margin-top: 8px;
+}
+
+#session-form input {
+  flex: 1;
+}
+
+#session-form button {
+  flex: none;
+}
+
+#session-status {
+  margin-top: 6px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

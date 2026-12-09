@@ -1,7 +1,6 @@
 // F25 session 스킬: 문장을 읽어 지금 보는 탭을 저장하고, 열고, 목록을 보여 준다.
 import { runSkill } from './router.js';
-import { addToSession, currentTab, deleteSession, listSessions, openSession, removeTab, sameName, timeLabel } from './sessions.js';
-import { onChange } from './storage.js';
+import { addTabs, currentTab, deleteSession, listSessions, onSessionsChange, openSession, removeTab, sameName, timeLabel } from './sessions.js';
 import { showResponse } from './response.js';
 import { el } from './utils.js';
 
@@ -29,12 +28,13 @@ function rowButton(label, name, run) {
   return button;
 }
 
-function tabRow(session, { title, url }) {
+function tabRow(session, tab) {
+  const { title, url } = tab;
   return el(
     'li',
     {},
     el('span', { className: 'title', textContent: title, title: url }),
-    rowButton('빼기', `${title} 탭`, () => removeTab(session.name, url)),
+    rowButton('빼기', `${title} 탭`, () => removeTab(session, tab)),
   );
 }
 
@@ -49,7 +49,7 @@ function row(session) {
       { className: 'session-head' },
       el('div', { className: 'title' }, el('strong', { textContent: name }), info),
       rowButton('열기', `${name} 세션`, () => openSession(session)),
-      rowButton('삭제', `${name} 세션`, () => deleteSession(name)),
+      rowButton('삭제', `${name} 세션`, () => deleteSession(session)),
     ),
     el('ul', {}, ...tabs.map((tab) => tabRow(session, tab))),
   );
@@ -60,7 +60,7 @@ let draw = null; // 마지막으로 연 목록을 다시 그리는 함수
 function listView(top, list) {
   const head = el('div', { textContent: top });
   const rows = el('ul', { className: 'sessions' }, ...list.map(row));
-  if (!draw) onChange('sessions', () => draw());
+  if (!draw) onSessionsChange(() => draw());
   draw = async () => {
     const now = await listSessions();
     head.textContent = heading(now);
@@ -69,9 +69,10 @@ function listView(top, list) {
   return { title: '세션 목록', message: el('div', {}, head, rows), speech: top, keepOpen: true };
 }
 
-async function save(wanted, tab) {
+// 떠 있는 창의 [+ 세션에 추가]도 쓴다.
+export async function save(wanted, tab) {
   if (!tab) return { message: '저장할 탭이 없어요. 웹페이지(http·https)를 보다가 다시 말해 주세요.', error: true };
-  const { name, count, added } = await addToSession(wanted || `세션 ${timeLabel(Date.now())}`, tab);
+  const { name, count, added } = await addTabs(wanted || `세션 ${timeLabel(Date.now())}`, [tab]);
   if (!added) return { message: `'${name}' 세션에 이미 있어요.\n${tab.title}`, speech: `${name} 세션에 이미 있어요.` };
   return { message: `'${name}' 세션에 저장했어요. (탭 ${count}개)\n${tab.title}`, speech: `${name} 세션에 저장했어요.` };
 }
@@ -94,11 +95,12 @@ export async function session(text, signal) {
   const picked = sessions.find((s) => name && sameName(s.name, name)) ?? sessions[data.number - 1];
   if (!picked) return { ...listView(sessions.length ? '어떤 세션인지 찾지 못했어요.' : NONE, sessions), error: true };
   if (data.action === 'open') {
+    if (!picked.tabs.length) return { message: `'${picked.name}' 세션에 저장한 사이트가 없어요.`, error: true };
     await openSession(picked);
     return { message: `'${picked.name}' 세션의 탭 ${picked.tabs.length}개를 새 창에서 열었어요.` };
   }
   const remove = async () => {
-    await deleteSession(picked.name);
+    await deleteSession(picked);
     showResponse(`'${picked.name}' 세션을 지웠어요.`);
   };
   return {

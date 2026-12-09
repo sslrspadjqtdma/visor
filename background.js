@@ -19,6 +19,7 @@ import { initPrice, PRICE_HANDLERS } from './js/price-alert.js';
 import { initReminders } from './js/reminder-alarm.js';
 import { SPEECH_HANDLERS } from './js/speech.js';
 import { connectFloat, FLOAT_HANDLERS, floatIn, initFloat } from './js/float.js';
+import { moveOldSessions } from './js/session-folder.js';
 import { initTabHistory } from './js/tab-history.js';
 import { initKeySync } from './js/key-sync.js';
 import { morningBrief, runPhoneCommand } from './js/phone.js';
@@ -137,6 +138,7 @@ initPrice(); // 가격 비교 (F30)
 initRhythmAlarms(); // 하루 리듬
 initWeekly(); // 주간 리포트 (F26)
 initTabHistory(); // 탭 세션 (F25)
+moveOldSessions().catch(console.error);
 initChangelog(); // 변경 로그 (F4)
 onChange('schedules', recordRate); // 폰에서 바꾼 할 일도 완료율에 남긴다 (F11)
 

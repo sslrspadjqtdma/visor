@@ -6,6 +6,7 @@ import { initSearch } from './js/search.js';
 import { initSchedule } from './js/schedule.js';
 import { initVaultFeed } from './js/vault-feed.js';
 import { initMailCard } from './js/mail-view.js';
+import { initPanelSessions } from './js/panel-sessions.js';
 import { initPanelSummary, summarizePage, takeDrop } from './js/panel-summary.js';
 
 const RECONNECT_MS = 200;
@@ -36,7 +37,8 @@ function closePanel() {
 // Esc: AI 응답이나 확인 창이 떠 있으면 그것만 닫는다.
 function closeByEsc(e) {
   if (e.key !== 'Escape' || e.isComposing) return;
-  if (document.querySelector('dialog[open], #response:not([hidden])')) return;
+  if (document.querySelector('dialog[open], #response:not([hidden]), #list-popup:not([hidden])')) return;
+  if (e.target.closest?.('.session-rename, #session-form')) return; // 이름 쓰기만 그만둔다
   closePanel();
 }
 
@@ -61,6 +63,7 @@ async function init() {
   initSearch({ aiOnly: true });
   initSchedule({ todayOnly: true });
   initVaultFeed({ recent: 3 });
+  initPanelSessions();
   initPanelSummary(isFloat ? (await chrome.tabs.getCurrent()).id : null);
   if (isFloat) return connect('float');
   initMailCard(); // 떠 있는 창에서는 알림 카드가 페이지에 뜬다

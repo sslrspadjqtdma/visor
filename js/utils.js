@@ -11,6 +11,14 @@ export function el(tag, props = {}, ...children) {
   return node;
 }
 
+// 크롬이 기억하는 그 페이지의 아이콘
+export function faviconUrl(pageUrl) {
+  const url = new URL(chrome.runtime.getURL('/_favicon/'));
+  url.searchParams.set('pageUrl', pageUrl);
+  url.searchParams.set('size', '32');
+  return url.href;
+}
+
 // 내용(Blob)을 파일로 내려받는다.
 export function downloadFile(name, blob) {
   const url = URL.createObjectURL(blob);
