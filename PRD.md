@@ -524,7 +524,7 @@ PC 확장프로그램에는 음성 입력(STT)을 넣지 않는다. 폰에서 �
 
 **3차에서 함께 바뀌는 것**
 
-- 확장프로그램 일정·메모 저장(schedule-data.js, memo.js)은 로컬에 먼저 쓰고 Workers에 올린다. 오프라인이면 로컬에만 두었다가 연결되면 올리고, 같은 항목을 양쪽에서 고쳤으면 나중에 고친 쪽을 남긴다. Vault·단어장·세션은 3차에서도 PC에만 둔다.
+- 확장프로그램 일정·메모 저장(schedule-data.js, memo.js)은 로컬에 먼저 쓰고 Workers에 올린다. 오프라인이면 로컬에만 두었다가 연결되면 올리고, 같은 항목을 양쪽에서 고쳤으면 나중에 고친 쪽을 남긴다. Vault·단어장·세션은 3차에서도 PC에만 둔다. (구현: js/workers-sync.js. Workers 연동을 켜고 설정에 Workers 주소·API_TOKEN을 넣으면 새 탭을 열 때·1분마다·로컬에서 고친 2초 뒤 POST /sync. 지난번에 주고받은 모양과 달라진 항목을 updatedAt과 함께 올리고, since 뒤 Workers가 받은 변경을 받는다. 일정은 id, 메모는 Vault 문서의 syncId로 맞추고 리마인더는 주고받지 않는다. D1에는 uid·updated_at·synced_at(메모는 url도) 열을 더한다: visor-worker/migrations/0002_sync.sql)
 - F20 텔레그램의 getUpdates를 끄고 웹훅을 Workers로 옮긴다. 텔레그램 일정 알림은 Workers Cron이 보내므로 확장프로그램은 폰 알림을 보내지 않는다(중복 방지). PC의 HUD 알림·TTS는 그대로. 설정의 휴대폰 연동에 'Workers 연동' 스위치(telegram.workers, 기본 꺼짐)를 두고, 켜면 getUpdates(1분 알람도 끔)·폰 일정 알림·폰 아침 브리핑을 끄며 끄면 지금처럼 동작한다. 리마인더·주간 리포트·[폰으로 보내기]는 일정·메모 동기화(/sync) 전까지 확장프로그램이 그대로 보낸다.
 - 설정 화면에 '휴대폰 상시 연동' 묶음: Workers 주소, API_TOKEN(가림), 연결 테스트, 마지막 동기화 시각, 대기열 보기.
 - API_TOKEN·텔레그램 토큰은 백업·깃허브에 넣지 않는다(기존 규칙과 같음).

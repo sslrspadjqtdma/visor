@@ -21,7 +21,8 @@ const fileName = (text) => text.replace(/[\\/:*?"<>|#^[\]\s.]+/g, '-').slice(0, 
 
 // 파일 이름은 날짜-type-name.md. slug가 있으면 type 대신 쓴다.
 // daily면 하루에 하나만 두어, 같은 날 다시 저장하면 덮어쓴다. 저장한 파일 이름을 돌려준다.
-export async function saveDoc({ daily = false, type, slug = type, name = '', title, summary, body, tags = [], source = '' }) {
+// syncId는 F41 Workers 동기화에서 받은 메모의 id.
+export async function saveDoc({ daily = false, type, slug = type, name = '', title, summary, body, tags = [], source = '', syncId = '' }) {
   const now = new Date();
   const base = [dateKey(now), slug, fileName(name)].filter(Boolean).join('-');
   const created = seoulIso(now);
@@ -36,6 +37,7 @@ export async function saveDoc({ daily = false, type, slug = type, name = '', tit
       created,
       summary: oneLine(summary, 80),
       ...(source && { source }),
+      ...(syncId && { syncId }),
       body,
     },
   ]);

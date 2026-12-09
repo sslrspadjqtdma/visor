@@ -145,6 +145,16 @@
         <label><input id="telegram-workers" type="checkbox" /> Workers 연동 (3차): 봇 메시지 받기·폰 일정 알림·폰 아침 브리핑을 Workers가 맡습니다</label>
         <p class="hint">Workers에 텔레그램 웹훅(setWebhook)을 등록한 뒤에 켜세요. 켜면 이 컴퓨터는 봇 메시지를 읽지 않고, 일정 알림과 아침 브리핑을 폰으로 보내지 않습니다(PC의 HUD 알림·음성은 그대로). 리마인더·주간 리포트·[폰으로 보내기]는 지금처럼 이 컴퓨터가 보냅니다.</p>
         <p class="hint">키 동기화를 켜지 않으면 토큰은 이 컴퓨터의 크롬에만 저장됩니다. 주고받은 글은 텔레그램 서버를 거칩니다.</p>
+        <h3>Workers 주소와 토큰 (3차)</h3>
+        <p class="hint">Workers 연동을 켜면 새 탭을 열 때와 1분마다 일정·메모를 Workers와 주고받습니다. 이 컴퓨터에 먼저 저장하고 올리며, 같은 항목을 양쪽에서 고쳤으면 나중에 고친 쪽을 남깁니다. 주소와 토큰은 이 컴퓨터에만 두고 백업·키 동기화에 넣지 않습니다.</p>
+        <div class="form-row">
+          <input id="workers-url" class="grow" type="url" autocomplete="off" spellcheck="false" placeholder="https://visor-worker.<계정>.workers.dev" aria-label="Workers 주소" />
+        </div>
+        <div class="form-row">
+          <input id="workers-token" class="grow" type="password" autocomplete="off" spellcheck="false" placeholder="API_TOKEN" aria-label="Workers API_TOKEN" />
+          <button id="workers-test" type="button">연결 테스트</button>
+        </div>
+        <p id="workers-status" role="status" hidden></p>
       </section>
 
       <section class="panel">

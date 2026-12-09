@@ -1,9 +1,10 @@
 // F41 VISOR Workers 허브: POST /command, POST /telegram(웹훅), Cron 매분 일정 알림.
-// /scan·/notify·/sync는 다음 단계에서 넣는다.
+// GET·POST /sync: 확장프로그램과 일정·메모 주고받기. /scan·/notify는 다음 단계에서 넣는다.
 import { addDays, spokenTime } from '../../js/when.js';
 import { dateKey, seoulTime } from '../../js/utils.js';
 import { dueCandidates, markNotified } from './db.js';
 import { runCommand } from './skills.js';
+import { sync } from './sync.js';
 import { sendTelegram } from './telegram.js';
 
 const MAX_TEXT = 2000;
@@ -100,6 +101,14 @@ export default {
     if (!sameSecret(bearer(request), env.API_TOKEN)) return json({ error: 'unauthorized' }, 401);
     if (request.method === 'POST' && pathname === '/command') return command(request, env, ctx);
     if (request.method === 'GET' && pathname === '/health') return json({ ok: true });
+    if (pathname === '/sync' && ['GET', 'POST'].includes(request.method)) {
+      try {
+        return json(await sync(request, env));
+      } catch (e) {
+        console.warn('동기화 실패:', e.message);
+        return json({ error: e.message }, e.status ?? 500);
+      }
+    }
     return json({ error: 'not found' }, 404);
   },
 

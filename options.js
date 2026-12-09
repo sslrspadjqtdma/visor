@@ -6,6 +6,7 @@ import { testWeather } from './js/weather.js';
 import { addFeed, removeFeed, TYPES, updateFeed } from './js/feeds.js';
 import { makeBackup, readBackup, restoreBackup } from './js/backup.js';
 import { connect, disconnect } from './js/telegram.js';
+import { testWorkers } from './js/workers-sync.js';
 import { initShops } from './js/shop-options.js';
 import { initVoiceStatus } from './js/voice-status.js';
 import { dateKey, downloadFile, el, toHost } from './js/utils.js';
@@ -536,3 +537,42 @@ onChange('settings', (s) => {
   renderTrusted(s.trustedSites);
   syncTelegram(s);
 });
+
+// ── Workers 주소·토큰 (F41) ──
+const workersUrl = $('#workers-url');
+const workersToken = $('#workers-token');
+
+function setWorkersStatus(message, className = '') {
+  const status = $('#workers-status');
+  status.textContent = message;
+  status.className = className;
+  status.hidden = !message;
+}
+
+// 마지막 동기화 시각이나 오류
+function renderWorkersSync({ at, error }) {
+  if (error) setWorkersStatus(`동기화하지 못했어요. ${error}`, 'error-text');
+  else if (at) setWorkersStatus(`마지막 동기화: ${new Date(at).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' })}`, 'ok-text');
+}
+
+for (const [input, name] of [[workersUrl, 'workersUrl'], [workersToken, 'workersToken']]) {
+  input.addEventListener('change', async () => {
+    await updateSettings({ [name]: input.value.trim().replace(/\/+$/, '') });
+    flashSaved();
+  });
+}
+
+$('#workers-test').addEventListener('click', async (e) => {
+  e.target.disabled = true;
+  setWorkersStatus('확인하는 중…');
+  const { ok, message } = await testWorkers(workersUrl.value.trim(), workersToken.value.trim());
+  setWorkersStatus(message, ok ? 'ok-text' : 'error-text');
+  e.target.disabled = false;
+});
+
+get('settings').then(({ workersUrl: url, workersToken: token }) => {
+  workersUrl.value = url;
+  workersToken.value = token;
+});
+get('workersSync').then(renderWorkersSync);
+onChange('workersSync', renderWorkersSync);

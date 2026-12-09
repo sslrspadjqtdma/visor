@@ -18,8 +18,8 @@ function readMemo(text, args) {
 
 const withSource = (text, source) => (source ? `${text}\n\n## 출처\n${source}` : text);
 
-// url은 글을 고른 페이지. 저장한 파일 이름을 돌려준다.
-export function saveMemo({ text, url = '' }) {
+// url은 글을 고른 페이지. syncId는 Workers에서 받은 메모의 id(F41). 저장한 파일 이름을 돌려준다.
+export function saveMemo({ text, url = '', syncId = '' }) {
   const body = text.trim().slice(0, MAX_TEXT);
   const source = /^https?:/.test(url) ? url : '';
   return saveDoc({
@@ -28,6 +28,7 @@ export function saveMemo({ text, url = '' }) {
     summary: source ? new URL(source).hostname : '',
     source,
     body: withSource(body, source),
+    syncId,
   });
 }
 

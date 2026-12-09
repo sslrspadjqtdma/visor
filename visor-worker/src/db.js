@@ -10,8 +10,11 @@ export async function addSchedule(env, { kind = 'schedule', title, date, time = 
     .first();
   if (same) return { id: same.id, added: false };
   const now = seoulIso();
-  const { meta } = await env.DB.prepare('INSERT INTO schedules (kind, title, date, time, created, updated) VALUES (?, ?, ?, ?, ?, ?)')
-    .bind(kind, title, date, time, now, now)
+  const at = Date.now(); // F41 /sync: 폰에서 더한 일정도 확장프로그램이 가져가게 uid·고친 시각·받은 시각을 둔다
+  const { meta } = await env.DB.prepare(
+    'INSERT INTO schedules (kind, title, date, time, created, updated, uid, updated_at, synced_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+  )
+    .bind(kind, title, date, time, now, now, crypto.randomUUID(), at, at)
     .run();
   return { id: meta.last_row_id, added: true };
 }
@@ -54,7 +57,10 @@ export async function markNotified(env, id, flags, finish = false) {
 
 export async function addMemo(env, text, source = 'phone') {
   const now = seoulIso();
-  const { meta } = await env.DB.prepare('INSERT INTO memos (text, source, created, updated) VALUES (?, ?, ?, ?)').bind(text, source, now, now).run();
+  const at = Date.now();
+  const { meta } = await env.DB.prepare('INSERT INTO memos (text, source, created, updated, uid, updated_at, synced_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .bind(text, source, now, now, crypto.randomUUID(), at, at)
+    .run();
   return meta.last_row_id;
 }
 

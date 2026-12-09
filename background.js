@@ -26,6 +26,7 @@ import { initTabHistory } from './js/tab-history.js';
 import { initKeySync } from './js/key-sync.js';
 import { morningBrief, runPhoneCommand } from './js/phone.js';
 import { CAPTURE_HANDLERS } from './js/capture.js';
+import { syncWorkers } from './js/workers-sync.js';
 import { PDF_HANDLERS } from './js/pdf.js';
 
 const MAX_TEXT = 15000;
@@ -123,9 +124,36 @@ async function syncAlarm({ telegram }) {
 
 chrome.alarms.onAlarm.addListener((alarm) => alarm.name === ALARM && checkPhone());
 
+// ── Workers 동기화 (F41) ── 연동을 켜고 주소·토큰이 있을 때만 1분마다 주고받는다.
+const SYNC_ALARM = 'workers-sync';
+const syncNow = (options) => syncWorkers(options).catch((e) => console.warn('Workers 동기화:', e.message));
+
+async function syncWorkersAlarm({ telegram, workersUrl, workersToken }) {
+  if (!telegram.workers || !workersUrl || !workersToken) return chrome.alarms.clear(SYNC_ALARM);
+  if (!(await chrome.alarms.get(SYNC_ALARM))) await chrome.alarms.create(SYNC_ALARM, { periodInMinutes: 1 });
+}
+
+chrome.alarms.onAlarm.addListener((alarm) => alarm.name === SYNC_ALARM && syncNow());
+
+// 로컬에서 일정·메모를 고치면 잠시 뒤 올린다(올릴 것이 있을 때만).
+let syncTimer = 0;
+const syncSoon = () => {
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(() => syncNow({ onlyChanged: true }), 2000);
+};
+onChange('schedules', syncSoon);
+onChange('vault', syncSoon);
+onChange('settings', (s, old) => {
+  syncWorkersAlarm(s);
+  const linked = (x) => x.telegram.workers && x.workersUrl && x.workersToken;
+  if (linked(s) && (!linked(old) || s.workersUrl !== old.workersUrl || s.workersToken !== old.workersToken)) syncNow(); // 켜거나 주소·토큰을 바꾸면 바로
+});
+get('settings').then(syncWorkersAlarm);
+
 // 하루 리듬·주간 리포트·텔레그램(아침 브리핑) 알람을 다시 맞춘다. 크롬을 켤 때, 설치·업데이트할 때, 새 탭을 열 때 부른다.
+// F41 새 탭을 열 때 Workers와도 주고받는다.
 async function syncRhythm() {
-  await Promise.all([syncRhythmAlarms(), checkWeekly(), get('settings').then(syncAlarm)]);
+  await Promise.all([syncRhythmAlarms(), checkWeekly(), get('settings').then(syncAlarm), syncNow()]);
 }
 chrome.runtime.onStartup.addListener(syncRhythm);
 chrome.runtime.onStartup.addListener(() => chrome.storage.session.set({ autoBrief: true })); // 놓친 Morning Brief를 새 탭이 한 번 실행한다

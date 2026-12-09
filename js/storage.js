@@ -25,6 +25,9 @@ const DEFAULTS = {
   scanCache: [], // 스캔 결과(F36) [{ hash: dHash 16진수, url, result, at }] 최근 100개·7일. 그림은 저장하지 않는다. 백업하지 않는다
   scanWikiCache: {}, // 스캔 카드의 위키백과 문서(F36) { "이름|영어 이름": { at, page: { title, url, extract } } } 100개·7일
   weather: null, // 최근에 받은 날씨 { city, at, data }
+  // F41 Workers 동기화. since: 마지막으로 받은 Workers 시각(ms, 처음 -1). known: 올렸거나 받은 항목의 모양 { 's:id'|'m:id': JSON }.
+  // pending: 아직 올리지 못한 변경 { 키: { id, ..., deleted, updatedAt } }. 백업하지 않는다
+  workersSync: { since: -1, known: {}, pending: {}, at: 0, error: '' },
   settings: {
     firstRun: false, // 새 탭에 첫 실행 안내를 띄울지. 처음 설치하거나 [안내 다시 보기]를 누르면 켠다
     geminiKey: '',
@@ -69,6 +72,9 @@ const DEFAULTS = {
     downloadAlert: true, // 다운로드가 끝나면 알린다
     rhythm: { brief: '07:00', plan: '09:00', close: '19:00', weekly: '19:00' }, // weekly는 일요일에만
     lastWeekly: '', // 주간 리포트를 자동으로 만든 날짜
+    // F41 Workers 주소와 API_TOKEN. 이 컴퓨터에만 둔다(백업·키 동기화·깃허브 제외)
+    workersUrl: '',
+    workersToken: '',
   },
 };
 

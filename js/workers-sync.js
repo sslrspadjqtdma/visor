@@ -1,0 +1,160 @@
+// F41 Workers 동기화 (서비스 워커): 일정·메모를 Workers(D1)와 주고받는다.
+// 로컬에 먼저 저장하고(schedule-data.js·memo.js는 그대로), 여기서 바뀐 것을 찾아 올린 뒤 Workers의 변경을 받는다.
+// 같은 항목은 나중에 고친 쪽(updatedAt)을 남기고, 지운 항목은 deleted로 알린다. 리마인더·Vault의 다른 문서는 주고받지 않는다.
+import { get, update } from './storage.js';
+import { editMemo, memoText, saveMemo } from './memo.js';
+import { deleteDocs } from './vault.js';
+import { dateKey } from './utils.js';
+
+const LOCK = 'visor:workers-sync';
+const TIMEOUT_MS = 15000;
+const OVERLAP_MS = 2000; // 같은 순간에 받은 변경을 놓치지 않게 since를 조금 앞당긴다
+
+// 주고받는 모양. 이것이 바뀌면 고친 것으로 본다.
+const scheduleData = (i) => ({ id: i.id, title: i.title, date: i.date, time: i.time ?? null, done: Boolean(i.done) });
+const memoData = (d) => ({ id: d.syncId, text: memoText(d), url: d.source ?? '' });
+const shape = (data) => JSON.stringify(data);
+
+// 지금 로컬 일정·메모 → Map { 's:id' | 'm:id': data }. syncId가 없는 메모에는 붙인다.
+async function localItems() {
+  await update('vault', (list) =>
+    list.some((d) => d.type === 'memo' && !d.syncId) ? list.map((d) => (d.type === 'memo' && !d.syncId ? { ...d, syncId: crypto.randomUUID() } : d)) : list,
+  );
+  const [schedules, vault] = await Promise.all([get('schedules'), get('vault')]);
+  const items = new Map();
+  for (const i of schedules) items.set(`s:${i.id}`, scheduleData(i));
+  for (const d of vault) if (d.type === 'memo') items.set(`m:${d.syncId}`, { ...memoData(d), created: d.created });
+  return items;
+}
+
+const comparable = ({ created, ...data }) => data; // 메모의 만든 시각은 기기마다 달라 비교하지 않는다
+
+// 지난번과 모양이 달라진 것·없어진 것을 pending에 담는다. → pending 수
+async function collect() {
+  const items = await localItems();
+  const now = Date.now();
+  const state = await update('workersSync', (s) => {
+    const known = { ...s.known };
+    const pending = { ...s.pending };
+    for (const [key, data] of items) {
+      const next = shape(comparable(data));
+      if (known[key] === next) continue;
+      known[key] = next;
+      pending[key] = { ...data, updatedAt: now };
+    }
+    for (const key of Object.keys(known)) {
+      if (items.has(key)) continue;
+      delete known[key];
+      pending[key] = { id: key.slice(2), deleted: true, updatedAt: now };
+    }
+    return { ...s, known, pending };
+  });
+  return Object.keys(state.pending).length;
+}
+
+// Workers에서 받은 변경을 로컬에 넣는다. 받은 뒤 로컬에서 또 고친 항목은 건드리지 않는다(다음에 올린다).
+async function applyRemote({ schedules = [], memos = [] }, known) {
+  const touched = new Set();
+  const localNow = await localItems();
+  const untouched = (key) => !localNow.has(key) || known[key] === shape(comparable(localNow.get(key)));
+
+  const sched = schedules.filter((r) => untouched(`s:${r.id}`));
+  if (sched.length) {
+    await update('schedules', (list) => {
+      let next = list;
+      for (const r of sched) {
+        touched.add(`s:${r.id}`);
+        const old = next.find((i) => i.id === r.id);
+        if (r.deleted) next = next.filter((i) => i.id !== r.id);
+        else {
+          const item = { ...old, id: r.id, title: r.title, date: r.date, time: r.time ?? null, done: r.done, doneAt: r.done ? (old?.doneAt ?? dateKey()) : null };
+          next = old ? next.map((i) => (i.id === r.id ? item : i)) : [...next, item];
+        }
+      }
+      return next;
+    });
+  }
+
+  const vault = await get('vault');
+  for (const r of memos) {
+    const key = `m:${r.id}`;
+    if (!untouched(key)) continue;
+    touched.add(key);
+    const doc = vault.find((d) => d.type === 'memo' && d.syncId === r.id);
+    if (r.deleted) {
+      if (doc) await deleteDocs([doc]);
+    } else if (!doc) await saveMemo({ text: r.text, url: r.url, syncId: r.id });
+    else if (memoText(doc) !== r.text) await editMemo(doc, r.text);
+  }
+  return touched;
+}
+
+// 받은 항목은 지금 로컬 모양을 known에 적어, 다음에 다시 올리지 않는다.
+async function remember(touched, sent) {
+  const items = await localItems();
+  await update('workersSync', (s) => {
+    const known = { ...s.known };
+    const pending = { ...s.pending };
+    for (const key of touched) {
+      if (items.has(key)) known[key] = shape(comparable(items.get(key)));
+      else delete known[key];
+    }
+    // 올린 뒤 또 고치지 않은 것만 pending에서 뺀다.
+    for (const [key, item] of Object.entries(sent)) if (pending[key]?.updatedAt === item.updatedAt) delete pending[key];
+    return { ...s, known, pending };
+  });
+}
+
+async function request(url, token, body) {
+  const res = await fetch(`${url.replace(/\/+$/, '')}/sync`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+  if (res.status === 401) throw new Error('API_TOKEN이 맞지 않아요.');
+  if (!res.ok) throw new Error(`Workers 오류(${res.status})`);
+  return res.json();
+}
+
+// onlyChanged면 올릴 것이 있을 때만 연결한다(로컬에서 고친 직후). 아니면 받기도 한다(1분마다·새 탭).
+export async function syncWorkers({ onlyChanged = false } = {}) {
+  const { telegram, workersUrl, workersToken } = await get('settings');
+  if (!telegram.workers || !workersUrl || !workersToken) return;
+  await navigator.locks.request(LOCK, { ifAvailable: true }, async (lock) => {
+    if (!lock) return;
+    const count = await collect();
+    if (onlyChanged && !count) return;
+    const { since, pending, known } = await get('workersSync');
+    const pick = (p) => Object.fromEntries(Object.entries(pending).filter(([key]) => key.startsWith(p)));
+    const sent = pending;
+    let data;
+    try {
+      data = await request(workersUrl, workersToken, {
+        since,
+        schedules: Object.values(pick('s:')),
+        memos: Object.values(pick('m:')),
+      });
+    } catch (e) {
+      console.warn('Workers 동기화:', e.message);
+      await update('workersSync', (s) => ({ ...s, error: e.name === 'TimeoutError' ? 'Workers가 답하지 않아요.' : e.message }));
+      return;
+    }
+    const touched = await applyRemote(data, known);
+    await remember(touched, sent);
+    await update('workersSync', (s) => ({ ...s, since: Math.max(-1, data.now - OVERLAP_MS), at: Date.now(), error: '' }));
+  });
+}
+
+// 설정의 [연결 테스트]: /health에 토큰을 보내 본다. → { ok, message }
+export async function testWorkers(url, token) {
+  if (!/^https:\/\/[^/\s]+/.test(url)) return { ok: false, message: 'https://로 시작하는 Workers 주소를 넣어 주세요.' };
+  if (!token) return { ok: false, message: 'API_TOKEN을 넣어 주세요.' };
+  try {
+    const res = await fetch(`${url.replace(/\/+$/, '')}/health`, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    if (res.ok) return { ok: true, message: '연결됐어요.' };
+    return { ok: false, message: res.status === 401 ? 'API_TOKEN이 맞지 않아요.' : `Workers 오류(${res.status})가 났어요. 주소를 확인하세요.` };
+  } catch {
+    return { ok: false, message: 'Workers에 연결하지 못했어요. 주소와 인터넷 연결을 확인하세요.' };
+  }
+}
