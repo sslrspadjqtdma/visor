@@ -7,6 +7,7 @@ import { tellFx } from './fx.js';
 import { feedReply, tellFeed } from './feeds.js';
 import { remindReply, runRemind } from './reminders.js';
 import { isMemo, runMemo } from './memo.js';
+import { muteTabs, readMute } from './mute.js';
 import { docText } from './telegram.js';
 import { ROUTINES } from './routines.js';
 
@@ -64,6 +65,8 @@ const SKILLS = {
   remind: async (text, signal, sentAt) => remindReply(await runRemind(text, signal, sentAt)),
   fx: async (text, signal, sentAt, args) => (await tellFx(text, signal, args)).message,
   memo: async (text, signal, sentAt, args) => (await runMemo(text, args)).message,
+  // 폰에는 '지금 탭'이 없어 지금 탭을 빼지 않는다.
+  mute: async (text, signal, sentAt, args) => (await muteTabs(readMute(text, args), null)).lines.join('\n'),
   session: async () => '폰에서는 탭 세션을 쓸 수 없어요. PC에서 실행해 주세요.',
   price: async () => '폰에서는 가격 비교를 쓸 수 없어요. PC에서 실행해 주세요.',
   open: async () => '폰에서는 사이트 열기를 쓸 수 없어요. PC에서 실행해 주세요.',

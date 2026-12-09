@@ -10,6 +10,7 @@ import { NO_REMINDERS, cancelReminders, listReminders, remindReply, runRemind, w
 import { runMemo } from './memo.js';
 import { session } from './session-view.js';
 import { viewedTab } from './sessions.js';
+import { muteTabs, readMute } from './mute.js';
 import { isSameProduct, pageCard, queryCard, readQuery, readTab, tabCard } from './price.js';
 import { showCardHere } from './mail-view.js';
 import { fillForm } from './schedule.js';
@@ -273,6 +274,7 @@ const ACTIONS = {
   session,
   price,
   memo: (text, signal, args) => runMemo(text, args),
+  mute: async (text, signal, args) => ({ message: (await muteTabs(readMute(text, args), await viewedTab())).lines.join('\n') }), // F35
   brief: routine('brief'),
   plan: routine('plan'),
   close: routine('close'),
