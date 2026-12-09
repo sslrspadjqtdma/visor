@@ -23,7 +23,8 @@ async function request(env, key, model, body) {
   throw new GeminiError(`Gemini 오류(${res.status})가 났어요.`, res.status);
 }
 
-// 서버 오류(5xx)면 기다렸다 다시, 없는 모델(404)·과부하면 다음 모델로.
+// 없는 모델(404)이면 바로, 과부하(503)면 기다렸다가 다음 예비 모델로 넘어간다(순서는 js/config.js GEMINI_MODELS).
+// 그 밖의 서버 오류(5xx)는 같은 모델로 한 번 더, 그래도 안 되면 다음 모델로. 마지막 모델까지 안 되면 오류를 낸다.
 async function requestWithRetry(env, key, body) {
   let model = 0;
   for (let retry = 0; ; retry++) {
@@ -37,7 +38,10 @@ async function requestWithRetry(env, key, body) {
       }
       if (!(e.status >= 500) || retry >= GEMINI_RETRY_MS.length) throw e;
       await wait(GEMINI_RETRY_MS[retry]);
-      if (retry > 0 && hasNext) model++;
+      if (hasNext && (e.status === 503 || retry > 0)) {
+        console.warn(`Gemini ${e.status}: ${GEMINI_MODELS[model]} → ${GEMINI_MODELS[model + 1]}`);
+        model++;
+      }
     }
   }
 }
