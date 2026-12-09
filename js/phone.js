@@ -1,6 +1,6 @@
 // F20 폰에서 명령: 폰이 보낸 문장을 스킬로 실행하고 답장할 글을 만든다.
 import { pickSkill } from './router.js';
-import { addSchedules, answerQuestion, searchVault, tellWeather } from './skills.js';
+import { addSchedules, guessLine, answerQuestion, searchVault, tellWeather } from './skills.js';
 import { WIKI_NOTICE, askWiki } from './wiki.js';
 import { itemLabel, recall } from './recall.js';
 import { tellFx } from './fx.js';
@@ -43,8 +43,8 @@ const SKILLS = {
     return [answer, ...(items.length ? ['', '근거', ...items.map((i) => `- ${itemLabel(i)}`)] : []), ...(note ? ['', note] : [])].join('\n');
   },
   async schedule(text, signal, sentAt) {
-    const { lines, bad } = await addSchedules(text, signal, sentAt);
-    return [...lines, ...(bad.length ? ['날짜와 시간을 함께 적어 다시 보내 주세요.'] : [])].join('\n');
+    const { lines, guessed } = await addSchedules(text, signal, sentAt);
+    return [...lines, ...guessed.map((i) => guessLine(i, guessed.length > 1))].join('\n');
   },
   async vault(text, signal, sentAt) {
     const { docs, words, conditions } = await searchVault(text, signal, sentAt);

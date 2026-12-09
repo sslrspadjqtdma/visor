@@ -1,6 +1,6 @@
 // 라우터가 고른 스킬을 실행하고, 결과를 피드 추가 같은 동작으로 옮긴다.
 import { pickSkill, runSkill } from './router.js';
-import { addSchedules, answerQuestion, searchVault, tellWeather } from './skills.js';
+import { addSchedules, guessLine, answerQuestion, searchVault, tellWeather } from './skills.js';
 import { WIKI_NOTICE, askWiki } from './wiki.js';
 import { itemLabel, recall } from './recall.js';
 import { openList } from './list-popup.js';
@@ -13,6 +13,8 @@ import { viewedTab } from './sessions.js';
 import { isSameProduct, pageCard, queryCard, readQuery, readTab, tabCard } from './price.js';
 import { showCardHere } from './mail-view.js';
 import { fillForm } from './schedule.js';
+import { changeTime } from './schedule-data.js';
+import { flipTime } from './when.js';
 import { ROUTINES } from './routines.js';
 import { get, onChange } from './storage.js';
 import { isTrusted, trust, openSite, searchWeb } from './sites.js';
@@ -21,13 +23,49 @@ import { phoneButton } from './phone-button.js';
 import { hideResponse, showResponse } from './response.js';
 import { el, normalizeUrl } from './utils.js';
 
+// 오전·오후를 짐작해 넣은 일정: "오후 2시로 넣었어요 [오전으로 바꾸기]"
+function guessRow(item, many) {
+  let { time } = item;
+  const label = el('span', { textContent: guessLine(item, many) });
+  const button = el('button', { type: 'button', className: 'search-more' });
+  const draw = () => (button.textContent = `${time < '12:00' ? '오후' : '오전'}로 바꾸기`.replace('오전로', '오전으로'));
+  button.addEventListener('click', async () => {
+    const next = flipTime(time);
+    button.disabled = true;
+    try {
+      const changed = await changeTime(item.id, time, next);
+      if (!changed) {
+        label.textContent = '그사이 일정이 바뀌었어요. 일정 목록에서 확인해 주세요.';
+        return button.remove();
+      }
+      time = next;
+      label.textContent = guessLine({ ...item, time }, many).replace('넣었어요', '바꿨어요');
+      draw();
+    } catch (e) {
+      label.textContent = e.message;
+    }
+    button.disabled = false;
+  });
+  draw();
+  return el('div', {}, label, ' ', button);
+}
+
 async function schedule(text, signal) {
-  const { lines, bad } = await addSchedules(text, signal);
+  const { lines, bad, guessed } = await addSchedules(text, signal);
   if (bad.length) {
     fillForm(bad[0]);
     lines.push('일정 입력 칸을 확인하고 추가를 눌러 주세요.');
   }
-  return { message: lines.join('\n'), error: bad.length > 0 };
+  const error = bad.length > 0;
+  const message = lines.join('\n');
+  if (!guessed.length) return { message, error };
+  const many = guessed.length > 1;
+  return {
+    message: el('div', {}, el('div', { textContent: message }), ...guessed.map((i) => guessRow(i, many))),
+    speech: error ? '' : [...lines, ...guessed.map((i) => guessLine(i, many))].join('\n'),
+    keepOpen: true,
+    error,
+  };
 }
 
 // 실시간 정보가 필요한 질문이면 답 아래에 같은 문장으로 검색하는 버튼을 둔다.

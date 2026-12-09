@@ -140,13 +140,15 @@ async function runAi(task, { clicked = false, query = '' } = {}) {
   } catch (e) {
     if (controller.signal.aborted) return;
     flashError();
+    const step = skill ? `${skill} 실행` : '명령 이해';
+    console.warn(`AI 명령 실패 (${step}):`, e.kind ?? '알 수 없음', e.message, query);
     if (e.kind === 'key') showKeyNotice(e.message, true);
     else if (e.kind === 'retry') {
       showResponse(e.message, { error: true, actionLabel: '다시 시도', onClick: () => runAi(task, { clicked, query }) });
     } else if (e.kind) showResponse(e.message, { error: true });
     else {
       console.error(e);
-      showResponse('명령을 실행하지 못했어요.', { error: true });
+      showResponse(`명령을 실행하지 못했어요(${step} 단계). ${e.message}`, { error: true });
     }
   } finally {
     endRun();

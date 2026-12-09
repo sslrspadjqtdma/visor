@@ -6,6 +6,7 @@ import { clock, isQuiet, showCard } from './hud-alert.js';
 import { speak } from './speech.js';
 import { sendToPhone } from './telegram.js';
 import { dateKey, seoulTime } from './utils.js';
+import { spokenTime } from './when.js';
 
 const ALARM = 'schedule';
 const PREFIX = 'schedule:';
@@ -72,12 +73,6 @@ const warn = (what) => (e) => console.warn(`일정 알림 ${what}:`, e.message);
 const refresh = () => run().catch(warn('맞추기'));
 
 // ── 알리기 ──
-
-// 15:30 → 오후 3시 30분
-function spokenTime(time) {
-  const [h, m] = time.split(':').map(Number);
-  return `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}시${m ? ` ${m}분` : ''}`;
-}
 
 async function alert({ kind, start, item }) {
   const { callName, voiceName, telegram, mail, scheduleAlert } = await get('settings');

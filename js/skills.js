@@ -7,6 +7,7 @@ import { findWords } from './words.js';
 import { listKind } from './list-kind.js';
 import { weatherContext, weatherLine } from './weather.js';
 import { dateKey, seoulTime } from './utils.js';
+import { readWhen, spokenTime } from './when.js';
 
 const dayFormat = new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric', weekday: 'short', timeZone: 'Asia/Seoul' });
 
@@ -17,41 +18,52 @@ export function isDate(value) {
 
 export const isTime = (value) => /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
 
-function readItem(raw) {
+// AI는 제목과 날짜·시간 말만 뽑고, 날짜와 시각은 when.js가 계산한다.
+function readItem(raw, now) {
   const title = typeof raw?.title === 'string' ? raw.title.trim().slice(0, 100) : '';
-  const date = isDate(raw?.date) ? raw.date : '';
-  const time = isTime(raw?.time) ? raw.time : null;
-  const timeOk = time !== null || raw?.time === null || raw?.time === undefined;
-  return { title, date, time, ok: Boolean(title && date && timeOk) };
+  const when = readWhen(raw?.when, now);
+  return { title, ...when, fail: when.fail || (title ? '' : 'title') };
 }
+
+const FAILS = {
+  title: () => '제목을 찾지 못해 추가하지 않았어요. "내일 3시 팀 회의"처럼 적어 주세요.',
+  date: ({ title, reason }) => `날짜를 정하지 못해 추가하지 않았어요: ${[title, `"${reason}"`].filter(Boolean).join(' ')}\n"내일", "다음 주 월요일", "12월 20일"처럼 앞으로 올 하루를 적어 주세요.`,
+  time: ({ title, reason }) => `시간을 정하지 못해 추가하지 않았어요: ${[title, `"${reason}"`].filter(Boolean).join(' ')}\n"오후 3시", "15:30"처럼 적어 주세요.`,
+};
 
 function describe({ title, date, time }) {
   const day = dayFormat.format(seoulTime(date));
   return time ? `- ${day} ${time} ${title}` : `- 할 일: ${title} (${day})`;
 }
 
-// 읽어 낸 일정을 추가한다. now는 '내일' 같은 말의 기준. → 안내 문장들과, 날짜·시간을 정하지 못한 일정
+// 읽어 낸 일정을 추가한다. now는 '내일' 같은 말의 기준.
+// → lines: 안내 문장들, bad: 날짜·시간을 정하지 못한 일정, guessed: 오전·오후를 짐작한 일정 [{ id, title, time }]
 export async function addSchedules(text, signal, now = new Date()) {
-  const data = await runSkill('schedule', text, { signal, json: true, dates: now });
+  const data = await runSkill('schedule', text, { signal, json: true });
   signal.throwIfAborted(); // 그사이 취소했으면 추가하지 않는다
 
-  const found = (Array.isArray(data?.items) ? data.items : []).map(readItem);
-  const items = found.length ? found : [readItem({ title: text, time: 'unknown' })];
-  const good = items.filter((i) => i.ok);
-  const bad = items.filter((i) => !i.ok);
-
+  if (!Array.isArray(data?.items) || !data.items.length) {
+    console.warn('일정: AI 답에 일정이 없음', text, data);
+    throw new GeminiError('retry', 'AI 서버가 문장에서 일정을 찾지 못했어요. 다시 시도하거나 "내일 3시 팀 회의"처럼 적어 주세요.');
+  }
+  const items = data.items.map((raw) => readItem(raw, now));
+  const bad = items.filter((i) => i.fail);
   const added = [];
   const same = [];
-  for (const item of good) ((await addItem(item)) ? added : same).push(item);
+  for (const { title, date, time, guessed } of items.filter((i) => !i.fail)) {
+    const id = await addItem({ title, date, time });
+    (id ? added : same).push({ id, title, date, time, guessed });
+  }
   const notices = added.map((i) => (i.date === dateKey() ? '추가했어요.' : addedNotice(i)));
   const lines = [...new Set(notices), ...added.map(describe)];
   if (same.length) lines.push('이미 있어서 추가하지 않았어요.', ...same.map(describe));
-  if (bad.length) {
-    const names = bad.map((i) => i.title).filter(Boolean).join(', ');
-    lines.push(`날짜나 시간을 정하지 못해 추가하지 않았어요${names ? `: ${names}` : ''}`);
-  }
-  return { lines, bad };
+  if (bad.length) console.warn('일정: 추가하지 못함', text, data, bad);
+  lines.push(...bad.map((i) => FAILS[i.fail](i)));
+  return { lines, bad, guessed: added.filter((i) => i.guessed) };
 }
+
+// 짐작한 시각의 안내. 여러 개면 제목을 붙인다.
+export const guessLine = ({ title, time }, many) => `${many ? `${title}: ` : ''}${spokenTime(time)}로 넣었어요`;
 
 // search는 실시간 정보가 필요한 질문인지
 export async function answerQuestion(text, signal, context = '') {

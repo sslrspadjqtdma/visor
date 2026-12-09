@@ -20,6 +20,19 @@ const EDITS = {
     await update('schedules', (list) => list.map((i) => (i.id === id ? { ...i, done, doneAt: done ? dateKey() : null } : i)));
   },
 
+  // 시각을 바꿨으면 true. 그사이 지웠거나 다른 시각으로 옮겼으면 false.
+  async time({ id, from, time }) {
+    let changed = false;
+    await update('schedules', (list) =>
+      list.map((i) => {
+        if (i.id !== id || i.time !== from) return i;
+        changed = true;
+        return { ...i, time };
+      }),
+    );
+    return changed;
+  },
+
   async remove({ id }) {
     await update('schedules', (list) => list.filter((i) => i.id !== id));
   },
@@ -40,9 +53,22 @@ const EDITS = {
 
 async function edit(name, data) {
   if (typeof document === 'undefined') return EDITS[name](data); // 서비스 워커
-  const res = await chrome.runtime.sendMessage({ type: 'editSchedule', name, data });
-  if (!res?.ok) throw new Error(res?.message ?? '일정을 저장하지 못했어요.');
-  return res.data;
+  let res;
+  let cause;
+  try {
+    res = await chrome.runtime.sendMessage({ type: 'editSchedule', name, data });
+    if (res?.ok) return res.data;
+    cause = res?.message;
+    // 확장프로그램을 새로고침하지 않아 서비스 워커만 옛 버전이면 답이 없다. 이 화면에서 바로 저장한다.
+    if (!res) {
+      console.warn(`일정 저장(${name}): 서비스 워커가 답하지 않아 화면에서 저장합니다. chrome://extensions에서 VISOR를 새로고침하세요.`);
+      return await EDITS[name](data);
+    }
+  } catch (e) {
+    cause = e;
+  }
+  console.error(`일정 저장(${name}) 실패:`, cause);
+  throw Object.assign(new Error('일정을 저장하지 못했어요(저장 단계). chrome://extensions에서 VISOR를 새로고침하고 다시 시도하세요.'), { kind: 'other' });
 }
 
 // 서비스 워커가 받는 요청. 확장프로그램 화면에서 온 것만 받는다.
@@ -53,7 +79,13 @@ export const EDIT_HANDLERS = {
   },
 };
 
-export const addItem = ({ title, date, time }) => edit('add', { id: crypto.randomUUID(), title, date, time: time || null });
+// 더한 일의 id를 돌려준다. 이미 있으면 ''.
+export async function addItem({ title, date, time }) {
+  const id = crypto.randomUUID();
+  return (await edit('add', { id, title, date, time: time || null })) ? id : '';
+}
+
+export const changeTime = (id, from, time) => edit('time', { id, from, time });
 export const setDone = (id, done) => edit('done', { id, done });
 export const removeItem = (id) => edit('remove', { id });
 export const moveItems = (ids, date) => edit('move', { ids, date });
