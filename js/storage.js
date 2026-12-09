@@ -36,6 +36,9 @@ const DEFAULTS = {
     trustedSites: [], // 한 번 확인하고 연 사이트(호스트 이름)
     autoRead: true, // AI 명령 결과를 바로 읽는다
     voiceName: '', // 읽어 줄 목소리. ''이면 자동
+    speechRate: 1.05, // 읽는 속도
+    speechPitch: 1, // 목소리 높낮이
+    speechWords: [], // 발음 사전에 더한 말 [{ word, say }]
     // 폰 연동. owner는 연결한 사람 이름, lastBrief는 아침 브리핑을 보낸 날짜
     telegram: {
       token: '',

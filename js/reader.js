@@ -22,14 +22,9 @@ export async function findVoice() {
   return tts.find((await get('settings')).voiceName);
 }
 
-// 소리 내어 읽을 글만 남긴다: 출처, 주소, 마크다운 기호를 뺀다.
+// 출처를 뺀다. 나머지 정리(마크다운·URL·숫자 읽기)는 소리 내기 직전에 한다(js/speech-text.js).
 export function toSpeech(text) {
-  return text
-    .replace(/^## 출처\n[^\n]*$/m, '')
-    .replace(/https?:\/\/\S+/g, '')
-    .replace(/^\s*- /gm, '')
-    .replace(/[#*_`>]/g, '')
-    .trim();
+  return text.replace(/^## 출처\n[^\n]*$/m, '').trim();
 }
 
 // onEnd(오류 이름)는 끝까지 읽었거나 실패했을 때만 부른다. 중간에 멈추면 부르지 않는다.

@@ -208,10 +208,14 @@ function setVoiceStatus(message) {
 }
 
 function renderVoices() {
-  const names = voice.list().map((v) => v.name);
+  const voices = voice.list();
+  const names = voices.map((v) => v.name);
+  const group = (label, items) =>
+    items.length ? [el('optgroup', { label }, ...items.map(({ name }) => el('option', { value: name, textContent: name })))] : [];
   const options = [
     el('option', { value: '', textContent: `자동 (${voice.PREFERRED} 우선)` }),
-    ...names.map((name) => el('option', { value: name, textContent: name })),
+    ...group('자연스러운 목소리', voices.filter(voice.isNatural)),
+    ...group('그 밖의 한국어 목소리', voices.filter((v) => !voice.isNatural(v))),
   ];
   // 고른 목소리가 사라져도 선택은 남겨 둔다.
   if (voiceName && !names.includes(voiceName)) {
@@ -228,10 +232,10 @@ let previewId = 0; // 멈추거나 다시 누르면 올라가, 늦게 준비된 
 function stopPreview() {
   previewId++;
   voice.stop();
-  preview.textContent = '▶ 미리듣기';
+  preview.textContent = '▶ 미리 듣기';
 }
 
-voice.watch(({ state }) => state === 'stop' && (preview.textContent = '▶ 미리듣기')); // 다른 화면에서 멈췄을 수 있다
+voice.watch(({ state }) => state === 'stop' && (preview.textContent = '▶ 미리 듣기')); // 다른 화면에서 멈췄을 수 있다
 
 voiceSelect.addEventListener('change', () => {
   stopPreview();
@@ -247,10 +251,31 @@ preview.addEventListener('click', async () => {
   const picked = await voice.find(voiceName);
   if (id !== previewId) return;
   const callName = $('#call-name').value.trim() || '보스';
-  voice.play(`안녕하세요, ${callName}. 앞으로 이 목소리로 읽어 드릴게요.`, picked, (error) => {
+  voice.play(`안녕하세요, ${callName}. 오늘 오후 3시 30분에 일정 2개가 있어요. AI가 요약한 글을 이 목소리로 읽어 드릴게요.`, picked, (error) => {
     stopPreview();
     if (error) setVoiceStatus('소리를 내지 못했어요. 다른 목소리를 골라 보세요.');
   });
+});
+
+// 속도·높낮이
+const speechInputs = document.querySelectorAll('[data-speech]');
+const showSpeech = (input) => (input.nextElementSibling.value = Number(input.value).toFixed(2));
+for (const input of speechInputs) {
+  input.addEventListener('input', () => showSpeech(input));
+  input.addEventListener('change', () => save({ [input.dataset.speech]: Number(input.value) }));
+}
+
+// 발음 사전
+$('#speech-words').addEventListener('change', (e) => {
+  const lines = e.target.value.split('\n').map((l) => l.trim()).filter(Boolean);
+  const pairs = lines.map((line) => {
+    const at = line.lastIndexOf('=');
+    return { line, word: line.slice(0, Math.max(at, 0)).trim(), say: line.slice(at + 1).trim() };
+  });
+  const bad = pairs.filter(({ word, say }) => !word || !say).map(({ line }) => line);
+  $('#speech-words-error').textContent = `'말=발음' 모양이 아니라 저장하지 않았어요: ${bad.join(', ')}`;
+  $('#speech-words-error').hidden = !bad.length;
+  save({ speechWords: pairs.filter(({ word, say }) => word && say).map(({ word, say }) => ({ word, say })) });
 });
 
 $('#auto-read').addEventListener('change', (e) => save({ autoRead: e.target.checked }));
@@ -453,6 +478,11 @@ function fillForm(s) {
   $('#auto-read').checked = s.autoRead;
   $('#download-alert').checked = s.downloadAlert;
   voiceName = s.voiceName;
+  for (const input of speechInputs) {
+    input.value = s[input.dataset.speech];
+    showSpeech(input);
+  }
+  $('#speech-words').value = s.speechWords.map(({ word, say }) => `${word}=${say}`).join('\n');
   renderVoices();
   for (const input of document.querySelectorAll('[data-rhythm]')) input.value = s.rhythm[input.dataset.rhythm];
   for (const input of document.querySelectorAll('[data-mail]')) {

@@ -1,4 +1,6 @@
 // F14 음성(서비스 워커): 서비스 워커는 소리를 낼 수 없어, 보이지 않는 페이지(offscreen.html)를 열어 읽게 한다.
+import { get } from './storage.js';
+
 const lock = (job) => navigator.locks.request('visor:offscreen', job);
 
 async function openOffscreen() {
@@ -8,6 +10,12 @@ async function openOffscreen() {
     reasons: ['AUDIO_PLAYBACK'],
     justification: '요약과 AI 응답, 리마인더, 새 메일을 음성으로 읽습니다.',
   });
+}
+
+// offscreen은 저장소를 읽지 못하므로 속도·높낮이·발음 사전을 함께 보낸다.
+async function speechSettings() {
+  const { speechRate, speechPitch, speechWords } = await get('settings');
+  return { rate: speechRate, pitch: speechPitch, words: speechWords };
 }
 
 const ask = (message) => chrome.runtime.sendMessage(message);
@@ -24,7 +32,8 @@ export const SPEECH_HANDLERS = {
     return lock(async () => {
       if (mine !== turn) return false;
       await openOffscreen();
-      const started = await ask({ type: 'offscreen-play', id, key, text, voiceName, owner });
+      const speech = await speechSettings();
+      const started = await ask({ type: 'offscreen-play', id, key, text, voiceName, owner, speech });
       if (started?.error) throw new Error(started.error);
       return started;
     });
@@ -54,6 +63,6 @@ export const stopVoiceIn = (tabId) => ask({ type: 'offscreen-stop', tabId }).cat
 export const speak = (text, voiceName, options = {}) =>
   lock(async () => {
     await openOffscreen();
-    const error = await ask({ type: 'offscreen-speak', text, voiceName, ...options });
+    const error = await ask({ type: 'offscreen-speak', text, voiceName, speech: await speechSettings(), ...options });
     if (error) console.warn('음성:', error.error ?? error);
   });

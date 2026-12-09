@@ -110,14 +110,19 @@
       <section class="panel">
         <h2>목소리</h2>
         <p class="hint">
-          요약을 읽어 줄 목소리입니다. Google 목소리는 읽을 글을 Google 서버로 보내며 인터넷이 필요합니다.
+          요약을 읽어 줄 목소리입니다. Google 목소리는 읽을 글을 Google 서버로, 'Online' 목소리는 Microsoft 서버로 보내며 인터넷이 필요합니다. 이름에 'Online'·'Natural'이 들어간 목소리가 있으면 맨 위에 보여 줍니다.
         </p>
         <div class="form-row">
           <select id="voice" class="grow" aria-label="목소리"></select>
-          <button id="voice-preview" type="button">▶ 미리듣기</button>
+          <button id="voice-preview" type="button">▶ 미리 듣기</button>
         </div>
+        <label>속도 <input class="grow" type="range" min="0.7" max="1.5" step="0.05" data-speech="speechRate" /><output></output></label>
+        <label>높낮이 <input class="grow" type="range" min="0.5" max="1.5" step="0.05" data-speech="speechPitch" /><output></output></label>
         <label><input id="auto-read" type="checkbox" /> 자동 읽기: AI 명령 결과를 바로 읽습니다. 클릭으로 실행한 결과는 다 읽고 5초 뒤 닫습니다</label>
         <p id="voice-status" class="error-text" role="status" hidden></p>
+        <p class="hint">발음 사전: 한 줄에 하나씩 '말=발음'으로 적습니다. 대소문자를 구별합니다. AI·TTS·PDF 같은 흔한 약자는 이미 들어 있고, 여기에 적으면 그 발음을 먼저 씁니다.</p>
+        <textarea id="speech-words" rows="3" placeholder="OKR=오케이알" spellcheck="false" aria-label="발음 사전"></textarea>
+        <p id="speech-words-error" class="error-text" role="alert" hidden></p>
       </section>
 
       <section class="panel">

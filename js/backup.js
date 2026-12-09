@@ -11,6 +11,7 @@ const isDay = (v) => isText(v) && /^\d{4}-\d{2}-\d{2}$/.test(v);
 const isTime = (v) => isText(v) && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
 const isFlag = (v) => typeof v === 'boolean';
 const isCount = (v) => Number.isInteger(v) && v >= 0;
+const isBetween = (min, max) => (v) => Number.isFinite(v) && v >= min && v <= max;
 const oneOf = (...values) => (v) => values.includes(v);
 
 // 예전 백업에는 종류(type) 대신 분야(category)가 있다. 읽을 때 storage.js가 바꾼다.
@@ -35,6 +36,9 @@ const SETTINGS = {
   shops: isShops,
   autoRead: isFlag,
   voiceName: isText,
+  speechRate: isBetween(0.7, 1.5),
+  speechPitch: isBetween(0.5, 1.5),
+  speechWords: (v) => Array.isArray(v) && v.every((w) => isText(w?.word) && w.word && isText(w.say)),
   rhythm: (v) => ['brief', 'plan', 'close'].every((name) => isTime(v?.[name])) && (v.weekly === undefined || isTime(v.weekly)),
 };
 

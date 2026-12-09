@@ -38,6 +38,9 @@ globalThis.VisorVoice = (() => {
     return state === 'end' ? '다 읽었어요. 안 들렸다면 PC 볼륨을 확인하세요.' : '';
   }
 
+  // 자연스러운 목소리(이름에 Online·Natural이 들어간 것)
+  const isNatural = (v) => /online|natural/i.test(v.name);
+
   const list = () => speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().startsWith('ko'));
 
   // 고른 목소리 → Google 한국의 → PC에 설치된 목소리 → 아무 한국어 목소리
@@ -77,20 +80,22 @@ globalThis.VisorVoice = (() => {
     return voices.find((v) => v.name === 'Google US English') ?? voices.find((v) => v.localService) ?? voices[0];
   }
 
-  // 문장으로 나누고, 그래도 긴 문장은 쉼표나 띄어쓰기에서 자른다.
-  function split(text) {
+  // 문장으로 나누고, 그래도 긴 문장은 쉼표나 띄어쓰기에서 자른다. 느리게 읽을수록 더 짧게 자른다.
+  // [{ text, last: 문장의 끝인지 }]
+  function split(text, rate = 1) {
+    const max = Math.floor(MAX_CHUNK * Math.min(1, rate));
     const chunks = [];
     for (const { segment } of new Intl.Segmenter('ko', { granularity: 'sentence' }).segment(text)) {
       let rest = segment.trim();
-      while (rest.length > MAX_CHUNK) {
-        const head = rest.slice(0, MAX_CHUNK);
+      while (rest.length > max) {
+        const head = rest.slice(0, max);
         const comma = Math.max(head.lastIndexOf(', '), head.lastIndexOf('、'));
-        let cut = comma >= MAX_CHUNK / 2 ? comma + 1 : head.lastIndexOf(' ');
-        if (cut <= 0) cut = MAX_CHUNK;
-        chunks.push(rest.slice(0, cut).trim());
+        let cut = comma >= max / 2 ? comma + 1 : head.lastIndexOf(' ');
+        if (cut <= 0) cut = max;
+        chunks.push({ text: rest.slice(0, cut).trim(), last: false });
         rest = rest.slice(cut).trim();
       }
-      if (rest) chunks.push(rest);
+      if (/[\p{L}\p{N}]/u.test(rest)) chunks.push({ text: rest, last: true });
     }
     return chunks;
   }
@@ -162,6 +167,7 @@ globalThis.VisorVoice = (() => {
   return {
     PREFERRED,
     list,
+    isNatural,
     find,
     english,
     split,
