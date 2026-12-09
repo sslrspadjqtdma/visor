@@ -16,6 +16,7 @@ import { initMailAlert, MAIL_HANDLERS } from './js/mail-alert.js';
 import { initRhythmAlarms, syncRhythmAlarms } from './js/rhythm-alarm.js';
 import { check as checkWeekly, initWeekly } from './js/weekly-alarm.js';
 import { initPrice, PRICE_HANDLERS } from './js/price-alert.js';
+import { EDIT_HANDLERS } from './js/schedule-data.js';
 import { initScheduleAlarm, SCHEDULE_HANDLERS } from './js/schedule-alarm.js';
 import { initReminders } from './js/reminder-alarm.js';
 import { SPEECH_HANDLERS } from './js/speech.js';
@@ -192,6 +193,7 @@ const HANDLERS = {
   ...DOWNLOAD_HANDLERS,
   ...PRICE_HANDLERS,
   ...SCHEDULE_HANDLERS,
+  ...EDIT_HANDLERS,
   ...FLOAT_HANDLERS,
   ...SPEECH_HANDLERS,
   syncRhythm: async (message, sender) => {
@@ -216,7 +218,7 @@ const HANDLERS = {
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
   const handler = HANDLERS[message.type];
   if (!handler) return false;
-  Promise.resolve(handler(message, sender)).then(
+  Promise.resolve().then(() => handler(message, sender)).then(
     (data) => reply({ ok: true, data }),
     (e) => {
       if (!e.kind) console.error(e);

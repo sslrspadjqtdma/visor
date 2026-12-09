@@ -1,7 +1,7 @@
 // 스킬의 알맹이. 화면을 쓰지 않아 새 탭(actions.js)과 서비스 워커(phone.js)가 함께 쓴다.
 import { runSkill } from './router.js';
 import { GeminiError } from './gemini.js';
-import { addItem } from './schedule-data.js';
+import { addItem, addedNotice } from './schedule-data.js';
 import { findDocs } from './vault.js';
 import { findWords } from './words.js';
 import { listKind } from './list-kind.js';
@@ -40,8 +40,12 @@ export async function addSchedules(text, signal, now = new Date()) {
   const good = items.filter((i) => i.ok);
   const bad = items.filter((i) => !i.ok);
 
-  for (const { title, date, time } of good) await addItem({ title, date, time });
-  const lines = good.length ? ['추가했어요.', ...good.map(describe)] : [];
+  const added = [];
+  const same = [];
+  for (const item of good) ((await addItem(item)) ? added : same).push(item);
+  const notices = added.map((i) => (i.date === dateKey() ? '추가했어요.' : addedNotice(i)));
+  const lines = [...new Set(notices), ...added.map(describe)];
+  if (same.length) lines.push('이미 있어서 추가하지 않았어요.', ...same.map(describe));
   if (bad.length) {
     const names = bad.map((i) => i.title).filter(Boolean).join(', ');
     lines.push(`날짜나 시간을 정하지 못해 추가하지 않았어요${names ? `: ${names}` : ''}`);

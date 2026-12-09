@@ -1,9 +1,10 @@
 // F9 PRIORITY FEED: 시간이 있으면 일정, 없으면 할 일.
 import { get, onChange } from './storage.js';
-import { addItem, byWhen, removeItem, setDone } from './schedule-data.js';
+import { addItem, addedNotice, byWhen, removeItem, setDone } from './schedule-data.js';
 import { el, dateKey, seoulTime } from './utils.js';
 
 const IMMINENT_MS = 10 * 60 * 1000;
+const NOTICE_MS = 5000;
 
 // ── 계산 (화면과 무관) ──────────────────────────────
 
@@ -29,6 +30,9 @@ function isImminent(item, now) {
 
 const feed = document.querySelector('#feed');
 const form = document.querySelector('#feed-form');
+const notice = el('p', { className: 'hint', hidden: true });
+notice.setAttribute('role', 'status');
+let noticeTimer;
 let items = [];
 let todayOnly = false; // 사이드 패널: 오늘 일정과 할 일만 보여 준다
 let pastOpen = false;
@@ -42,19 +46,34 @@ function whenLabel(item) {
   return [day, item.time].filter(Boolean).join(' ');
 }
 
+// 입력 폼 아래에 잠깐 보여 준다.
+function say(text) {
+  notice.textContent = text;
+  notice.hidden = false;
+  clearTimeout(noticeTimer);
+  noticeTimer = setTimeout(() => (notice.hidden = true), NOTICE_MS);
+}
+
+// 저장하지 못했으면 화면을 저장된 내용으로 되돌린다.
+function failed(e) {
+  console.error(e);
+  render();
+  say('저장하지 못했어요. 새로고침하고 다시 시도하세요.');
+}
+
 function row(item, now) {
   const check = el('input', {
     type: 'checkbox',
     id: `check-${item.id}`,
     checked: item.done,
-    onchange: (e) => setDone(item.id, e.target.checked),
+    onchange: (e) => setDone(item.id, e.target.checked).catch(failed),
   });
   const remove = el('button', {
     type: 'button',
     className: 'icon-button',
     textContent: '✕',
     'aria-label': `${item.title} 삭제`,
-    onclick: () => removeItem(item.id),
+    onclick: () => removeItem(item.id).catch(failed),
   });
   const classes = ['feed-item'];
   if (item.done) classes.push('done');
@@ -139,12 +158,19 @@ async function submit(e) {
   form.reset(); // 저장을 기다리는 동안 Enter를 또 눌러도 두 번 들어가지 않는다
   date.value = dateKey();
   title.focus();
-  await addItem(item);
+  try {
+    if (!(await addItem(item))) say('같은 일정이 이미 있어요.');
+    else if (item.date !== dateKey()) say(addedNotice(item));
+  } catch (error) {
+    fillForm(item);
+    failed(error);
+  }
 }
 
 export async function initSchedule(options = {}) {
   todayOnly = Boolean(options.todayOnly);
   form.elements.date.value = today;
+  form.after(notice);
   form.addEventListener('submit', submit);
   onChange('schedules', (list) => {
     items = list;
