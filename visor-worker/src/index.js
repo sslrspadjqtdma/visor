@@ -5,6 +5,9 @@ import { dateKey, seoulTime } from '../../js/utils.js';
 import { dueCandidates, markNotified } from './db.js';
 import { runCommand, sentences, speak } from './skills.js';
 import { sync } from './sync.js';
+
+// Gemini를 미국(wnam)에서 부르는 Durable Object. wrangler.toml의 GEMINI_PROXY 바인딩이 이 클래스를 쓴다.
+export { GeminiProxy } from './gemini-proxy.js';
 import { sendTelegram } from './telegram.js';
 
 const MAX_TEXT = 2000;

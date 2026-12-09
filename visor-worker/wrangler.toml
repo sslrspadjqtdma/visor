@@ -25,3 +25,17 @@ WEATHER_LON = "126.978"
 binding = "DB"
 database_name = "visor"
 database_id = "20c4ca38-99f4-4504-b9ec-2813097a9fac"
+
+# 폰(KT) 요청이 홍콩 등에서 실행돼도 Worker를 Gemini 가까이로 옮긴다.
+[placement]
+mode = "smart"
+
+# Gemini 호출은 미국 서부(locationHint "wnam")의 Durable Object 안에서 한다(src/gemini-proxy.js).
+# SQLite 저장소 클래스라 무료 플랜에서 쓸 수 있다. 저장하는 데이터는 없다.
+[[durable_objects.bindings]]
+name = "GEMINI_PROXY"
+class_name = "GeminiProxy"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["GeminiProxy"]

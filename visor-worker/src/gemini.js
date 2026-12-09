@@ -1,7 +1,7 @@
 // Gemini REST 호출 (Workers). 모델 목록은 확장프로그램 js/config.js와 같이 쓴다.
 import { GEMINI_MODELS, GEMINI_RETRY_MS, GEMINI_TIMEOUT_MS } from '../../js/config.js';
+import { geminiFetch } from './gemini-proxy.js';
 
-const modelUrl = (model) => `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export class GeminiError extends Error {
@@ -11,18 +11,10 @@ export class GeminiError extends Error {
   }
 }
 
-// 폰·텔레그램이 보낸 요청 헤더(Authorization 등)는 넘기지 않는다. Gemini에 Authorization이 함께 가면 키 대신 OAuth로 보고 401을 준다.
-// 헤더는 이 두 개만, 키는 env.GEMINI_KEY만 쓴다.
-async function request(key, model, body) {
-  const res = await fetch(modelUrl(model), {
-    method: 'POST',
-    headers: new Headers([
-      ['x-goog-api-key', key],
-      ['Content-Type', 'application/json'],
-    ]),
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
-  });
+// 폰·텔레그램이 보낸 요청 헤더는 넘기지 않고, 키는 env.GEMINI_KEY만 쓴다.
+// Gemini fetch는 미국(wnam)의 Durable Object 안에서 한다(gemini-proxy.js). 홍콩 등 지원하지 않는 지역에서 실행돼도 된다.
+async function request(env, key, model, body) {
+  const res = await geminiFetch(env, key, model, body, AbortSignal.timeout(GEMINI_TIMEOUT_MS));
   if (res.ok) return res.json();
   const { error } = await res.json().catch(() => ({}));
   console.warn(`Gemini ${res.status} (${model}): ${error?.message ?? ''}`);
@@ -32,11 +24,11 @@ async function request(key, model, body) {
 }
 
 // 서버 오류(5xx)면 기다렸다 다시, 없는 모델(404)·과부하면 다음 모델로.
-async function requestWithRetry(key, body) {
+async function requestWithRetry(env, key, body) {
   let model = 0;
   for (let retry = 0; ; retry++) {
     try {
-      return await request(key, GEMINI_MODELS[model], body);
+      return await request(env, key, GEMINI_MODELS[model], body);
     } catch (e) {
       const hasNext = model + 1 < GEMINI_MODELS.length;
       if (e.status === 404 && hasNext) {
@@ -54,7 +46,7 @@ async function requestWithRetry(key, body) {
 export async function generate(env, { system, text, json = false, temperature }) {
   const key = String(env.GEMINI_KEY ?? '').trim(); // secret을 넣을 때 붙은 줄바꿈·공백은 뗀다
   if (!key) throw new GeminiError('GEMINI_KEY가 없어요. wrangler secret put GEMINI_KEY로 넣어 주세요.');
-  const data = await requestWithRetry(key, {
+  const data = await requestWithRetry(env, key, {
     systemInstruction: { parts: [{ text: system }] },
     contents: [{ role: 'user', parts: [{ text }] }],
     generationConfig: { ...(json && { responseMimeType: 'application/json' }), ...(temperature !== undefined && { temperature }) },
