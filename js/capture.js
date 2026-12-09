@@ -43,10 +43,10 @@ async function toJpeg(image) {
   return { data: btoa(binary), mimeType: 'image/jpeg' };
 }
 
-// "방금 찍은 거 스캔"용 사본: { at, data, mimeType, url, title }. 실패해도 캡처는 그대로 둔다.
-async function keepForScan(image, { url = '', title = '' }) {
+// "방금 찍은 거 스캔"용 사본: { at, data, mimeType, url, title, tabId }. 실패해도 캡처는 그대로 둔다.
+async function keepForScan(image, { url = '', title = '', id: tabId }) {
   try {
-    await chrome.storage.session.set({ [SCAN_KEY]: { at: Date.now(), ...(await toJpeg(image)), url, title } });
+    await chrome.storage.session.set({ [SCAN_KEY]: { at: Date.now(), ...(await toJpeg(image)), url, title, tabId } });
   } catch (e) {
     console.warn('스캔용 캡처 보관:', e.message);
   }
@@ -78,14 +78,14 @@ async function capture({ windowId }, sender) {
   return { id, filename };
 }
 
-// F36 스캔: 파일로 저장하지 않고 그림만 돌려준다. 새 탭 HUD는 자기 화면만 찍히므로 막는다. → { data, mimeType, url, title }
+// F36 스캔: 파일로 저장하지 않고 그림만 돌려준다. 새 탭 HUD는 자기 화면만 찍히므로 막는다. → { data, mimeType, url, title, tabId }
 async function scanShot({ windowId }, sender) {
   if (sender.tab?.url?.startsWith(chrome.runtime.getURL(''))) {
     throw fail('새 탭 화면은 스캔할 수 없어요. 웹페이지에서 미니 HUD를 열고 스캔해 주세요. 찍어 둔 스샷은 "방금 찍은 거 스캔"으로 볼 수 있어요.');
   }
   const { image, tab } = await shoot(windowId, sender);
   try {
-    return { ...(await toJpeg(image)), url: tab.url ?? '', title: tab.title ?? '' };
+    return { ...(await toJpeg(image)), url: tab.url ?? '', title: tab.title ?? '', tabId: tab.id };
   } catch (e) {
     console.warn('스캔용 변환:', e.message);
     throw fail('화면을 읽지 못했어요. 다시 시도해 주세요.');

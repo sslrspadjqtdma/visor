@@ -2,7 +2,7 @@
 import { pickSkill, runSkill } from './router.js';
 import { addSchedules, guessLine, answerQuestion, searchVault, tellWeather } from './skills.js';
 import { WIKI_NOTICE, askWiki, pickPage } from './wiki.js';
-import { TYPE_LABELS, getShot, scanImage } from './scan.js';
+import { TYPE_LABELS, getShot, readPage, scanImage } from './scan.js';
 import { itemLabel, recall } from './recall.js';
 import { openList } from './list-popup.js';
 import { readFx, tellFx } from './fx.js';
@@ -128,21 +128,25 @@ async function banReason(url) {
 const WIKI_SENTENCES = 3;
 const firstSentences = (text) => text.split(/(?<=[.!?。])\s+/).slice(0, WIKI_SENTENCES).join(' ');
 
-// F36 지금 보이는 화면("방금 찍은 거"면 찍어 둔 스샷)을 스캔한다. Gemini는 그림 1회만 쓰고, 상품이면 가격 비교 카드, 그 밖이면 위키백과 요약을 붙인다.
+// F36 지금 보이는 화면("방금 찍은 거"면 찍어 둔 스샷)을 스캔한다.
+// 1단계: 페이지에 상품 정보가 있으면 AI 없이 가격 비교 카드. 2단계: 없으면 그림과 화면 글자로 Gemini 1회.
 async function scan(text, signal) {
   const shot = await getShot(text);
   if (!shot) return { message: '먼저 스샷을 찍어 주세요. 미니 HUD에 "스샷"이라고 하면 찍히고, 10분 안에 스캔할 수 있어요.', error: true };
-  const reason = await banReason(shot.url);
+  const reason = await banReason(shot.url); // 막은 사이트면 페이지 글자도 읽지 않는다
   if (reason) return { message: `AI 이용을 막은 사이트에서 찍은 캡처라 스캔하지 않아요. (${reason})`, error: true };
+  const screen = await readPage(shot);
+  signal.throwIfAborted();
+  if (screen?.product?.name) return scanProduct(screen, signal);
 
-  const found = await scanImage(text, shot, signal);
+  const found = await scanImage(text, shot, signal, screen?.text ?? '');
   signal.throwIfAborted();
   const label = TYPE_LABELS[found.type];
   const shown = found.name || found.nameEn;
   const both = found.name && found.nameEn && found.name !== found.nameEn ? `${found.name} (${found.nameEn})` : shown;
   const head = found.unknown ? '누구인지 알 수 없어요.' : shown ? `${label}: ${both}` : `${label} · 이름을 알 수 없어요.`;
   const lines = [head, ...(!found.unknown && shown && !found.sure ? ['확실하지 않아요.'] : []), found.summary].filter(Boolean);
-  const view = el('div', {}, el('div', { textContent: lines.join('\n') }));
+  const view = el('div', {}, el('div', { textContent: lines.join('\n') }), scanSource('이미지 분석'));
   const result = { title: `스캔: ${shown || label}`, message: view, speech: lines.join('\n') };
 
   if (found.type === 'product' && shown) {
@@ -157,6 +161,36 @@ async function scan(text, signal) {
   signal.throwIfAborted();
   if (page) view.append(el('div', { className: 'answer-source', textContent: `위키백과: ${firstSentences(page.extract)}` }), wikiSource(page));
   return result;
+}
+
+const scanSource = (from) => el('div', { className: 'answer-source hint', textContent: `출처: ${from}` });
+
+// 1단계: 페이지의 상품 정보(JSON-LD Product, og:type, itemprop)로 AI 없이 F30 가격 비교 카드를 띄운다.
+async function scanProduct({ product, tab }, signal) {
+  const read = await readTab(tab.id).catch(() => null); // 가격·분류·단위 가격은 가격 비교와 같은 방법으로 읽는다
+  const page = {
+    url: tab.url,
+    model: '',
+    categories: [],
+    member: 0,
+    unit: null,
+    ...read,
+    name: product.name, // JSON-LD → itemprop name → og:title 순
+    brand: read?.brand || product.brand,
+    price: read?.price || product.price,
+    currency: read?.price ? read.currency : /^[A-Za-z]{3}$/.test(product.currency) ? product.currency.toUpperCase() : (read?.currency ?? 'KRW'),
+  };
+  const card = await pageCard(page, { incognito: tab.incognito, signal, noAi: true });
+  signal.throwIfAborted();
+  await showCardHere(card);
+  const lines = [`상품: ${page.name}`, page.brand ? `브랜드: ${page.brand}` : '', ...card.lines].filter(Boolean);
+  const view = el('div', {}, el('div', { textContent: lines.join('\n') }), el('div', { className: 'answer-source hint', textContent: '가격 비교 카드를 띄웠어요.' }), scanSource('페이지 정보'));
+  return {
+    title: `스캔: ${page.name}`,
+    message: view,
+    speech: lines.join('\n'),
+    action: { actionLabel: '카드 다시 보기', onClick: () => showCardHere(card) },
+  };
 }
 
 // F33 내 기록으로 답한다. 근거를 누르면 문서·메모는 카드로, 단어·세션은 저장 목록 팝업으로 연다.
