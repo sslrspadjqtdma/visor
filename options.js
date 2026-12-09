@@ -303,7 +303,7 @@ function renderTelegram({ token, bot, chatId, owner, error, alerts, morningBrief
   $('#telegram-workers').checked = workers;
   $('#telegram-brief').disabled = workers; // Workers 연동이면 폰 아침 브리핑은 이 컴퓨터가 보내지 않는다
   // F41 Workers 연동이면 이 컴퓨터는 봇을 읽지 않으므로 getUpdates 충돌 오류는 보이지 않는다.
-  if (workers && token) setTelegramStatus('Workers가 봇 메시지를 받고 있어요.', 'ok-text');
+  if (workers && token) setTelegramStatus('Workers 연동 중 · 토큰 저장됨', 'ok-text');
   else if (error) setTelegramStatus(error, 'error-text');
   else if (waiting) setTelegramStatus(`폰에서 @${bot} 봇을 열고 /start를 보내세요. 기다리는 중…`);
   else if (token) setTelegramStatus(`연결됐어요. @${bot} ↔ ${owner}`, 'ok-text');

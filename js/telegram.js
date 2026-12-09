@@ -104,6 +104,10 @@ export function connect(token) {
     if (!/^\d+:[\w-]{20,}$/.test(token)) throw new TelegramError(401, ERRORS[401]);
     const { username } = await call(token, 'getMe');
     const { telegram } = await get('settings');
+    // F41 Workers 연동 중이면 웹훅과 충돌하는 getUpdates를 부르지 않고, getMe로 확인한 토큰만 저장한다(chat ID는 그대로 둔다).
+    if (telegram.workers) {
+      return update('settings', (s) => ({ ...s, telegram: { ...s.telegram, token, bot: username, error: '' } }));
+    }
     if (telegram.token === token && telegram.chatId) return patch(token, { error: '' });
     // 예전에 온 메시지는 건너뛴다. 남이 전에 보낸 /start로 연결되지 않게 한다.
     const [last] = await call(token, 'getUpdates', { offset: -1, limit: 1 });
