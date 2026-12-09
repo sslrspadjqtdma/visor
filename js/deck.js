@@ -1,6 +1,7 @@
 // F8 커맨드 덱: 스킬 버튼 7개와 Alt+1~Alt+7.
 import { focusSkill, runRoutine } from './search.js';
 import { el } from './utils.js';
+import { lightSkill } from './hud.js';
 
 // 입력이 필요한 스킬은 AI CMD 입력창으로 커서를 옮기고, 나머지는 바로 실행한다.
 const DECK = [
@@ -13,11 +14,17 @@ const DECK = [
   { skill: 'vault', label: 'vault', name: '저장한 문서 찾기', run: focusSkill },
 ];
 
+// 클릭·Alt+숫자로 누르면 바로 빛낸다. 실행하는 스킬은 실행할 때 한 번 더 빛난다.
+function press(skill, run) {
+  lightSkill(skill);
+  run(skill);
+}
+
 export function initDeck() {
   const buttons = DECK.map(({ skill, label, name, run }, i) => {
     const button = el(
       'button',
-      { type: 'button', title: `${name} (Alt+${i + 1})`, 'aria-label': name, onclick: () => run(skill) },
+      { type: 'button', title: `${name} (Alt+${i + 1})`, 'aria-label': name, onclick: () => press(skill, run) },
       el('small', { textContent: i + 1 }),
       label,
     );
@@ -45,6 +52,6 @@ export function initDeck() {
     if (!item || document.querySelector('dialog[open]')) return;
     e.preventDefault();
     held = e.code;
-    item.run(item.skill);
+    press(item.skill, item.run);
   });
 }

@@ -18,7 +18,7 @@
   <body class="mini">
     <header class="panel-head">
       <h1>V.I.S.O.R</h1>
-      <button id="panel-close" type="button" class="icon-button" aria-label="패널 닫기" title="닫기">✕</button>
+      <button id="panel-close" type="button" class="icon-button glow" aria-label="패널 닫기" title="닫기">✕</button>
     </header>
 
     <section aria-label="AI 명령">
@@ -27,9 +27,9 @@
       </form>
       <section id="response" aria-live="polite" hidden>
         <div id="response-text"></div>
-        <button id="response-read" type="button" hidden>▶ 읽기</button>
-        <button id="response-action" type="button" hidden></button>
-        <button id="response-close" type="button" class="icon-button" aria-label="닫기">✕</button>
+        <button id="response-read" class="glow" type="button" hidden>▶ 읽기</button>
+        <button id="response-action" class="glow" type="button" hidden></button>
+        <button id="response-close" type="button" class="icon-button glow" aria-label="닫기">✕</button>
       </section>
     </section>
 
@@ -41,7 +41,7 @@
         <div class="form-row">
           <input name="date" type="date" required aria-label="날짜" />
           <input name="time" type="time" aria-label="시간 (비우면 할 일)" title="비우면 할 일로 들어갑니다" />
-          <button type="submit">추가</button>
+          <button class="glow" type="submit">추가</button>
         </div>
       </form>
     </section>
@@ -54,14 +54,14 @@
     <section id="sessions" class="panel" aria-labelledby="sessions-title">
       <div class="panel-head">
         <h2 id="sessions-title"><button id="session-toggle" type="button" aria-expanded="false" aria-controls="session-list">SESSIONS <small></small></button></h2>
-        <button type="button" class="group-save" aria-expanded="false" title="열려 있는 탭 그룹을 세션으로 저장">그룹을 세션으로</button>
-        <button id="session-add" type="button" aria-expanded="false">+ 세션에 추가</button>
+        <button type="button" class="group-save glow" aria-expanded="false" title="열려 있는 탭 그룹을 세션으로 저장">그룹을 세션으로</button>
+        <button id="session-add" class="glow" type="button" aria-expanded="false">+ 세션에 추가</button>
       </div>
       <form id="session-form" autocomplete="off" hidden>
         <ul id="session-pick" class="session-pick" aria-label="담을 세션"></ul>
         <div id="session-new" class="form-row" hidden>
           <input name="session" class="grow" maxlength="40" placeholder="세션 이름 (비우면 날짜)" aria-label="세션 이름" />
-          <button type="submit">담기</button>
+          <button class="glow" type="submit">담기</button>
         </div>
       </form>
       <ul class="session-pick group-pick" aria-label="저장할 탭 그룹" hidden></ul>
@@ -72,8 +72,8 @@
     <section id="summary" class="panel" aria-labelledby="summary-title" aria-live="polite">
       <div class="panel-head">
         <h2 id="summary-title">SUMMARY</h2>
-        <button id="video-summary" type="button" title="지금 보는 유튜브 영상 요약" hidden>이 영상 요약</button>
-        <button id="price-check" type="button" title="지금 보는 상품의 가격 비교">가격 비교</button>
+        <button id="video-summary" class="glow" type="button" title="지금 보는 유튜브 영상 요약" hidden>이 영상 요약</button>
+        <button id="price-check" class="glow" type="button" title="지금 보는 상품의 가격 비교">가격 비교</button>
       </div>
       <p id="drop-hint" class="error-text" hidden></p>
       <div id="summary-body"></div>

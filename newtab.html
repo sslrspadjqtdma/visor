@@ -23,7 +23,7 @@
     <section class="panel vitals" aria-labelledby="vitals-title">
       <div class="panel-head">
         <h2 id="vitals-title">SYSTEM VITALS</h2>
-        <button id="settings-button" type="button" class="icon-button" aria-label="설정" title="설정">⚙</button>
+        <button id="settings-button" type="button" class="icon-button glow" aria-label="설정" title="설정">⚙</button>
       </div>
       <div class="vitals-body">
         <div class="vital">
@@ -35,7 +35,7 @@
           <span class="vital-value"><b id="vital-calls">–</b> <small id="vital-limit"></small> <span id="vital-calls-diff" class="diff" role="img"></span></span>
         </div>
         <div id="vital-meter" class="meter" aria-hidden="true" hidden></div>
-        <button id="vital-set-limit" type="button" hidden>하루 한도 설정하기</button>
+        <button id="vital-set-limit" class="glow" type="button" hidden>하루 한도 설정하기</button>
         <p id="vital-warning" class="error-text" role="status"></p>
         <div class="vital">
           <span class="vital-name">Vault 문서</span>
@@ -101,7 +101,7 @@
         <div class="form-row">
           <input name="date" type="date" required aria-label="날짜" />
           <input name="time" type="time" aria-label="시간 (비우면 할 일)" title="비우면 할 일로 들어갑니다" />
-          <button type="submit">추가</button>
+          <button class="glow" type="submit">추가</button>
         </div>
       </form>
       <div id="rhythm" aria-label="하루 리듬" role="group" hidden></div>
@@ -115,7 +115,7 @@
     <section class="panel vault" aria-labelledby="vault-title">
       <div class="panel-head">
         <h2 id="vault-title">VAULT FEED</h2>
-        <button id="vault-button" type="button" title="저장한 문서 보기">전체 보기</button>
+        <button id="vault-button" class="glow" type="button" title="저장한 문서 보기">전체 보기</button>
       </div>
       <div class="vault-scroll"><ul id="vault-feed"></ul></div>
     </section>
@@ -128,12 +128,12 @@
     <footer class="bar">
       <section id="response" aria-live="polite" hidden>
         <div id="response-text"></div>
-        <button id="response-read" type="button" hidden>▶ 읽기</button>
-        <button id="response-action" type="button" hidden></button>
-        <button id="response-close" type="button" class="icon-button" aria-label="닫기">✕</button>
+        <button id="response-read" class="glow" type="button" hidden>▶ 읽기</button>
+        <button id="response-action" class="glow" type="button" hidden></button>
+        <button id="response-close" type="button" class="icon-button glow" aria-label="닫기">✕</button>
       </section>
       <form id="search-form" autocomplete="off">
-        <button id="mode-button" type="button" title="모드 전환 (Tab)">GOOGLE</button>
+        <button id="mode-button" class="glow" type="button" title="모드 전환 (Tab)">GOOGLE</button>
         <input id="search-input" aria-label="검색어 또는 명령" placeholder="검색어 입력 · Tab으로 전환" autofocus />
       </form>
     </footer>
@@ -144,7 +144,7 @@
       <div class="panel">
         <div class="panel-head">
           <h2 id="session-title">SESSIONS <small></small></h2>
-          <button type="button" class="group-save" aria-expanded="false" title="열려 있는 탭 그룹을 세션으로 저장">그룹을 세션으로</button>
+          <button type="button" class="group-save glow" aria-expanded="false" title="열려 있는 탭 그룹을 세션으로 저장">그룹을 세션으로</button>
         </div>
         <p class="session-note hint" role="status" hidden></p>
         <ul class="session-pick group-pick" aria-label="저장할 탭 그룹" hidden></ul>
@@ -165,7 +165,7 @@
         </div>
         <form autocomplete="off">
           <textarea name="text" rows="3" maxlength="15000" placeholder="새 메모 · Ctrl+Enter로 저장" aria-label="새 메모"></textarea>
-          <button type="submit" class="primary">저장</button>
+          <button type="submit" class="primary glow">저장</button>
         </form>
         <p class="error-text" role="status" hidden></p>
         <ul></ul>
@@ -204,10 +204,10 @@
         <label>주소 <input name="siteUrl" placeholder="youtube.com" /></label>
         <p id="shortcut-error" class="error-text" role="alert" hidden></p>
         <div class="form-row">
-          <button id="shortcut-delete" type="button" class="danger">삭제</button>
+          <button id="shortcut-delete" type="button" class="danger glow">삭제</button>
           <span class="spacer"></span>
-          <button id="shortcut-cancel" type="button">취소</button>
-          <button type="submit" class="primary">저장</button>
+          <button id="shortcut-cancel" class="glow" type="button">취소</button>
+          <button type="submit" class="primary glow">저장</button>
         </div>
       </form>
     </dialog>

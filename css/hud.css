@@ -131,6 +131,31 @@ button:hover {
   border-color: var(--cyan);
 }
 
+/* 모든 HUD 버튼의 빛 효과. 커맨드 덱에서 실행한 스킬이 빛나는 것과 같은 빛을 hover·클릭 때 쓴다. 색은 바꾸지 않는다 */
+.glow {
+  transition:
+    box-shadow 0.15s,
+    border-color 0.15s;
+}
+
+.glow:not(:disabled):hover,
+.glow:focus-visible {
+  border-color: var(--cyan);
+  box-shadow: 0 0 16px rgb(var(--cyan-rgb) / 70%);
+}
+
+.glow:not(:disabled):active {
+  border-color: var(--cyan);
+  box-shadow:
+    0 0 22px rgb(var(--cyan-rgb) / 90%),
+    inset 0 0 10px rgb(var(--cyan-rgb) / 40%);
+}
+
+.glow.danger:not(:disabled):is(:hover, :focus-visible, :active) {
+  border-color: var(--red);
+  box-shadow: 0 0 16px rgb(var(--red-rgb) / 70%);
+}
+
 button:disabled {
   color: var(--muted);
   cursor: default;

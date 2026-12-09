@@ -1,10 +1,12 @@
 // 여러 화면에서 함께 쓰는 작은 함수들.
 
-// 요소 만들기. 글자는 항상 textContent로 넣어 HTML로 해석되지 않는다.
+// 요소 만들기. 글자는 항상 textContent로 넣어 HTML로 해석되지 않는다. 버튼에는 공통 빛 효과(.glow)를 붙인다.
 export function el(tag, props = {}, ...children) {
   const node = document.createElement(tag);
+  if (tag === 'button') node.classList.add('glow');
   for (const [name, value] of Object.entries(props)) {
     if (name.startsWith('aria-')) node.setAttribute(name, value);
+    else if (name === 'className') node.classList.add(...value.split(/\s+/).filter(Boolean));
     else node[name] = value;
   }
   node.append(...children);

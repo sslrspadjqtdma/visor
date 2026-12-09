@@ -118,7 +118,6 @@ async function runAi(task, { clicked = false, query = '' } = {}) {
     skill = name;
     lightSkill(name);
   };
-  lightSkill('');
   showResponse('생각하는 중…', { loading: true, onClose: () => controller.abort() });
   try {
     const result = await task(controller.signal, onSkill);
@@ -180,6 +179,7 @@ async function submit(e) {
   if (kind) {
     unchoose();
     hideResponse(); // 실행 중인 AI 요청이 있으면 취소한다
+    lightSkill('vault');
     return openList({ kind });
   }
 

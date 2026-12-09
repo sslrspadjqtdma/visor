@@ -2,6 +2,7 @@
 
 const FAST = 5; // 스킬 실행 중 링 회전 배속
 const BLINK_MS = 2400;
+const LIT_MS = 1500; // 실행한 스킬의 덱 버튼이 빛나는 시간
 
 const body = document.body;
 // 사이드 패널에는 링과 바이탈이 없다.
@@ -11,6 +12,7 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 
 let runs = 0;
 let blinkTimer;
+let litTimer;
 
 // 길이를 바꾸면 링이 튀므로 재생 속도만 바꾼다.
 function renderRunning() {
@@ -20,11 +22,13 @@ function renderRunning() {
   }
 }
 
-// 커맨드 덱에서 실행 중인 스킬의 버튼을 켠다. ''이면 모두 끈다.
+// 커맨드 덱에서 실행한 스킬의 버튼을 1.5초 빛낸다. 덱에 없는 스킬(wiki·remind 등)은 ask가 빛난다. ''이면 모두 끈다.
 export function lightSkill(name) {
-  for (const button of document.querySelectorAll('#deck button')) {
-    button.classList.toggle('lit', button.dataset.skill === name);
-  }
+  const buttons = [...document.querySelectorAll('#deck button')];
+  const target = name && (buttons.find((b) => b.dataset.skill === name) ?? buttons.find((b) => b.dataset.skill === 'ask'));
+  clearTimeout(litTimer);
+  for (const button of buttons) button.classList.toggle('lit', button === target);
+  if (target) litTimer = setTimeout(() => target.classList.remove('lit'), LIT_MS);
 }
 
 // 스킬 실행을 알린다. 돌려받은 함수를 끝날 때 부른다.
@@ -36,7 +40,6 @@ export function startRun() {
     if (ended) return;
     ended = true;
     runs--;
-    if (!runs) lightSkill('');
     renderRunning();
   };
 }
