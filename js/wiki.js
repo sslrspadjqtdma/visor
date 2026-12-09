@@ -49,8 +49,9 @@ async function findPage(lang, query, signal) {
   return null;
 }
 
-// 한국어 문서를 먼저, 제목이 맞는 문서가 없으면 영어 문서를 찾는다. 연결하지 못하면 null.
-async function pickPage(query, english, signal) {
+// 한국어 문서를 먼저, 제목이 맞는 문서가 없으면 영어 문서를 찾는다. 연결하지 못하면 null. → { title, extract, url, exact }
+// F36 스캔도 AI 없이 이것만 쓴다.
+export async function pickPage(query, english, signal) {
   const search = (lang, q) =>
     findPage(lang, q, signal).catch((e) => {
       signal?.throwIfAborted();

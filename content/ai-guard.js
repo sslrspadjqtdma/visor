@@ -16,7 +16,7 @@ globalThis.VisorGuard ??= (() => {
 
   // ① 그 밖의 사이트는 약관 확인한 도메인만, 확인 날짜 함께.
   // 예: { domain: 'example.com', checked: '2026-12-08' }
-  const BLOCKED = [];
+  const BLOCKED = [{ domain: 'namu.wiki', checked: '2026-12-09' }];
 
   const DOMAINS = [...NEWS, ...BLOCKED.map(({ domain }) => domain)];
 

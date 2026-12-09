@@ -4,7 +4,7 @@ import { generate, GeminiError } from './gemini.js';
 import { dateContext } from './utils.js';
 
 // 라우터가 고를 수 있는 스킬
-const SKILLS = ['ask', 'wiki', 'recall', 'schedule', 'brief', 'plan', 'close', 'open', 'vault', 'weather', 'feed', 'remind', 'fx', 'session', 'weekly', 'memo', 'price', 'mute', 'tab'];
+const SKILLS = ['ask', 'wiki', 'recall', 'schedule', 'brief', 'plan', 'close', 'open', 'vault', 'weather', 'feed', 'remind', 'fx', 'session', 'weekly', 'memo', 'price', 'mute', 'scan', 'tab'];
 
 // frontmatter(name·description)와 본문(지시문)을 나눈다.
 async function loadSkill(name) {

@@ -2,6 +2,7 @@
 import { pickSkill, runSkill } from './router.js';
 import { addSchedules, guessLine, answerQuestion, searchVault, tellWeather } from './skills.js';
 import { WIKI_NOTICE, askWiki } from './wiki.js';
+import { TYPE_LABELS, cleanQuery, findScan, getShot, readPage, saveScan, scanImage, scanWiki } from './scan.js';
 import { itemLabel, recall } from './recall.js';
 import { openList } from './list-popup.js';
 import { readFx, tellFx } from './fx.js';
@@ -161,9 +162,13 @@ async function wiki(text, signal, args) {
   const found = await askWiki(text, signal, args);
   if (!found) return ask(text, signal);
   const answer = found.lines.join('\n');
-  const link = el('a', { href: found.url, target: '_blank', rel: 'noopener noreferrer', textContent: found.title });
-  const source = el('div', { className: 'answer-source hint' }, `${WIKI_NOTICE} · `, link);
-  return { message: el('div', {}, el('div', { textContent: answer }), source), speech: answer };
+  return { message: el('div', {}, el('div', { textContent: answer }), wikiSource(found)), speech: answer };
+}
+
+// 위키백과 출처 줄: 'CC BY-SA · 문서 링크'
+function wikiSource({ url, title }, { pinned = false } = {}) {
+  const link = el('a', { href: url, target: '_blank', rel: 'noopener noreferrer', textContent: title });
+  return el('div', { className: `answer-source hint${pinned ? ' pinned-source' : ''}` }, `${WIKI_NOTICE} · `, link);
 }
 
 // AI 이용을 막은 사이트면 이유를, 아니면 ''을 돌려준다.
@@ -171,6 +176,134 @@ async function banReason(url) {
   const res = await chrome.runtime.sendMessage({ type: 'aiBanReason', url });
   if (!res?.ok) throw new Error('AI 이용 금지 여부를 확인하지 못함');
   return res.data;
+}
+
+const WIKI_SENTENCES = 3;
+const WIKI_CHARS = 300; // 3문장이 이보다 길면 2문장
+const OPEN = '([{（「『〔【';
+const CLOSE = ')]}）」』〕】';
+
+// 위키백과 요약의 앞 2~3문장. 문장 끝(. 다 요)에서만 자르고, 괄호 안에서는 자르지 않는다. 자를 곳이 없으면 ''(위키 부분을 빼고 보여 준다).
+function wikiSentences(text) {
+  const sentences = [];
+  let depth = 0;
+  let from = 0;
+  for (let i = 0; i < text.length && sentences.length < WIKI_SENTENCES; i++) {
+    const c = text[i];
+    if (OPEN.includes(c)) depth++;
+    else if (CLOSE.includes(c)) depth = Math.max(0, depth - 1);
+    const next = text[i + 1];
+    // '.'은 뒤가 띄어쓰기면(3.5는 아님), '다'·'요'는 글 끝이나 줄바꿈 앞이면 문장 끝('바다 위', '그보다 큰'에서 자르지 않게)
+    const end = c === '.' ? next === undefined || /\s/.test(next) : '다요'.includes(c) && (next === undefined || next === '\n') && !/\s/.test(text[i - 1] ?? ' ');
+    if (depth || !end) continue;
+    sentences.push(text.slice(from, i + 1).trim());
+    from = i + 1;
+  }
+  if (!sentences.length) return '';
+  const three = sentences.join(' ');
+  return sentences.length > 2 && three.length > WIKI_CHARS ? sentences.slice(0, 2).join(' ') : three;
+}
+
+// F36 지금 보이는 화면("방금 찍은 거"면 찍어 둔 스샷)을 스캔한다.
+// 1단계: 페이지에 상품 정보가 있으면 AI 없이 가격 비교 카드. 2단계: 없으면 그림과 화면 글자로 Gemini 1회.
+// again: [다시 스캔]으로 같은 그림을 캐시 없이 다시 본다.
+async function scan(text, signal, args, again = null) {
+  const shot = again ?? (await getShot(text));
+  if (!shot) return { message: '먼저 스샷을 찍어 주세요. 미니 HUD에 "스샷"이라고 하면 찍히고, 10분 안에 스캔할 수 있어요.', error: true };
+  const reason = await banReason(shot.url); // 막은 사이트면 페이지 글자도 읽지 않는다
+  if (reason) return { message: `AI 이용을 막은 사이트에서 찍은 캡처라 스캔하지 않아요. (${reason})`, error: true };
+  const screen = await readPage(shot);
+  signal.throwIfAborted();
+  if (screen?.product?.name) return scanProduct(screen, signal);
+
+  // 같은 화면을 전에 스캔했으면 AI를 부르지 않는다.
+  const cached = again ? null : await findScan(shot.hash, shot.url);
+  const found = cached?.result ?? (await scanImage(text, shot, signal, screen?.text ?? ''));
+  signal.throwIfAborted();
+  if (!cached) await saveScan(shot.hash, shot.url, found);
+  const label = TYPE_LABELS[found.type];
+  const shown = found.name || found.nameEn;
+  const both = found.name && found.nameEn && found.name !== found.nameEn ? `${found.name} (${found.nameEn})` : shown;
+  const head = found.unknown ? '누구인지 알 수 없어요.' : shown ? `${label}: ${both}` : `${label} · 이름을 알 수 없어요.`;
+  const lines = [head, ...(!found.unknown && shown && !found.sure ? ['확실하지 않아요.'] : []), found.summary].filter(Boolean);
+  const view = el('div', {}, el('div', { textContent: lines.join('\n') }), scanSource(cached ? '이미지 분석 · 이전 스캔 결과' : '이미지 분석'));
+  if (cached) view.append(rescanButton(text, shot));
+  const result = { title: `스캔: ${shown || label}`, message: view, speech: lines.join('\n') };
+
+  if (found.type === 'product' && shown) {
+    const card = await queryCard(shown, found.category);
+    signal.throwIfAborted();
+    await showCardHere(card);
+    view.append(el('div', { className: 'answer-source hint', textContent: '가격 비교 카드를 띄웠어요.' }));
+    return { ...result, action: { actionLabel: '카드 다시 보기', onClick: () => showCardHere(card) } };
+  }
+  if (found.unknown || !shown) return result;
+  const page = await scanWiki(found.name, found.nameEn, signal);
+  signal.throwIfAborted();
+  const summary = page ? wikiSentences(page.extract) : '';
+  // 출처 줄은 글이 길어 스크롤돼도 카드 아래에 붙어 있다. 읽기(TTS)는 speech의 설명만 읽는다.
+  if (summary) view.append(el('div', { className: 'answer-source', textContent: `위키백과: ${summary}` }), wikiSource(page, { pinned: true }));
+  return result;
+}
+
+const scanSource = (from) => el('div', { className: 'answer-source hint', textContent: `출처: ${from}` });
+
+// 저장 결과를 보여 줄 때: 같은 그림을 AI로 다시 보고 결과를 바꿔 저장한다.
+function rescanButton(text, shot) {
+  return el('button', {
+    type: 'button',
+    className: 'search-more',
+    textContent: '다시 스캔',
+    onclick: async () => {
+      const stop = new AbortController();
+      showResponse('다시 스캔하고 있어요…', { loading: true, onClose: () => stop.abort() });
+      try {
+        const { message, speech, error, action } = await scan(text, stop.signal, {}, shot);
+        if (!stop.signal.aborted) showResponse(message, { speech, error, ...action });
+      } catch (e) {
+        if (!stop.signal.aborted) showResponse(e.message, { error: true });
+      }
+    },
+  });
+}
+
+// 1단계: 페이지의 상품 정보(JSON-LD Product, og:type, itemprop)로 AI 없이 F30 가격 비교 카드를 띄운다.
+async function scanProduct({ product, tab }, signal) {
+  const read = await readTab(tab.id).catch(() => null); // 가격·분류·단위 가격은 가격 비교와 같은 방법으로 읽는다
+  const page = {
+    url: tab.url,
+    model: '',
+    categories: [],
+    member: 0,
+    unit: null,
+    ...read,
+    name: product.name, // JSON-LD → itemprop name → og:title 순
+    brand: product.brand || read?.brand || '',
+    // 분류는 JSON-LD category → 경로(breadcrumb) 글자 순
+    categories: [...product.categories, ...(read?.categories ?? [])],
+    // 가격은 JSON-LD offers.price → meta → itemprop → 제목 근처 '원'
+    price: product.price || read?.price || 0,
+    currency: /^[A-Za-z]{3}$/.test(product.currency) ? product.currency.toUpperCase() : (read?.currency ?? 'KRW'),
+  };
+  const query = cleanQuery(page.name, page.brand);
+  const card = await pageCard(page, { incognito: tab.incognito, signal, noAi: true, query });
+  signal.throwIfAborted();
+  await showCardHere(card);
+  const lines = [`상품: ${query}`, page.brand ? `브랜드: ${page.brand}` : '', `카테고리: ${card.select.value}`, ...card.lines.filter((l) => !l.startsWith('검색어:'))].filter(Boolean);
+  const view = el(
+    'div',
+    {},
+    el('div', { textContent: lines.join('\n') }),
+    el('div', { className: 'answer-source hint', textContent: `원래 제목: ${page.name}` }),
+    el('div', { className: 'answer-source hint', textContent: '가격 비교 카드를 띄웠어요.' }),
+    scanSource('페이지 정보'),
+  );
+  return {
+    title: `스캔: ${query}`,
+    message: view,
+    speech: lines.join('\n'),
+    action: { actionLabel: '카드 다시 보기', onClick: () => showCardHere(card) },
+  };
 }
 
 // F33 내 기록으로 답한다. 근거를 누르면 문서·메모는 카드로, 단어·세션은 저장 목록 팝업으로 연다.
@@ -348,6 +481,7 @@ const ACTIONS = {
   memo: (text, signal, args) => runMemo(text, args),
   mute, // F35
   tab, // F37
+  scan, // F36 "스캔"이 들어가면 search.js가 라우터 없이 바로 부른다
   brief: routine('brief'),
   plan: routine('plan'),
   close: routine('close'),
