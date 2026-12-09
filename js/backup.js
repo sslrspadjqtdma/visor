@@ -40,6 +40,7 @@ const SETTINGS = {
   speechRate: isBetween(0.7, 1.5),
   speechPitch: isBetween(0.5, 1.5),
   speechWords: (v) => Array.isArray(v) && v.every((w) => isText(w?.word) && w.word && isText(w.say)),
+  scheduleAlert: (v) => isFlag(v?.enabled) && isFlag(v.speak) && [0, 5, 10, 30].includes(v.minutes),
   rhythm: (v) => ['brief', 'plan', 'close'].every((name) => isTime(v?.[name])) && (v.weekly === undefined || isTime(v.weekly)),
 };
 

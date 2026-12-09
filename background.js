@@ -16,6 +16,7 @@ import { initMailAlert, MAIL_HANDLERS } from './js/mail-alert.js';
 import { initRhythmAlarms, syncRhythmAlarms } from './js/rhythm-alarm.js';
 import { check as checkWeekly, initWeekly } from './js/weekly-alarm.js';
 import { initPrice, PRICE_HANDLERS } from './js/price-alert.js';
+import { initScheduleAlarm, SCHEDULE_HANDLERS } from './js/schedule-alarm.js';
 import { initReminders } from './js/reminder-alarm.js';
 import { SPEECH_HANDLERS } from './js/speech.js';
 import { connectFloat, FLOAT_HANDLERS, floatIn, initFloat } from './js/float.js';
@@ -131,6 +132,7 @@ chrome.runtime.onInstalled.addListener(({ reason }) => reason === 'install' && u
 onChange('settings', syncAlarm);
 get('settings').then(syncAlarm);
 
+initScheduleAlarm(); // 일정 알림 (F9)
 initReminders(); // 리마인더 (F22)
 initMailAlert(); // 새 메일 알림 (F27)
 initDownloadAlert(); // 다운로드 알림 (F28)
@@ -189,6 +191,7 @@ const HANDLERS = {
   ...MAIL_HANDLERS,
   ...DOWNLOAD_HANDLERS,
   ...PRICE_HANDLERS,
+  ...SCHEDULE_HANDLERS,
   ...FLOAT_HANDLERS,
   ...SPEECH_HANDLERS,
   syncRhythm: async (message, sender) => {

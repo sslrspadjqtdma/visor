@@ -357,6 +357,15 @@ for (const input of document.querySelectorAll('[data-mail]')) {
   });
 }
 
+// ── 일정 알림 ──
+for (const input of document.querySelectorAll('[data-schedule]')) {
+  input.addEventListener('change', async () => {
+    const value = input.type === 'checkbox' ? input.checked : Number(input.value);
+    await update('settings', (s) => ({ ...s, scheduleAlert: { ...s.scheduleAlert, [input.dataset.schedule]: value } }));
+    flashSaved();
+  });
+}
+
 // ── 다운로드 알림 ──
 $('#download-alert').addEventListener('change', async (e) => {
   await updateSettings({ downloadAlert: e.target.checked });
@@ -487,6 +496,11 @@ function fillForm(s) {
   for (const input of document.querySelectorAll('[data-rhythm]')) input.value = s.rhythm[input.dataset.rhythm];
   for (const input of document.querySelectorAll('[data-mail]')) {
     const value = s.mail[input.dataset.mail];
+    if (input.type === 'checkbox') input.checked = value;
+    else input.value = value;
+  }
+  for (const input of document.querySelectorAll('[data-schedule]')) {
+    const value = s.scheduleAlert[input.dataset.schedule];
     if (input.type === 'checkbox') input.checked = value;
     else input.value = value;
   }

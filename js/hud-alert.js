@@ -1,5 +1,5 @@
-// HUD 알림 카드 띄우기 (서비스 워커): 새 메일(F27)·다운로드(F28)·가격 비교(F30)가 함께 쓴다.
-// card: { key: 같은 것은 1장만, title, time, heading, lines, buttons: [{ label, type, data, keep: 눌러도 닫지 않음 }], select, note, seen, input, failed, sticky }. 모양은 content/mail-card.js에 있다.
+// HUD 알림 카드 띄우기 (서비스 워커): 일정(F9)·새 메일(F27)·다운로드(F28)·가격 비교(F30)가 함께 쓴다.
+// card: { key: 같은 것은 1장만, title, time, heading, lines, buttons: [{ label, type, data, keep: 눌러도 닫지 않음 }], select, note, seen, input, failed, sticky, noClose }. 모양은 content/mail-card.js에 있다.
 
 import { timeKey } from './utils.js';
 

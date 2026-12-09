@@ -3,6 +3,7 @@
 const DEFAULTS = {
   schedules: [],
   rhythmRuns: {}, // 하루 리듬을 마지막으로 실행한 시각(ms) { brief, plan, close }
+  scheduleAlerts: { pending: [], missed: [] }, // 일정 알림(F9): 울릴 것 [{ id, kind, at, start }]과 놓친 것 [{ id, start }]
   reminders: [], // 맞춘 알림 [{ id, title, at: 울릴 시각(ms) }]
   shortcuts: [],
   vault: [],
@@ -52,8 +53,7 @@ const DEFAULTS = {
       chatId: '',
       owner: '',
       error: '',
-      alerts: true, // 일정 10분 전 알림
-      alerted: [], // 이미 알린 일정
+      alerts: true, // 일정 알림과 리마인더를 폰으로도 보낸다
       morningBrief: false,
       weekly: false, // 주간 리포트를 폰으로 보낸다
       lastBrief: '',
@@ -62,6 +62,7 @@ const DEFAULTS = {
     },
     // 새 메일 알림. 방해 금지 시간은 둘 다 적었을 때만 쓴다
     mail: { enabled: false, speak: false, quietFrom: '', quietTo: '' },
+    scheduleAlert: { enabled: true, minutes: 10, speak: true }, // 일정 알림(F9). minutes는 미리 알림(분), 0이면 없음
     downloadAlert: true, // 다운로드가 끝나면 알린다
     rhythm: { brief: '07:00', plan: '09:00', close: '19:00', weekly: '19:00' }, // weekly는 일요일에만
     lastWeekly: '', // 주간 리포트를 자동으로 만든 날짜
@@ -88,6 +89,7 @@ function withDefaults(key, value) {
     rhythm: { ...base.rhythm, ...value.rhythm },
     telegram: { ...base.telegram, ...value.telegram },
     mail: { ...base.mail, ...value.mail },
+    scheduleAlert: { ...base.scheduleAlert, ...value.scheduleAlert },
   };
 }
 

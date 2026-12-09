@@ -1,4 +1,4 @@
-// F20 텔레그램 폰 연동: 봇 연결, 1분마다 폰 명령 확인과 답장, 일정 알림, 폰으로 보내기. 등록된 내 chat ID만 처리한다.
+// F20 텔레그램 폰 연동: 봇 연결, 1분마다 폰 명령 확인과 답장, 아침 브리핑, 폰으로 보내기. 등록된 내 chat ID만 처리한다.
 import { get, update } from './storage.js';
 import { dateKey, seoulTime } from './utils.js';
 
@@ -7,7 +7,6 @@ const TIMEOUT_MS = 15000;
 const MAX_MESSAGE = 4096;
 const BATCH = 10; // 한 번에 읽는 메시지 수. 남은 것은 다음 확인 때 읽는다
 const OFFSET_VALID_MS = 2 * 24 * 60 * 60 * 1000;
-const ALERT_MS = 10 * 60 * 1000; // 일정 시작 전 알림
 const BRIEF_WINDOW_MIN = 4 * 60; // 리듬 시각에서 이만큼 지나면 아침 브리핑을 보내지 않는다
 
 class TelegramError extends Error {
@@ -185,32 +184,6 @@ async function checkCommands(runCommand) {
   }
 }
 
-// 시작 10분 전부터 시작 전까지의 일정을 한 번씩 알린다. 날짜나 시간을 옮긴 일정은 다시 알린다.
-async function sendAlerts() {
-  const { token, chatId, alerts, alerted } = (await get('settings')).telegram;
-  if (!token || !chatId || !alerts) return;
-  const now = Date.now();
-  const soon = (await get('schedules')).filter((i) => {
-    if (!i.time || i.done) return false;
-    const left = seoulTime(i.date, i.time) - now;
-    return left > 0 && left <= ALERT_MS;
-  });
-  const key = (i) => `${i.id} ${i.date} ${i.time}`;
-  const fresh = soon.filter((i) => !alerted.includes(key(i)));
-  // 지난 일정의 기록은 버린다.
-  let sent = alerted.filter((k) => soon.some((i) => key(i) === k));
-  for (const item of fresh) {
-    try {
-      await send(token, chatId, `${item.time} ${item.title}`);
-    } catch (e) {
-      console.warn('텔레그램:', e.message); // 다음 확인 때 다시 보낸다
-      return;
-    }
-    sent = [...sent, key(item)];
-    if (!(await patch(token, { alerted: sent }))) return;
-  }
-}
-
 // 설정에서 켰으면 리듬 시각에 하루 한 번 보낸다.
 async function sendMorningBrief(morningBrief) {
   const { telegram, rhythm } = await get('settings');
@@ -231,7 +204,6 @@ async function sendMorningBrief(morningBrief) {
 export function check({ runCommand, morningBrief }) {
   return navigator.locks.request(LOCK, { ifAvailable: true }, async (lock) => {
     if (!lock) return;
-    await sendAlerts(); // 명령 실행이 오래 걸려도 늦지 않게 먼저 보낸다
     await checkCommands(runCommand);
     await sendMorningBrief(morningBrief);
   });

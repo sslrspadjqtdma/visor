@@ -1,4 +1,4 @@
-// F27·F28·F30 알림 카드: 요약 팝업의 Shadow DOM(content/popup.js)과 스타일(popup.css)을 함께 쓴다.
+// F9·F27·F28·F30 알림 카드: 요약 팝업의 Shadow DOM(content/popup.js)과 스타일(popup.css)을 함께 쓴다.
 // 웹페이지에는 서비스 워커(js/hud-alert.js)가 필요할 때 넣고, 새 탭과 사이드 패널은 처음부터 불러온다.
 globalThis.VisorMailCard ??= (() => {
   const CLOSE_MS = 8000;
@@ -48,8 +48,9 @@ globalThis.VisorMailCard ??= (() => {
   }
 
   // sticky면 저절로 닫지 않는다. key가 같은 카드는 1장만 두고, 다시 띄우면 그 자리에서 바꾼다.
+  // noClose면 [닫기] 버튼을 두지 않는다.
   // place: { host: 카드를 그릴 곳, onClose: 닫으면 부른다 }. 없으면 화면 위에 쌓는다.
-  function show(css, { key, title, time, heading, lines, buttons, select, note, seen, input, failed, sticky }, place = {}) {
+  function show(css, { key, title, time, heading, lines, buttons, select, note, seen, input, failed, sticky, noClose }, place = {}) {
     const card = node('div', failed ? 'mail failed' : 'mail');
     card.setAttribute('role', failed ? 'alert' : 'status');
     const head = node('div', 'mail-head', title);
@@ -126,7 +127,7 @@ globalThis.VisorMailCard ??= (() => {
     function draw(parts) {
       pick.replaceChildren(...(parts.select ? picker(parts.select) : []));
       message.textContent = parts.note ?? '';
-      actions.replaceChildren(...parts.buttons.map(run), ui.action('닫기', close));
+      actions.replaceChildren(...parts.buttons.map(run), ...(noClose ? [] : [ui.action('닫기', close)]));
     }
 
     draw({ buttons, select, note });
