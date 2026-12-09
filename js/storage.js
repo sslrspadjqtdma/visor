@@ -61,6 +61,7 @@ const DEFAULTS = {
       lastBrief: '',
       lastUpdateId: 0,
       lastUpdateAt: 0,
+      workers: false, // F41 Workers 연동. 켜면 텔레그램 받기(getUpdates)·폰 일정 알림·폰 아침 브리핑은 Workers가 맡는다
     },
     // 새 메일 알림. 방해 금지 시간은 둘 다 적었을 때만 쓴다
     mail: { enabled: false, speak: false, quietFrom: '', quietTo: '' },

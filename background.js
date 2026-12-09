@@ -115,9 +115,9 @@ async function summarize({ text }) {
 const ALARM = 'telegram';
 const checkPhone = () => check({ runCommand: (text, sentAt) => runPhoneCommand(text, sentAt, aiBanReason), morningBrief });
 
-// 텔레그램 토큰이 있을 때만 1분마다 깨어난다.
+// 텔레그램 토큰이 있을 때만 1분마다 깨어난다. F41 Workers 연동을 켜면 깨어나지 않는다.
 async function syncAlarm({ telegram }) {
-  if (!telegram.token) return chrome.alarms.clear(ALARM);
+  if (!telegram.token || telegram.workers) return chrome.alarms.clear(ALARM);
   if (!(await chrome.alarms.get(ALARM))) await chrome.alarms.create(ALARM, { periodInMinutes: 1 });
 }
 

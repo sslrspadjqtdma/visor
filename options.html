@@ -142,6 +142,8 @@
         <label><input id="telegram-alerts" type="checkbox" /> 일정 알림과 리마인더를 폰으로도 보냅니다</label>
         <label><input id="telegram-brief" type="checkbox" /> 아침 브리핑 시각에 브리핑을 폰으로 보냅니다 (AI 호출 1회)</label>
         <label><input id="telegram-weekly" type="checkbox" /> 일요일 주간 리포트를 폰으로 보냅니다</label>
+        <label><input id="telegram-workers" type="checkbox" /> Workers 연동 (3차): 봇 메시지 받기·폰 일정 알림·폰 아침 브리핑을 Workers가 맡습니다</label>
+        <p class="hint">Workers에 텔레그램 웹훅(setWebhook)을 등록한 뒤에 켜세요. 켜면 이 컴퓨터는 봇 메시지를 읽지 않고, 일정 알림과 아침 브리핑을 폰으로 보내지 않습니다(PC의 HUD 알림·음성은 그대로). 리마인더·주간 리포트·[폰으로 보내기]는 지금처럼 이 컴퓨터가 보냅니다.</p>
         <p class="hint">키 동기화를 켜지 않으면 토큰은 이 컴퓨터의 크롬에만 저장됩니다. 주고받은 글은 텔레그램 서버를 거칩니다.</p>
       </section>
 

@@ -201,9 +201,10 @@ async function sendMorningBrief(morningBrief) {
 }
 
 // runCommand(문장, 보낸 시각)와 morningBrief()는 답장할 글을 돌려준다. 이미 확인 중이면 건너뛴다.
+// F41 Workers 연동을 켜면 봇 메시지는 Workers가 웹훅으로 받으므로 getUpdates와 폰 아침 브리핑을 하지 않는다(같은 봇을 둘이 읽으면 충돌).
 export function check({ runCommand, morningBrief }) {
   return navigator.locks.request(LOCK, { ifAvailable: true }, async (lock) => {
-    if (!lock) return;
+    if (!lock || (await get('settings')).telegram.workers) return;
     await checkCommands(runCommand);
     await sendMorningBrief(morningBrief);
   });

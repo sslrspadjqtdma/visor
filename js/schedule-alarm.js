@@ -107,7 +107,7 @@ async function alert({ kind, start, item }) {
     silent: scheduleAlert.speak,
     requireInteraction: true,
   };
-  const toPhone = telegram.alerts && telegram.token && telegram.chatId;
+  const toPhone = telegram.alerts && !telegram.workers && telegram.token && telegram.chatId; // F41 Workers 연동이면 Workers Cron이 보낸다
   await Promise.all([
     showCard(card, notice).catch(warn('카드')),
     scheduleAlert.speak && speak(`${callName}, ${say}`, voiceName).catch(warn('음성')),

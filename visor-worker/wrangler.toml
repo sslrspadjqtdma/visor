@@ -24,4 +24,4 @@ WEATHER_LON = "126.978"
 [[d1_databases]]
 binding = "DB"
 database_name = "visor"
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "20c4ca38-99f4-4504-b9ec-2813097a9fac"
