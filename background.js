@@ -25,6 +25,7 @@ import { moveOldSessions } from './js/session-folder.js';
 import { initTabHistory } from './js/tab-history.js';
 import { initKeySync } from './js/key-sync.js';
 import { morningBrief, runPhoneCommand } from './js/phone.js';
+import { CAPTURE_HANDLERS } from './js/capture.js';
 
 const MAX_TEXT = 15000;
 
@@ -195,6 +196,7 @@ const HANDLERS = {
   ...SCHEDULE_HANDLERS,
   ...EDIT_HANDLERS,
   ...FLOAT_HANDLERS,
+  ...CAPTURE_HANDLERS,
   ...SPEECH_HANDLERS,
   syncRhythm: async (message, sender) => {
     if (isOwnPage(sender)) await syncRhythm();

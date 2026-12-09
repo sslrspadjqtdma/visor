@@ -160,9 +160,17 @@ globalThis.VisorFloat ??= (() => {
     return true;
   }
 
+  // F34 캡처하는 동안 창을 숨긴다. 숨길 때는 화면에서 지워질 때까지 기다린다.
+  function hide(on) {
+    if (!host) return;
+    host.style.setProperty('visibility', on ? 'hidden' : 'visible', 'important');
+    if (on) return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+  }
+
   return {
     close,
     remove,
+    hide,
     isOpen,
     open,
     // → 'open' | 'closed' | 'refused'

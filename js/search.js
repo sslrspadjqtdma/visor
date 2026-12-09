@@ -154,6 +154,33 @@ async function runAi(task, { clicked = false, query = '' } = {}) {
   }
 }
 
+// F34 미니 HUD: "스샷", "스크린샷", "캡처"가 들어가면 AI 없이 지금 탭을 찍는다.
+const isCapture = (text) => /스샷|스크린샷|캡처|캡쳐/.test(text);
+
+async function capture() {
+  hideResponse();
+  const endRun = startRun();
+  try {
+    const { id: windowId } = await chrome.windows.getCurrent();
+    const res = await chrome.runtime.sendMessage({ type: 'capture', windowId }).catch(() => null);
+    if (!res?.ok) {
+      flashError();
+      return showResponse(res?.message ?? '캡처하지 못했어요. 확장프로그램을 새로고침하고 다시 시도하세요.', { error: true });
+    }
+    const { id, filename } = res.data;
+    const open = () =>
+      chrome.downloads.open(id).catch((e) => {
+        console.warn('캡처 열기:', e.message);
+        showResponse('파일을 열지 못했어요. 다운로드 폴더의 VISOR 폴더를 확인하세요.', { error: true });
+      });
+    showResponse(`캡처했어요.
+다운로드 폴더/${filename}`, { actionLabel: '열기', onClick: open });
+    pulse();
+  } finally {
+    endRun();
+  }
+}
+
 // 코어·리듬 배지·커맨드 덱: 라우터 없이 바로 실행한다. 실행 중에 또 누르면 무시한다.
 export async function runRoutine(name) {
   if (runningRoutine === name) return;
@@ -173,6 +200,11 @@ async function submit(e) {
   if (!query) return;
 
   if (mode === 'GOOGLE') return searchWeb(query);
+
+  if (aiOnly && isCapture(query)) {
+    input.select();
+    return capture();
+  }
 
   // 종류만 말한 저장 목록은 AI 없이 바로 연다.
   const kind = !chosen || chosen === 'vault' ? listKind(query) : '';
