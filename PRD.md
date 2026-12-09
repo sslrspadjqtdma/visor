@@ -35,7 +35,7 @@ VISOR(바이저)는 크롬 새 탭을 홀로그램 HUD로 바꾸는 크롬 확�
 
 | 원문 단계 | 이 확장프로그램에서 | 구현 |
 | --- | --- | --- |
-| Brain | 한 가지 일만 하는 작은 스킬 10개와 스킬 라우터 | Gemini API가 스킬을 고르고 실행 |
+| Brain | 한 가지 일만 하는 작은 스킬 19개(라우터가 고르는 것 17개)와 스킬 라우터 | Gemini API가 스킬을 고르고 실행 |
 | Memory | 스킬 결과를 Markdown으로 쌓는 Vault | chrome.storage + .md 내려받기 |
 | Voice | 음성 출력(TTS)만: 브리핑과 AI 응답을 읽어 준다 | Web Speech API speechSynthesis |
 | Face | 한 화면 HUD | 새 탭 페이지 |
@@ -85,8 +85,8 @@ MVP는 Brain(스킬), Memory(Vault), Voice(음성 출력), Face(HUD) 네 층으�
 
 | ID | 층 | 기능 | 요구사항 | 우선순위 |
 | --- | --- | --- | --- | --- |
-| F1 | Brain | 스킬 라우터 | 자유 입력만 라우터를 거친다: 입력과 스킬 10개의 이름·설명을 Gemini에 보내 `{ skill, args }` JSON을 받고, 고른 스킬의 지시문만 불러와 실행한다. 커맨드 덱 버튼·V 버튼·링크 드롭·리듬 배지처럼 스킬이 정해진 경우는 라우터 없이 바로 실행해 호출을 1번으로 줄인다 | P0 |
-| F2 | Brain | 스킬 10개 | 아래 '스킬 정의' 표. 스킬 하나는 한 가지 일만 한다. P0 스킬은 ask·schedule·summarize | 표 참고 |
+| F1 | Brain | 스킬 라우터 | 자유 입력만 라우터를 거친다: 입력과 스킬 17개(summarize·translate 제외)의 이름·설명을 Gemini에 보내 `{ skill, args }` JSON을 받고, 고른 스킬의 지시문만 불러와 실행한다. 커맨드 덱 버튼·V 버튼·링크 드롭·리듬 배지처럼 스킬이 정해진 경우는 라우터 없이 바로 실행해 호출을 1번으로 줄인다 | P0 |
+| F2 | Brain | 스킬 19개 | 아래 '스킬 정의' 표. 스킬 하나는 한 가지 일만 한다. P0 스킬은 ask·schedule·summarize | 표 참고 |
 | F3 | Memory | Vault 저장 | 스킬 결과를 `날짜-스킬명.md` 형태의 Markdown으로 저장. 모든 문서에 frontmatter(title, type, tags, created, summary). 저장한 문서의 제목 목록과 전문 보기까지 포함 | P0 |
 | F7 | Face | 통합 검색 바 | 하단 입력창 하나에 AI CMD / GOOGLE 모드. `Tab`으로 전환, 마지막 모드 기억. GOOGLE 모드 검색은 chrome.search.query로 크롬에 설정된 기본 검색엔진을 따른다(기본값 Google) | P0 |
 | F9 | Face | 일정·할 일 피드 | 우측 PRIORITY FEED. 한 목록에 넣되 시간은 선택 입력. 시간 있는 항목은 일정(오늘 → 이후 순, 10분 전 레드 강조), 시간 없는 항목은 아래쪽 '할 일'로 묶는다. 완료 체크, 삭제. 일정 알림(F22 연계): 시간이 있는 일정은 chrome.alarms로 정시와 미리(없음/5/10/30분, 기본 10분) 알린다. 일정을 수정·삭제·완료하면 알람도 갱신·삭제하고, 크롬을 켤 때 다시 등록한다. 알릴 때 TTS("보스, 오후 3시 팀 회의 시간이에요")와 VISOR 알림 카드([확인] [10분 뒤 다시] [완료 처리], 누를 때까지 유지)를 쓰고, 텔레그램 일정 알림이 켜져 있으면 폰으로도 보낸다. 크롬이 꺼져 있어 놓친 일정은 다음 시작 때 '놓친 일정 N개' 카드 1장으로 소리 없이 보여 준다. 설정: 일정 알림 켜기/끄기(기본 켜짐, 끄면 폰 알림도 꺼짐), 미리 알림, TTS로 읽기(기본 켜짐). 방해 금지 시간은 F27과 같이 쓰며 그때는 폰으로도 알리지 않는다. 저장은 background 한 곳에서만 하고 제목·날짜·시간이 같은 끝내지 않은 일은 다시 넣지 않으며, 오늘이 아닌 날에 넣으면 "12월 10일 일정에 추가했어요"라고 안내한다. UPCOMING: 오늘 아래에 내일부터 7일 안의 일정을 날짜별(12월 10일 (목))로 최대 5개 보여 주고 넘치면 '+N개 더'로 펼친다. 오늘 일정이 없으면 맨 위로 올라오고, 그보다 먼 일정은 '그 이후'로 접어 두며, 일정·할 일이 하나도 없을 때만 NO ACTIVE TASKS를 보여 준다 | P0 |
@@ -136,6 +136,7 @@ MVP는 Brain(스킬), Memory(Vault), Voice(음성 출력), Face(HUD) 네 층으�
 | price | 가격 비교·최저가를 찾아 달라는 문장 ("에어팟 프로 가격 비교해줘", "이거 최저가 찾아줘") | 검색용 이름 + 쇼핑몰 검색 버튼 카드, 지금 탭이 상품 페이지면 그 가격과 지난 기록 | 가격 기록에만 저장 | 2차 P1 |
 | wiki | 사람·장소·개념의 사실을 묻는 문장 ("앨런 튜링이 누구야?", "블록체인이 뭐야?", "~ 위키 찾아줘") | 위키백과 요약 기반 3줄 답 + 출처 링크 | 저장 안 함(하루 캐시) | 2차 P1 |
 | recall | 내가 저장한 메모·문서·단어·세션의 내용을 묻는 문장 ("내 메모 중에 발표 관련 내용 뭐였지?"). 목록을 보여 달라는 요청은 vault·저장 목록 팝업 | 내 데이터 기반 짧은 답 + 근거 항목 링크, 없으면 '찾지 못했어요' | 저장 안 함 | 2차 P1 |
+| translate | 라우터가 고르지 않는다. [번역] 버튼을 누르거나 단어를 고르고 V 버튼을 눌렀을 때(F23) | 번역문 + 주요 단어, 또는 단어 뜻 | 저장 버튼을 눌렀을 때만 | P1 |
 
 brief·plan·close는 실행 때 오늘 일정과 최근 결과물 3개를 맥락으로 함께 보낸다. 예를 들어 close는 오늘 plan과 비교해 무엇을 끝냈는지 정리한다.
 
@@ -182,13 +183,14 @@ PC가 꺼져 있는 동안 보낸 명령은 크롬을 켜면 차례로 처리된
 
 ### 하루 리듬
 
-원문의 하루 리듬 중 데이터 연동이 필요한 Metrics Pull(오후 2시)을 빼고 세 번을 쓴다. 시각이 지났는데 오늘 실행 기록이 없으면 새 탭에 '놓침 · 지금 실행' 배지를 띄우고, 한 번 클릭으로 실행하면 '완료 HH:MM'으로 바뀐다. Morning Brief만 크롬 시작 후 1번 자동 실행하고 나머지는 배지를 눌렀을 때만 실행해 API 호출을 아낀다.
+원문의 하루 리듬 중 데이터 연동이 필요한 Metrics Pull(오후 2시)을 빼고 세 번과 일요일의 주간 리포트를 쓴다. 시각이 지났는데 오늘 실행 기록이 없으면 새 탭에 '놓침 · 지금 실행' 배지를 띄우고, 한 번 클릭으로 실행하면 '완료 HH:MM'으로 바뀐다. Morning Brief만 크롬 시작 후 1번 자동 실행하고 나머지는 배지를 눌렀을 때만 실행해 API 호출을 아낀다. 주간 리포트는 배지 없이 일요일 그 시각에 저절로 만든다.
 
 | 기본 시각 | 루틴 | 스킬 |
 | --- | --- | --- |
 | 07:00 | Morning Brief | `brief` |
 | 09:00 | Plan Today | `plan` |
 | 19:00 | Close the Day | `close` |
+| 일요일 19:00 | 주간 리포트 (F26) | `weekly` |
 
 ## 화면 구성과 디자인 사양
 
@@ -262,7 +264,7 @@ AI 응답 영역(F21)은 하단 바 바로 위에 카드로 뜬다.
 | Markdown 표시 | 작은 마크다운 렌더러를 확장 폴더에 포함(예: marked) + 위험 태그 제거 |
 | .md 내보내기 | `Blob` + `<a download>`. 추가 권한 필요 없음 |
 | 파비콘 | `chrome-extension://<id>/_favicon/?pageUrl=<url>&size=32` |
-| 애니메이션 | CSS keyframes + SVG. 캔버스·외부 라이브러리 없음 |
+| 애니메이션 | CSS keyframes + SVG. 빛 입자만 canvas 2D로 그린다(js/holo.js, 홀로그램 효과 '끔'이나 prefers-reduced-motion이면 그리지 않음). 외부 라이브러리 없음 |
 | 폰트 | 확장 폴더에 포함(예: Orbitron, Pretendard). 외부 CDN 사용 안 함 |
 | 음성 출력 | Web Speech API `speechSynthesis` + `SpeechSynthesisUtterance`(lang ko-KR). 소리는 offscreen 문서에서 내고, 읽는 상태를 모든 화면에 알려 어디서든 ■로 멈춘다. API 키·비용 없음. 한국어 목소리가 없으면 읽기 버튼을 숨기고 설정에 안내. 새 탭을 열자마자 자동 재생은 브라우저가 막을 수 있어 클릭 후 재생을 기본으로 한다 |
 | 글 선택 요약 | 콘텐츠 스크립트가 mouseup에서 선택 글자를 확인해 V 버튼을 띄운다. 버튼·팝업은 Shadow DOM에 그려 페이지 CSS와 충돌하지 않게 한다. Gemini 호출은 페이지가 아니라 백그라운드 서비스 워커(chrome.runtime.sendMessage)가 하고, API 키는 페이지에 노출되지 않는다 |
@@ -286,7 +288,7 @@ AI 응답 영역(F21)은 하단 바 바로 위에 카드로 뜬다.
 | Markdown 표시 | marked (오픈소스) | 무료 | 확장 폴더에 포함 |
 | 글꼴 | Orbitron, Pretendard (무료 폰트 라이선스) | 무료 | 확장 폴더에 포함 |
 | 저장·파비콘·사이드 패널·알람 | 크롬 확장 API | 무료 | — |
-| 2차 이후 | Google Calendar API, Notion API | 무료 등급 사용 | 각 서비스의 무료 한도 안에서만 호출 |
+| 3차 이후 | Notion API | 무료 등급 사용 | 무료 한도 안에서만 호출 |
 | 날씨 | OpenWeatherMap 무료 등급 (현재 날씨·예보) | 무료 | 호출 한도가 있어 결과를 30분 동안 다시 쓴다. 키는 Gemini 키와 같은 규칙(로컬에만 저장, 백업·깃허브 제외) |
 | 구독 소식 | 공식 RSS: 유튜브 채널·재생목록, 블로그, RSS 약관이 이용을 허락하는 사이트, 정부·공공기관. 뉴스는 제외(부처 공식 RSS. 정책브리핑은 RSS를 중단해 쓰지 않는다) | 무료, 키 없음 | 출처가 직접 공개한 RSS만 등록한다. 결과는 10분 동안 다시 쓴다. 크롤링은 하지 않는다 |
 | 환율 | Frankfurter API (오픈소스, 중앙은행 기준 환율) | 무료, 키 없음 | 하루 단위 기준 환율이라 실시간이 아니다. 결과를 하루 동안 다시 쓴다 |
@@ -297,7 +299,7 @@ AI 응답 영역(F21)은 하단 바 바로 위에 카드로 뜬다.
 - 가벼운 Flash-Lite 계열 모델을 기본으로 쓰고, 정확한 모델명과 한도는 개발 시작 때 AI Studio에서 확인해 설정 상수에 적는다.
 - 스킬이 정해진 명령은 라우터를 건너뛰어 호출을 1번으로 줄인다 (F1).
 - 같은 글·링크를 다시 요약하면 저장해 둔 결과를 다시 쓴다 (본문 해시로 비교, 24시간 보관).
-- 하루 리듬은 Morning Brief만 크롬 시작 후 1번 자동 실행하고, 나머지는 배지를 눌렀을 때만 호출한다. 텔레그램 아침 브리핑은 설정에서 켜야만 동작한다.
+- 하루 리듬은 Morning Brief만 크롬 시작 후 1번 자동 실행하고, 주간 리포트는 일요일에 1번 만들며, 나머지는 배지를 눌렀을 때만 호출한다. 텔레그램 아침 브리핑은 설정에서 켜야만 동작한다.
 - 오늘 호출 수를 직접 세어 시스템 바이탈에 보여 주고, 설정한 상한(기본값은 무료 한도의 80%)에 가까워지면 경고한다. 한도 초과(429)면 "오늘 무료 사용량을 다 썼어요. 오후 5시에 초기화돼요"로 안내한다.
 - 긴 본문은 15,000자까지만 보내 토큰을 아낀다.
 
@@ -306,52 +308,44 @@ AI 응답 영역(F21)은 하단 바 바로 위에 카드로 뜬다.
 ```text
 visor/
 ├─ manifest.json
-├─ newtab.html
-├─ css/hud.css
-├─ skills/                 # Brain: 스킬 하나당 폴더 하나
-│  ├─ ask/SKILL.md
-│  ├─ schedule/SKILL.md
-│  ├─ summarize/SKILL.md
-│  ├─ brief/SKILL.md
-│  ├─ plan/SKILL.md
-│  ├─ close/SKILL.md
-│  ├─ open/SKILL.md
-│  ├─ weather/SKILL.md
-│  ├─ feed/SKILL.md
-│  ├─ remind/SKILL.md
-│  ├─ fx/SKILL.md
-│  ├─ session/SKILL.md
-│  ├─ weekly/SKILL.md
-│  ├─ memo/SKILL.md        # (2차) 빠른 메모
-│  ├─ price/SKILL.md       # (2차) 가격 비교
-│  ├─ wiki/SKILL.md        # (2차) 위키백과 지식 답변
-│  ├─ recall/SKILL.md      # (2차) 내 데이터에서 답변
-│  └─ vault/SKILL.md
-├─ js/
-│  ├─ main.js        # 초기화, 시계, 이벤트 연결
-│  ├─ gemini.js      # API 호출
-│  ├─ router.js      # SKILL.md 읽기, 스킬 고르기·실행
-│  ├─ actions.js     # 스킬 결과를 피드 추가·사이트 열기 등으로 실행
-│  ├─ vault.js       # Memory: 문서 저장·검색, 변경 로그, .md 내보내기
-│  ├─ schedule.js    # 피드 CRUD, 하루 리듬 배지
-│  ├─ shortcuts.js   # 즐겨찾기 CRUD, 드래그 정렬
-│  ├─ vitals.js      # 시스템 바이탈 집계
-│  ├─ voice.js       # Voice: 음성 출력(TTS), 읽기 전 마크다운 정리
-│  ├─ telegram.js    # 폰 연동: 보내기, 1분마다 명령 확인, chat ID 검사
-│  └─ storage.js     # chrome.storage 래퍼
-├─ background.js           # 서비스 워커: 콘텐츠 스크립트의 요약 요청을 받아 Gemini 호출
-├─ content/
-│  ├─ select-summary.js    # 글 선택 → V 버튼 → 팝업 → TTS → 저장 선택
-│  ├─ price-read.js        # (2차) 상품 페이지 상품명·가격 읽기
-│  ├─ gmail-watch.js       # (2차) Gmail 탭에서 새 메일 감지
-│  ├─ mail-card.js         # (2차) 메일·다운로드 HUD 알림 카드
-│  ├─ ai-guard.js          # AI 이용 금지 사이트 판별(내장 목록 + meta + tdmrep.json)
-│  └─ popup.css            # Shadow DOM 안에서만 쓰는 HUD 스타일
-├─ lib/readability.js      # 링크 본문 추출
-├─ sidepanel.html / sidepanel.js   # 사이드 패널 미니 HUD (js/의 모듈을 그대로 재사용)
-├─ options.html / options.js   # 설정 화면
-├─ assets/ (fonts, icons, svg)
-└─ README.md
+├─ background.js                # 서비스 워커: Gemini 호출, 알람, 알림, 폰 명령
+├─ newtab.html                  # 새 탭 HUD (네 면 회전 화면)
+├─ sidepanel.html / sidepanel.js   # 미니 HUD: 떠 있는 창과 사이드 패널
+├─ options.html / options.js    # 설정 화면
+├─ offscreen.html               # 음성을 내는 보이지 않는 페이지
+├─ skills/<이름>/SKILL.md       # Brain: 스킬 하나당 폴더 하나 (19개)
+│  ├─ 라우터가 고름(17): ask wiki recall schedule brief plan close open vault
+│  │                     weather feed remind fx session weekly memo price
+│  └─ 버튼으로만 실행(2): summarize translate
+├─ js/                          # 기능 모듈 (주요 파일)
+│  ├─ main.js, search.js, response.js      # 새 탭 초기화, 통합 검색 바, AI 응답 카드
+│  ├─ router.js, actions.js, skills.js     # 스킬 고르기, 실행, 알맹이
+│  ├─ gemini.js, config.js                 # API 호출, 모델 목록
+│  ├─ storage.js, backup.js, key-sync.js   # 저장소, 백업, 키 동기화
+│  ├─ schedule.js, schedule-data.js, schedule-alarm.js, when.js   # 일정 화면, 저장, 알림, 날짜 계산
+│  ├─ reminders.js, reminder-alarm.js      # 리마인더
+│  ├─ rhythm.js, routines.js, weekly.js    # 하루 리듬, 주간 리포트
+│  ├─ vault.js, vault-view.js, memo.js, words.js, recall.js       # Memory: 문서, 메모, 단어장, 내 데이터 답변
+│  ├─ session-folder.js, sessions.js, session-cards.js            # 탭 세션(크롬 북마크)
+│  ├─ cube.js, memo-face.js, word-face.js, list-popup.js          # 3D 회전 화면, 저장 목록 팝업
+│  ├─ hud.js, holo.js, vitals.js, deck.js, shortcuts.js           # HUD 화면과 홀로그램 효과
+│  ├─ speech.js, offscreen.js, speech-text.js, reader.js          # Voice: 음성 출력, 읽기 전 글 정리
+│  ├─ hud-alert.js, mail-alert.js, download-alert.js, price-alert.js   # 알림 카드
+│  ├─ price.js, shops.js, youtube.js, wiki.js, fx.js, weather.js, feeds.js   # 스킬별 기능
+│  └─ telegram.js, phone.js                # 폰 연동: 보내기·받기, 폰 명령 실행
+├─ content/                     # 다른 사이트에 넣는 스크립트
+│  ├─ select-summary.js         # 글 선택 → V 버튼
+│  ├─ popup.js / popup.css      # 요약·번역 팝업 (Shadow DOM)
+│  ├─ ai-guard.js               # AI 이용 금지 사이트 판별
+│  ├─ float.js / float.css      # 떠 있는 창
+│  ├─ gmail-watch.js            # Gmail 새 메일 감지
+│  ├─ mail-card.js              # HUD 알림 카드
+│  └─ price-read.js             # 상품 페이지 상품명·가격 읽기
+├─ css/ (hud, cube, session, list-popup, sidepanel)
+├─ lib/readability.js           # 링크 본문 추출
+├─ assets/ (fonts, icons)
+├─ .github/copilot-instructions.md
+└─ README.md, PRD.md, FEATURES.md, AGENTS.md, CLAUDE.md, SKILLS.md
 ```
 
 **저장 데이터 형태**
@@ -456,7 +450,7 @@ P0가 늦어지면 HUD 애니메이션 범위를 줄여 19일 시연 준비를 �
 
 - [ ] 새 탭을 열면 1초 안에 HUD가 뜬다
 - [ ] GOOGLE 모드에서 Enter로 구글 검색 결과가 열린다
-- [ ] 자연어 명령 10개 테스트에서 라우터가 9개 이상 올바른 스킬을 고른다 (아래 '라우터 테스트 문장')
+- [ ] 자연어 명령 21개 테스트에서 라우터가 19개 이상 올바른 스킬을 고른다 (아래 '라우터 테스트 문장')
 - [ ] "내일 오후 3시 팀 회의 추가해 줘"가 피드에 올바른 날짜·시간으로 들어간다
 - [ ] AI CMD로 질문하면 검색 바 위 응답 영역에 답이 뜨고, Esc로 닫힌다
 - [ ] 코어 클릭 시 brief가 실행되고 `날짜-morning-brief.md`가 Vault 피드에 나타난다 (P1)
@@ -476,7 +470,7 @@ P0가 늦어지면 HUD 애니메이션 범위를 줄여 19일 시연 준비를 �
 
 **라우터 테스트 문장**
 
-AI CMD에 아래 10문장을 넣어 라우터가 고른 스킬과 인자를 확인한다. 헷갈리기 쉬운 문장(4, 10)을 일부러 넣었다. 테스트 날짜를 고정해야 '내일'의 정답이 정해지므로, 오늘을 2026-12-10(목)으로 놓고 돌린다.
+AI CMD에 아래 21문장을 넣어 라우터가 고른 스킬과 인자를 확인한다. 헷갈리기 쉬운 문장(4, 10, 14, 17, 20, 21)을 일부러 넣었다. 테스트 날짜를 고정해야 '내일'의 정답이 정해지므로, 오늘을 2026-12-10(목)으로 놓고 돌린다.
 
 | # | 입력 문장 | 정답 스킬 | 함께 확인할 것 |
 | --- | --- | --- | --- |
@@ -490,6 +484,17 @@ AI CMD에 아래 10문장을 넣어 라우터가 고른 스킬과 인자를 확�
 | 8 | 오늘 하루 정리하고 마감해줘 | close | — |
 | 9 | 리액트랑 뷰 차이가 뭐야? | ask | — |
 | 10 | 이 글 세 줄로 요약해줘: (긴 본문 붙여넣기) | ask | summarize는 라우터 후보가 아님(V 버튼·링크 드롭 전용) |
+| 11 | 아침 브리핑해줘 | brief | — |
+| 12 | 내일 비 와? | weather | — |
+| 13 | 구독 채널 새 영상 있어? | feed | — |
+| 14 | 5시에 회의 알려줘 | remind | schedule이 아님 |
+| 15 | 100달러 원화로 얼마야? | fx | amount 100, from USD, to KRW |
+| 16 | 지금 탭 과제에 저장해줘 | session | — |
+| 17 | 이번 주 리포트 보여줘 | weekly | vault가 아님 |
+| 18 | 우유 사기 메모해줘 | memo | text "우유 사기" |
+| 19 | 에어팟 프로 가격 비교해줘 | price | query "에어팟 프로" |
+| 20 | 앨런 튜링이 누구야? | wiki | ask가 아님, query "앨런 튜링" |
+| 21 | 내 메모 중에 발표 관련 내용 뭐였지? | recall | vault가 아님, keywords "발표" |
 
 **개발 단계**
 
