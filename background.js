@@ -28,6 +28,7 @@ import { morningBrief, runPhoneCommand } from './js/phone.js';
 import { CAPTURE_HANDLERS } from './js/capture.js';
 import { syncWorkers } from './js/workers-sync.js';
 import { PHONE_INBOX_HANDLERS } from './js/phone-inbox.js';
+import { keepLive } from './js/live.js';
 import { PDF_HANDLERS } from './js/pdf.js';
 
 const MAX_TEXT = 15000;
@@ -134,7 +135,14 @@ async function syncWorkersAlarm({ telegram, workersUrl, workersToken }) {
   if (!(await chrome.alarms.get(SYNC_ALARM))) await chrome.alarms.create(SYNC_ALARM, { periodInMinutes: 1 });
 }
 
-chrome.alarms.onAlarm.addListener((alarm) => alarm.name === SYNC_ALARM && syncNow());
+// 폰→PC 실시간 신호: Workers /live WebSocket으로 "sync"가 오면 바로 받는다. 1분 alarm은 끊겼을 때 대비이고, 깨어날 때 연결도 다시 맞춘다.
+const live = () => keepLive(() => syncNow()).catch((e) => console.warn('실시간 연결:', e.message));
+
+chrome.alarms.onAlarm.addListener((alarm) => {
+  if (alarm.name !== SYNC_ALARM) return;
+  live();
+  syncNow();
+});
 
 // 로컬에서 일정·메모를 고치면 잠시 뒤 올린다(올릴 것이 있을 때만).
 let syncTimer = 0;
@@ -146,10 +154,12 @@ onChange('schedules', syncSoon);
 onChange('vault', syncSoon);
 onChange('settings', (s, old) => {
   syncWorkersAlarm(s);
+  live();
   const linked = (x) => x.telegram.workers && x.workersUrl && x.workersToken;
   if (linked(s) && (!linked(old) || s.workersUrl !== old.workersUrl || s.workersToken !== old.workersToken)) syncNow(); // 켜거나 주소·토큰을 바꾸면 바로
 });
 get('settings').then(syncWorkersAlarm);
+live();
 
 // 하루 리듬·주간 리포트·텔레그램(아침 브리핑) 알람을 다시 맞춘다. 크롬을 켤 때, 설치·업데이트할 때, 새 탭을 열 때 부른다.
 // F41 새 탭을 열 때 Workers와도 주고받는다.

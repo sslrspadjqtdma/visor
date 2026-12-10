@@ -4,11 +4,14 @@ import { addDays, spokenTime } from '../../js/when.js';
 import { dateKey, seoulTime } from '../../js/utils.js';
 import { dueCandidates, markNotified } from './db.js';
 import { receiveDocument, receivePhoto } from './inbox.js';
+import { openLive, signalPcs } from './live.js';
 import { runCommand } from './skills.js';
 import { sync } from './sync.js';
 
 // Gemini를 미국(wnam)에서 부르는 Durable Object. wrangler.toml의 GEMINI_PROXY 바인딩이 이 클래스를 쓴다.
 export { GeminiProxy } from './gemini-proxy.js';
+// 폰→PC 실시간 신호 허브(Hibernation WebSocket). wrangler.toml의 LIVE_HUB 바인딩.
+export { LiveHub } from './live.js';
 import { sendTelegram } from './telegram.js';
 
 const MAX_TEXT = 2000;
@@ -61,6 +64,7 @@ async function telegram(request, env, ctx) {
       if (text === '/start') return sendTelegram(env, '연결됐어요. 일정·메모·질문을 글로 보내 주세요.');
       try {
         const result = await runCommand(env, text.slice(0, MAX_TEXT));
+        ctx.waitUntil(signalPcs(env)); // 일정·메모가 생겼을 수 있으니 PC가 바로 /sync하게 한다
         const links = result.buttons.filter((b) => b.url).map((b) => `${b.label}: ${b.url}`);
         await sendTelegram(env, [result.text, ...links].join('\n'));
       } catch (e) {
@@ -105,6 +109,8 @@ export default {
   async fetch(request, env, ctx) {
     const { pathname } = new URL(request.url);
     if (request.method === 'POST' && pathname === '/telegram') return telegram(request, env, ctx);
+    // 확장프로그램의 실시간 연결. 브라우저 WebSocket은 헤더를 못 붙이므로 토큰이 없으면 첫 메시지로 확인한다(live.js).
+    if (request.method === 'GET' && pathname === '/live') return openLive(request, env, sameSecret(bearer(request), String(env.API_TOKEN ?? '').trim()));
     if (!sameSecret(bearer(request), String(env.API_TOKEN ?? '').trim())) return unauthorized(request);
     if (request.method === 'GET' && pathname === '/health') return json({ ok: true });
     if (pathname === '/sync' && ['GET', 'POST'].includes(request.method)) {
