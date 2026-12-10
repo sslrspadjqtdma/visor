@@ -12,7 +12,7 @@ export function phoneButton(text) {
     button.textContent = '보내는 중…';
     status.hidden = true;
     try {
-      await sendToPhone(text);
+      await sendToPhone(text, { summary: true });
       button.textContent = '보냄';
     } catch (e) {
       if (!e.kind) console.error(e);
@@ -56,7 +56,7 @@ export function askPhone(text) {
     go.disabled = true; // 두 번 보내지 않게
     status.textContent = '보내는 중…';
     try {
-      await sendToPhone(typeof text === 'function' ? await text() : text);
+      await sendToPhone(typeof text === 'function' ? await text() : text, { summary: true });
       row.replaceChildren(el('span', { className: 'hint', textContent: '폰으로 보냈어요' }));
     } catch (e) {
       if (!e.kind) console.error(e);

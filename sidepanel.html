@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="css/session.css" />
     <link rel="stylesheet" href="css/list-popup.css" />
     <link rel="stylesheet" href="css/sidepanel.css" />
+    <script defer src="lib/readability.js"></script>
     <script defer src="js/voice.js"></script>
     <script defer src="content/ai-guard.js"></script>
     <script defer src="content/popup.js"></script>
@@ -35,21 +36,19 @@
     </section>
 
     <section class="panel alert" aria-labelledby="feed-title">
-      <h2 id="feed-title">TODAY</h2>
+      <h2 id="feed-title"><button id="today-toggle" class="fold-toggle" type="button" aria-expanded="true" aria-controls="feed">TODAY</button></h2>
       <div id="feed"></div>
-      <form id="feed-form" autocomplete="off">
-        <input name="title" required maxlength="100" placeholder="일정 또는 할 일" aria-label="제목" />
-        <div class="form-row">
-          <input name="date" type="date" required aria-label="날짜" />
-          <input name="time" type="time" aria-label="시간 (비우면 할 일)" title="비우면 할 일로 들어갑니다" />
-          <button class="glow" type="submit">추가</button>
-        </div>
-      </form>
     </section>
 
-    <section class="panel vault" aria-labelledby="vault-title">
-      <h2 id="vault-title">VAULT</h2>
-      <ul id="vault-feed"></ul>
+    <section id="summary" class="panel" aria-labelledby="summary-title" aria-live="polite">
+      <div class="panel-head">
+        <h2 id="summary-title">SUMMARY</h2>
+        <button id="video-summary" class="glow" type="button" title="지금 보는 유튜브 영상 요약" hidden>이 영상 요약</button>
+        <button id="price-check" class="glow" type="button" title="지금 보는 상품의 가격 비교">가격 비교</button>
+      </div>
+      <p id="drag-blocked" class="hint" hidden>이 페이지는 드래그 도구를 쓸 수 없어요</p>
+      <p id="drop-hint" class="error-text" hidden></p>
+      <div id="summary-body"></div>
     </section>
 
     <section id="sessions" class="panel" aria-labelledby="sessions-title">
@@ -70,19 +69,14 @@
       <ul id="session-list" class="session-cards" hidden></ul>
     </section>
 
-    <section id="summary" class="panel" aria-labelledby="summary-title" aria-live="polite">
-      <div class="panel-head">
-        <h2 id="summary-title">SUMMARY</h2>
-        <button id="video-summary" class="glow" type="button" title="지금 보는 유튜브 영상 요약" hidden>이 영상 요약</button>
-        <button id="price-check" class="glow" type="button" title="지금 보는 상품의 가격 비교">가격 비교</button>
-      </div>
-      <p id="drop-hint" class="error-text" hidden></p>
-      <div id="summary-body"></div>
+    <section class="panel recent-closed" aria-labelledby="closed-title">
+      <h2 id="closed-title"><button id="closed-toggle" class="fold-toggle" type="button" aria-expanded="false" aria-controls="closed-list">최근 닫은 탭·창</button></h2>
+      <ul id="closed-list" hidden></ul>
     </section>
 
-    <section class="panel recent-closed" aria-labelledby="closed-title">
-      <h2 id="closed-title">최근 닫은 탭·창</h2>
-      <ul></ul>
+    <section class="panel vault" aria-labelledby="vault-title">
+      <h2 id="vault-title">VAULT</h2>
+      <ul id="vault-feed"></ul>
     </section>
   </body>
 </html>

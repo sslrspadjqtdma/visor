@@ -1,6 +1,6 @@
-// F44 사진 스캔·F45 파일 전송 (서비스 워커): Workers /sync로 받은 폰 사진·파일을 확장 봇 토큰으로 텔레그램에서 내려받아
-// 파일은 바로 다운로드 폴더 VISOR/phone/에 저장해 'PHONE FILE' 카드를, 사진은 미리보기 'PHONE SCAN'·'PHONE PHOTO' 카드로 저장할지 묻는다. Vault에 남긴다.
-// VISOR가 내려받은 파일이라 F28 다운로드 알림은 뜨지 않는다(byExtensionId). 토큰이 든 주소는 다운로드 기록에 남기지 않게 data: 주소로 저장한다.
+// F44 사진 스캔·F45 파일 전송 (서비스 워커): Workers /sync로 받은 폰 사진·파일을 알림 카드 [INBOX에서 보기]로 알린다. 자동으로 저장하지 않는다.
+// 저장은 새 탭 INBOX 면(js/inbox-face.js·phone-box.js)에서 골라 한다. 사진 스캔 결과는 Vault에 남긴다.
+// 예전 방식의 사진 카드([저장]·[닫기])가 남아 있으면 아래 핸들러가 처리한다. 토큰이 든 주소는 다운로드 기록에 남기지 않게 data: 주소로 저장한다.
 import { get, update } from './storage.js';
 import { clock, showCard } from './hud-alert.js';
 import { shopParts } from './price.js';
@@ -120,23 +120,6 @@ async function setPhoto(id, item) {
 // 다음 /sync 때 Workers에 처리했다고 알린다.
 const markDone = (id) => update('workersSync', (s) => ({ ...s, inboxDone: [...new Set([...(s.inboxDone ?? []), id])] }));
 
-async function photoCard(token, item) {
-  const { buffer } = await fetchFile(token, item.file_id);
-  const parts = await scanParts(item.scan);
-  return {
-    key: `${KEY}${item.id}`,
-    title: item.scan ? 'PHONE SCAN' : 'PHONE PHOTO',
-    time: clock(),
-    image: `data:image/jpeg;base64,${toBase64(buffer)}`, // 텔레그램 사진은 JPEG. 카드가 blob URL로 바꿔 보여 준다
-    heading: parts.heading,
-    lines: parts.lines,
-    note: '저장하시겠습니까?',
-    buttons: [{ label: '저장', type: 'savePhonePhoto', data: { id: item.id }, keep: true }, ...parts.buttons],
-    closeAction: { type: 'phoneDone', data: { id: item.id } },
-    sticky: true,
-  };
-}
-
 // 사진을 끝냈다: 묻는 목록에서 빼고 done으로 표시, 스캔 결과(또는 저장한 사진)는 Vault에 남긴다.
 async function finishPhoto(item, saved = '') {
   await setPhoto(item.id, null);
@@ -159,68 +142,58 @@ async function finishPhoto(item, saved = '') {
   }
 }
 
-// ── 파일 (F45) ── 받자마자 저장한다.
-async function handleFile(token, item) {
-  const id = await download(token, item);
-  const when = seoulIso(new Date(item.at));
-  const saved = `${FOLDER}/${safeName(item.name)}`;
-  await saveDoc({
-    type: 'file',
-    name: item.name,
-    title: `폰 파일: ${item.name}`,
-    summary: `${item.name} ${sizeOf(item.size)}`,
-    body: `- 파일: ${saved}\n- 크기: ${sizeOf(item.size) || '알 수 없음'}\n- 받은 시각: ${when}`,
-    tags: ['phone'],
-  });
-  return { title: 'PHONE FILE', heading: item.name, lines: [[sizeOf(item.size), when.slice(5, 16).replace('T', ' ')].filter(Boolean).join(' · ')], buttons: fileButtons(id), name: item.name };
-}
-
-async function alertFiles(cards) {
-  if (!cards.length) return;
-  if (cards.length > MAX_CARDS) {
-    const folder = cards.at(-1).buttons.find((b) => b.type === 'showDownload');
-    const lines = cards.slice(0, 5).map((c) => c.name);
-    if (cards.length > 5) lines.push(`외 ${cards.length - 5}개`);
-    const heading = `폰에서 온 파일 ${cards.length}개`;
-    await showCard(
-      { key: `${KEY}many`, title: 'PHONE FILE', time: clock(), heading, lines, note: '목록은 Vault에 저장했어요.', buttons: folder ? [folder] : [], sticky: true },
-      { id: `${KEY}many`, title: 'PHONE FILE', message: heading },
-    );
-    return;
-  }
-  for (const { name, ...card } of cards) {
-    const key = `${KEY}${crypto.randomUUID()}`;
-    await showCard({ key, time: clock(), ...card }, { id: key, title: card.title, message: [card.heading, ...card.lines].join('\n') });
-  }
-}
-
 // /sync로 받은 inbox 항목을 처리한다. skip: 이미 처리해 Workers에 알리는 중인 id. → 이번에 처리한 파일 id들
 // 사진은 카드로 묻기만 하고 [저장]·[닫기] 때 done으로 표시한다. 하나가 실패해도 나머지는 처리하고, 실패한 것은 다음 /sync 때 다시 한다.
+// INBOX 면: 자동으로 저장하지 않는다(파일 자동 저장·사진 "저장하시겠습니까?" 없음). 알림 카드 [INBOX에서 보기]만 띄우고 바로 처리한 것으로 본다.
+// 저장은 새 탭 INBOX 면의 [선택 항목 이 PC에 저장]으로 한다(js/phone-box.js). 사진 스캔 결과는 지금처럼 Vault에 남긴다.
+const inboxButton = { label: 'INBOX에서 보기', type: 'openInbox', data: {} };
+
+async function arrivedCard(item) {
+  const title = item.kind === 'scan' ? (item.scan ? 'PHONE SCAN' : 'PHONE PHOTO') : 'PHONE FILE';
+  const parts = item.kind === 'scan' ? await scanParts(item.scan) : null;
+  const lines = parts ? parts.lines.slice(0, 2) : [[sizeOf(item.size), seoulIso(new Date(item.at)).slice(5, 16).replace('T', ' ')].filter(Boolean).join(' · ')];
+  return { title, heading: parts?.shown ? parts.heading : item.name, lines, note: 'INBOX에 들어왔어요.', buttons: [inboxButton] };
+}
+
+async function vaultScan(item) {
+  if (!item.scan) return;
+  const parts = await scanParts(item.scan);
+  await saveDoc({
+    type: 'scan',
+    name: parts.shown || 'phone',
+    title: `폰 스캔: ${parts.shown || parts.heading}`,
+    summary: item.scan.summary || parts.heading,
+    body: `${parts.body}\n\n- 받은 시각: ${seoulIso(new Date(item.at))}`,
+    tags: ['phone'],
+    source: item.scan.wiki?.url ?? '',
+  });
+}
+
 export async function receiveInbox(items, skip = []) {
-  const asking = await pendingPhotos();
+  const asking = await pendingPhotos(); // 예전 방식으로 묻던 사진 카드
   const todo = items.filter((i) => !skip.includes(i.id) && !asking[i.id]);
   if (!todo.length) return [];
-  const { token } = (await get('settings')).telegram;
-  if (!token) throw fail('확장프로그램에 텔레그램 봇 토큰이 없어 폰 사진·파일을 받지 못했어요. 설정의 휴대폰 연동에서 토큰을 넣어 주세요.');
   const done = [];
-  const files = [];
+  const cards = [];
   for (const item of todo) {
     try {
-      if (item.kind === 'scan') {
-        const card = await photoCard(token, item);
-        await setPhoto(item.id, item);
-        await showCard(card, { id: card.key, title: card.title, message: `${card.heading}\n저장하시겠습니까?`, requireInteraction: true });
-        console.info(`폰→PC 사진 카드: ${((Date.now() - item.at) / 1000).toFixed(1)}초`); // Workers가 기록한 뒤 카드까지 걸린 시간
-      } else {
-        files.push(await handleFile(token, item));
-        console.info(`폰→PC 파일 저장: ${((Date.now() - item.at) / 1000).toFixed(1)}초`);
-        done.push(item.id);
-      }
+      cards.push(await arrivedCard(item));
+      await vaultScan(item);
+      done.push(item.id);
     } catch (e) {
       console.warn('폰 사진·파일 받기:', e.message);
     }
   }
-  await alertFiles(files).catch((e) => console.warn('폰 파일 카드:', e.message));
+  if (cards.length > MAX_CARDS) {
+    const heading = `폰에서 ${cards.length}개가 왔어요`;
+    const lines = cards.slice(0, 5).map((c) => c.heading);
+    await showCard({ key: `${KEY}many`, title: 'PHONE INBOX', time: clock(), heading, lines, note: 'INBOX에 들어왔어요.', buttons: [inboxButton], sticky: true }, { id: `${KEY}many`, title: 'PHONE INBOX', message: heading });
+  } else {
+    for (const card of cards) {
+      const key = `${KEY}${crypto.randomUUID()}`;
+      await showCard({ key, time: clock(), ...card }, { id: key, title: card.title, message: card.heading });
+    }
+  }
   return done;
 }
 
@@ -248,6 +221,10 @@ export const PHONE_INBOX_HANDLERS = {
     if (item) await finishPhoto(item);
   },
   // PHONE SCAN 카드의 [위키백과]. 위키백과 주소만 연다.
+  // 알림 카드의 [INBOX에서 보기]: 새 탭 HUD를 INBOX 면으로 연다(newtab.html#inbox).
+  async openInbox() {
+    await chrome.tabs.create({ url: chrome.runtime.getURL('newtab.html#inbox') });
+  },
   async openPhoneLink({ url }) {
     let host = '';
     try {

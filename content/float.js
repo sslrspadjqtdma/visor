@@ -9,6 +9,7 @@ globalThis.VisorFloat ??= (() => {
   let win = null; // 창
   let box = null; // 사용자가 정한 { left, top, width, height }. 화면이 좁아져도 그대로 기억한다
   let stop = null; // 닫을 때 페이지에 건 이벤트를 모두 푼다
+  let grip = null; // 창 이동 손잡이
 
   const isOpen = () => Boolean(host?.isConnected);
   const send = (type, data) => chrome.runtime.sendMessage({ type, ...data }).catch(() => {}); // 확장프로그램을 새로고침했으면 받는 곳이 없다
@@ -59,10 +60,14 @@ globalThis.VisorFloat ??= (() => {
   // ── 놓기 ── 크롬은 같은 탭의 다른 출처 iframe에 끌어다 놓는 것을 막는다. 끄는 동안 창 위에 투명한 판을 덮어 대신 받아 넘긴다.
   function initDrop(drop, on) {
     const show = (visible) => (drop.hidden = !visible);
-    on('dragenter', (e) => e.isTrusted && show(true));
+    // 컴퓨터에서 끌어온 파일(페이지에서 시작하지 않은 Files 끌기)은 판을 덮지 않아, 창 안의 [폰으로 보내기]가 직접 받는다.
+    // 페이지의 이미지도 Files를 갖고 오므로 페이지에서 시작한 끌기인지(dragstart)로 가른다.
+    let pageDrag = false;
+    on('dragstart', () => (pageDrag = true));
+    on('dragenter', (e) => e.isTrusted && (pageDrag || !e.dataTransfer?.types.includes('Files')) && show(true));
     on('dragleave', (e) => !e.relatedTarget && show(false));
-    on('dragend', () => show(false));
-    on('drop', () => show(false));
+    on('dragend', () => ((pageDrag = false), show(false)));
+    on('drop', () => ((pageDrag = false), show(false)));
     const accept = (e) => {
       e.preventDefault();
       e.stopPropagation();
@@ -81,7 +86,8 @@ globalThis.VisorFloat ??= (() => {
       const data = e.dataTransfer;
       // 스크립트도 이미지도 불러오지 않는 문서에서 이미지 주소만 꺼낸다.
       const image = new DOMParser().parseFromString(data.getData('text/html'), 'text/html').querySelector('img[src]');
-      send('floatDrop', { text: data.getData('text/plain'), links: data.getData('text/uri-list'), image: image?.getAttribute('src') ?? '', isLink: data.types.includes('text/uri-list') });
+      // selection: 위키백과처럼 링크가 많은 글을 링크 위에서 끌면 크롬은 링크를 끈 것으로 넘기므로, 고른 글도 함께 보낸다.
+      send('floatDrop', { text: data.getData('text/plain'), links: data.getData('text/uri-list'), image: image?.getAttribute('src') ?? '', isLink: data.types.includes('text/uri-list'), selection: String(getSelection() ?? '') });
     });
   }
 
@@ -123,12 +129,12 @@ globalThis.VisorFloat ??= (() => {
     frame.allow = 'autoplay; clipboard-write'; // 페이지에서 누른 것만으로도 결과를 읽을 수 있게
     frame.src = src;
     if (!back) frame.addEventListener('load', () => frame.focus(), { once: true });
-    const grip = node('div', 'grip');
+    grip = node('div', 'grip');
     grip.title = '끌어서 옮기기';
     const size = node('div', 'size');
     size.title = '끌어서 크기 바꾸기';
     const drop = node('div', 'drop');
-    drop.textContent = 'SUMMARY에 놓기';
+    drop.textContent = 'SUMMARY에 놓기 · 글·링크·영상·상품명·이미지';
     drop.hidden = true;
     win.append(frame, node('div', 'edge'), node('div', 'line'), grip, size, drop);
     shadow.append(win);
@@ -167,10 +173,17 @@ globalThis.VisorFloat ??= (() => {
     if (on) return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
   }
 
+  // 손잡이가 창 안 제목 줄의 버튼([알림]·✕)을 덮지 않게, 창(iframe)이 알려 준 버튼 줄 너비만큼 오른쪽을 비운다.
+  function setGrip(right) {
+    if (!grip || !Number.isFinite(right)) return;
+    grip.style.right = `${Math.max(60, Math.min(Math.round(right), (box?.width ?? DEFAULT.width) - 60))}px`;
+  }
+
   return {
     close,
     remove,
     hide,
+    setGrip,
     isOpen,
     open,
     // → 'open' | 'closed' | 'refused'

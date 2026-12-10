@@ -189,6 +189,35 @@
     </section>
     </div>
 
+    <!-- 아래 면: INBOX (폰과 주고받은 것). Alt+↓로 열고 Alt+↑·Esc로 닫는다 (js/inbox-face.js) -->
+    <section id="inbox-face" class="inbox-face" tabindex="-1" aria-labelledby="inbox-title" hidden>
+      <div class="panel">
+        <div class="panel-head">
+          <h2 id="inbox-title">INBOX <small></small></h2>
+          <div class="inbox-tabs" role="tablist" aria-label="받은 것·보낸 것">
+            <button type="button" role="tab" data-box="in" aria-selected="true">받은 것</button>
+            <button type="button" role="tab" data-box="out" aria-selected="false">보낸 것</button>
+          </div>
+          <button type="button" class="inbox-close" title="닫기 (Alt+↑·Esc)">닫기</button>
+        </div>
+        <div class="inbox-filters" role="group" aria-label="종류">
+          <button type="button" data-kind="" aria-pressed="true">전체</button>
+          <button type="button" data-kind="file" aria-pressed="false">파일</button>
+          <button type="button" data-kind="image" aria-pressed="false">이미지</button>
+          <button type="button" data-kind="summary" aria-pressed="false">요약본</button>
+          <button type="button" data-kind="link" aria-pressed="false">링크</button>
+        </div>
+        <div class="inbox-tools">
+          <label><input type="checkbox" class="inbox-all" /> 전체 선택</label>
+          <button type="button" class="inbox-save primary" disabled>선택 항목 이 PC에 저장</button>
+          <button type="button" class="inbox-hide" disabled>목록에서 지우기</button>
+        </div>
+        <p class="inbox-note hint" role="status" hidden></p>
+        <ul class="inbox-list"></ul>
+      </div>
+    </section>
+
+    <button id="inbox-open" type="button" class="turn-down" title="INBOX (Alt+↓)" aria-label="INBOX 열기">INBOX</button>
     <button id="turn-left" type="button" class="turn">‹</button>
     <button id="turn-right" type="button" class="turn">›</button>
     <nav id="face-dots" aria-label="화면 면">

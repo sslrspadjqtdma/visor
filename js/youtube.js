@@ -11,7 +11,7 @@ const VIDEO_TIMEOUT_MS = 180000;
 export const DEFAULT_MINUTES = 30; // 이보다 길면 먼저 물어본다. 설정의 videoMinutes
 const BAN_MESSAGE = '이 영상은 AI 이용을 허용하지 않거나 뉴스 채널의 영상이라 요약하지 않아요.';
 
-// watch·youtu.be·shorts 주소의 영상 ID. 영상이 아니면 ''.
+// watch·youtu.be·shorts·live·embed(youtube-nocookie 포함) 주소의 영상 ID. 영상이 아니면 ''.
 export function videoId(href) {
   let url;
   try {
@@ -20,12 +20,12 @@ export function videoId(href) {
     return '';
   }
   if (!/^https?:$/.test(url.protocol)) return '';
-  const host = url.hostname.replace(/^(www|m|music)\./, '');
+  const host = url.hostname.replace(/^(www|m|music)\./, '').replace(/^youtube-nocookie\.com$/, 'youtube.com');
   const [, first, second = ''] = url.pathname.split('/');
   let id = '';
   if (host === 'youtu.be') id = first;
   else if (host === 'youtube.com' && first === 'watch') id = url.searchParams.get('v') ?? '';
-  else if (host === 'youtube.com' && first === 'shorts') id = second;
+  else if (host === 'youtube.com' && ['shorts', 'live', 'embed'].includes(first)) id = second;
   return /^[\w-]{11}$/.test(id) ? id : '';
 }
 

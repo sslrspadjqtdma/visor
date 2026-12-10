@@ -62,8 +62,7 @@ function guessRow(item, many) {
 async function schedule(text, signal) {
   const { lines, bad, guessed } = await addSchedules(text, signal);
   if (bad.length) {
-    fillForm(bad[0]);
-    lines.push('일정 입력 칸을 확인하고 추가를 눌러 주세요.');
+    lines.push(fillForm(bad[0]) ? '일정 입력 칸을 확인하고 추가를 눌러 주세요.' : '날짜나 시간을 넣어 다시 말해 주세요.');
   }
   const error = bad.length > 0;
   const message = lines.join('\n');
@@ -135,7 +134,7 @@ async function send(text, signal, args) {
   if (args?.what !== 'link') {
     const last = await lastResult();
     if (last) {
-      await sendToPhone(last);
+      await sendToPhone(last, { summary: true });
       return { message: `방금 결과를 폰으로 보냈어요.\n${last.split('\n')[0]}` };
     }
     return askLink(await viewedTab());
@@ -230,6 +229,9 @@ async function banReason(url) {
 // F36 지금 보이는 화면("방금 찍은 거"면 찍어 둔 스샷)을 스캔한다.
 // 1단계: 페이지에 상품 정보가 있으면 AI 없이 가격 비교 카드. 2단계: 없으면 그림과 화면 글자로 Gemini 1회.
 // again: [다시 스캔]으로 같은 그림을 캐시 없이 다시 본다.
+// 미니 HUD SUMMARY 칸에 놓은 이미지를 스캔한다. shot: { data, mimeType, url, title } (tabId가 없어 페이지 상품 정보는 보지 않고, 해시가 없어 캐시하지 않는다)
+export const scanDropped = (shot, signal) => scan('이 이미지가 무엇인지 알려 줘', signal, {}, shot);
+
 async function scan(text, signal, args, again = null) {
   const shot = again ?? (await getShot(text));
   if (!shot) return { message: '먼저 스샷을 찍어 주세요. 미니 HUD에 "스샷"이라고 하면 찍히고, 10분 안에 스캔할 수 있어요.', error: true };

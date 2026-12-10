@@ -53,6 +53,9 @@ async function checkAiBan(url) {
   if (res?.data) throw aiBanError(res.data);
 }
 
+// 미니 HUD SUMMARY 칸에 놓은 링크도 같은 방법으로 읽는다(panel-summary.js). → { text, title, url }
+export const readLinkPage = (url, signal) => readPage(url, signal);
+
 async function readPage(url, signal) {
   await checkAiBan(url);
   const { html, finalUrl } = await download(url, signal);

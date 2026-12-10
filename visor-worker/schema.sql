@@ -1,5 +1,5 @@
 -- F41 Workers 허브 D1. 시각 글자는 모두 서울 시각 ISO(YYYY-MM-DDTHH:MM:SS+09:00).
--- 새로 만들 때는 이 파일 다음에 migrations/0002_sync.sql(F41 /sync 열), 0003_inbox.sql(F44·F45), 0004_queue.sql(F46)도 실행한다.
+-- 새로 만들 때는 이 파일 다음에 migrations/0002_sync.sql(F41 /sync 열), 0003_inbox.sql(F44·F45), 0004_queue.sql(F46), 0005_box.sql(INBOX 면)도 실행한다.
 
 -- 일정·할 일(kind 'schedule')과 리마인더(kind 'remind'). time이 NULL이면 할 일.
 -- notified: 보낸 알림 표시('pre' 미리, 'due' 정시)를 쉼표로 이어 적는다.
