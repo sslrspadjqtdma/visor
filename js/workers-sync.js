@@ -5,6 +5,7 @@ import { get, update } from './storage.js';
 import { editMemo, memoText, saveMemo } from './memo.js';
 import { deleteDocs } from './vault.js';
 import { receiveInbox } from './phone-inbox.js';
+import { pcInfo, receiveQueue } from './phone-queue.js';
 import { dateKey } from './utils.js';
 
 const LOCK = 'visor:workers-sync';
@@ -146,7 +147,8 @@ export async function syncWorkers({ onlyChanged = false } = {}) {
     again = false;
     const count = await collect();
     if (onlyChanged && !count) return;
-    const { since, pending, known, inboxDone = [] } = await get('workersSync');
+    const { since, pending, known, inboxDone = [], queueDone = [] } = await get('workersSync');
+    const pc = await pcInfo();
     const pick = (p) => Object.fromEntries(Object.entries(pending).filter(([key]) => key.startsWith(p)));
     const sent = pending;
     let data;
@@ -156,6 +158,8 @@ export async function syncWorkers({ onlyChanged = false } = {}) {
         schedules: Object.values(pick('s:')),
         memos: Object.values(pick('m:')),
         inboxDone, // F44·F45 처리한 폰 사진·파일. Workers가 done으로 표시한다
+        pc, // F46 이 PC 등록(이름·즐겨찾기·신뢰한 사이트)
+        queueDone, // F46 처리한 PC 작업
       });
     } catch (e) {
       console.warn('Workers 동기화:', e.message);
@@ -173,12 +177,19 @@ export async function syncWorkers({ onlyChanged = false } = {}) {
     } catch (e) {
       inboxError = e.message;
     }
+    let opened = [];
+    try {
+      opened = await receiveQueue(data.queue ?? [], queueDone);
+    } catch (e) {
+      console.warn('폰 작업:', e.message);
+    }
     await update('workersSync', (s) => ({
       ...s,
       since: Math.max(-1, data.now - OVERLAP_MS),
       at: Date.now(),
       error: inboxError,
       inboxDone: [...(s.inboxDone ?? []).filter((id) => !inboxDone.includes(id)), ...received],
+      queueDone: [...(s.queueDone ?? []).filter((id) => !queueDone.includes(id)), ...opened],
     }));
   });
   if (ran && again) {

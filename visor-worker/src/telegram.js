@@ -27,6 +27,15 @@ export async function sendTelegram(env, text, buttons = []) {
   return Boolean(res?.ok);
 }
 
+// F46 인라인 버튼(callback) 누름에 답한다. 답하지 않으면 폰에서 버튼이 계속 돈다.
+export async function answerCallback(env, id, text = '') {
+  await fetch(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/answerCallbackQuery`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ callback_query_id: id, text: text.slice(0, 200) }),
+  }).catch(() => null);
+}
+
 // F44 텔레그램에 올라온 파일의 내용(ArrayBuffer). 20MB 넘는 파일은 텔레그램이 주지 않는다. 주소에 토큰이 들어 있어 오류에 담지 않는다.
 export async function telegramFile(env, fileId) {
   const res = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/getFile`, {

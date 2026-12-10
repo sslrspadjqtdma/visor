@@ -3,6 +3,7 @@
 // since: 확장프로그램이 마지막으로 받은 Workers 시각. 그 뒤에 Workers가 받은 것(synced_at)만 돌려준다.
 import { seoulIso } from '../../js/utils.js';
 import { inboxItems } from './inbox.js';
+import { syncQueue } from './queue.js';
 
 const MAX_ITEMS = 500; // 한 번에 받는 변경 수
 const isDay = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
@@ -103,5 +104,5 @@ export async function sync(request, env) {
   const writes = [...schedules.map((i) => scheduleRow(env, i, now)), ...memos.map((i) => memoRow(env, i, now))].filter(Boolean);
   if (writes.length) await env.DB.batch(writes);
   const inbox = await inboxItems(env, Array.isArray(body.inboxDone) ? body.inboxDone : []);
-  return { ...(await changesSince(env, sinceOf(body.since), now)), accepted: writes.length, inbox, chatId: chatIdOf(env) };
+  return { ...(await changesSince(env, sinceOf(body.since), now)), accepted: writes.length, inbox, chatId: chatIdOf(env), queue: await syncQueue(env, body, now) };
 }
