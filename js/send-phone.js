@@ -3,6 +3,7 @@
 // 파일 내용은 저장하지 않고 로그에도 남기지 않는다(오류에는 이름과 상태만). 주소에 토큰이 들어 있으므로 오류에 주소를 담지 않는다.
 import { get } from './storage.js';
 import { timeKey } from './utils.js';
+import { logOutbox } from './phone-box.js';
 
 const API = 'https://api.telegram.org';
 export const MAX_BYTES = 50 * 1024 * 1024;
@@ -35,7 +36,7 @@ async function upload({ token, chatId }, method, field, blob, name) {
   } catch {
     throw fail('텔레그램에 연결하지 못했어요. 인터넷 연결을 확인하세요.');
   }
-  if (data.ok) return;
+  if (data.ok) return data.result;
   const code = data.error_code;
   if (code === 413) throw fail(`${name}은(는) 너무 커서 보낼 수 없어요.`);
   if (code === 401 || code === 404) throw fail('텔레그램 토큰이 올바르지 않아요. 설정에서 다시 연결하세요.');
@@ -43,19 +44,24 @@ async function upload({ token, chatId }, method, field, blob, name) {
   throw Object.assign(fail(`텔레그램 오류(${code})로 보내지 못했어요.`), { code });
 }
 
-// 파일 하나를 보낸다. → 'photo' | 'document'
+// 보낸 메시지의 file_id. 사진은 가장 큰 크기
+const fileIdOf = (result) => result?.document?.file_id ?? result?.photo?.at(-1)?.file_id ?? '';
+
+// 파일 하나를 보낸다. INBOX의 보낸 것에 file_id를 남긴다(Workers 연동 중일 때). → 'photo' | 'document'
 export async function sendFile(blob, name) {
   if (blob.size > MAX_BYTES) throw fail(`${name}은(는) ${sizeText(blob.size)}라 보낼 수 없어요. 50MB까지 보낼 수 있어요.`);
   const who = await account();
   if (PHOTO.test(blob.type) && blob.size <= MAX_PHOTO) {
     try {
-      await upload(who, 'sendPhoto', 'photo', blob, name);
+      const result = await upload(who, 'sendPhoto', 'photo', blob, name);
+      await logOutbox({ kind: 'image', title: name, fileId: fileIdOf(result), size: blob.size });
       return 'photo';
     } catch (e) {
       if (e.code !== 400) throw e; // 크기·비율이 사진으로 안 되면 파일로 보낸다
     }
   }
-  await upload(who, 'sendDocument', 'document', blob, name);
+  const result = await upload(who, 'sendDocument', 'document', blob, name);
+  await logOutbox({ kind: blob.type.startsWith('image/') ? 'image' : 'file', title: name, fileId: fileIdOf(result), size: blob.size });
   return 'document';
 }
 
@@ -71,6 +77,10 @@ export async function sendLink(text) {
   }).catch(() => null);
   const data = await res?.json().catch(() => null);
   if (!data?.ok) throw fail('폰으로 보내지 못했어요.');
+  // INBOX의 보낸 것: 첫 주소를 링크로, 그 앞줄을 제목으로 남긴다.
+  const lines = text.split(/\r?\n/);
+  const at = lines.findIndex((l) => /^https?:\/\//i.test(l.trim()));
+  if (at >= 0) await logOutbox({ kind: 'link', title: (at > 0 ? lines[at - 1] : lines[at]).trim().slice(0, 300), url: lines[at].trim() });
 }
 
 // ── 링크 보내기 ── "제목\n주소". 폰에서 열 수 없는 주소(chrome://·file:// 등)는 보내지 않는다.

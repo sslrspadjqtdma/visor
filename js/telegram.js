@@ -1,6 +1,7 @@
 // F20 텔레그램 폰 연동: 봇 연결, 1분마다 폰 명령 확인과 답장, 아침 브리핑, 폰으로 보내기. 등록된 내 chat ID만 처리한다.
 import { get, update } from './storage.js';
 import { dateKey, seoulTime } from './utils.js';
+import { logOutbox } from './phone-box.js';
 
 const API = 'https://api.telegram.org';
 const TIMEOUT_MS = 15000;
@@ -79,10 +80,12 @@ export function docText({ title, body, source }) {
   return [title, body.replace(/^#{1,6} /gm, ''), link].filter(Boolean).join('\n\n');
 }
 
-export async function sendToPhone(text) {
+// summary: 결과 카드의 요약본이면 INBOX의 보낸 것에 본문을 남긴다(알림·리마인더는 남기지 않는다).
+export async function sendToPhone(text, { summary = false } = {}) {
   const { token, chatId } = (await get('settings')).telegram;
   if (!token || !chatId) throw new TelegramError(0, '아직 폰과 연결하지 않았어요. 설정의 휴대폰 연동에서 연결하세요.');
   await send(token, chatId, text);
+  if (summary) await logOutbox({ kind: 'summary', title: text.split(/\r?\n/).find((l) => l.trim())?.trim().slice(0, 300) ?? '요약', body: text });
 }
 
 // 그사이 연결을 끊거나 봇을 바꿨으면 고치지 않는다. 고친 뒤의 연결 정보를 돌려주고, 바뀌었으면 null.

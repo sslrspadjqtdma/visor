@@ -8,6 +8,7 @@ import { enqueueOpen, expireQueue, openFromText } from './queue.js';
 import { inboxScan, receiveDocument, receivePhoto, scanLink } from './inbox.js';
 import { runCommand } from './skills.js';
 import { sync } from './sync.js';
+import { expireBox, hideItems, listBox, markSaved, recordOutbox } from './box.js';
 
 // Gemini를 미국(wnam)에서 부르는 Durable Object. wrangler.toml의 GEMINI_PROXY 바인딩이 이 클래스를 쓴다.
 export { GeminiProxy } from './gemini-proxy.js';
@@ -126,6 +127,13 @@ async function notifyDue(env, now = new Date()) {
   }
 }
 
+const BOX_ROUTES = {
+  'GET /box': (env, body, url) => listBox(env, url.searchParams.get('box')),
+  'POST /box/saved': (env, body) => markSaved(env, body),
+  'POST /box/hide': (env, body) => hideItems(env, body),
+  'POST /outbox': (env, body) => recordOutbox(env, body),
+};
+
 export default {
   async fetch(request, env, ctx) {
     const { pathname } = new URL(request.url);
@@ -142,11 +150,24 @@ export default {
         return json({ error: e.message }, e.status ?? 500);
       }
     }
+    // INBOX 면: 받은 것·보낸 것 목록, 이 PC에 저장 표시, 목록에서 지우기, 보낸 것 기록
+    const box = BOX_ROUTES[`${request.method} ${pathname}`];
+    if (box) {
+      try {
+        const body = request.method === 'POST' ? await request.json().catch(() => null) : null;
+        return json(await box(env, body, new URL(request.url)));
+      } catch (e) {
+        console.warn('INBOX 실패:', e.message);
+        return json({ error: e.message }, e.status ?? 500);
+      }
+    }
     return json({ error: 'not found' }, 404);
   },
 
   async scheduled(event, env, ctx) {
     ctx.waitUntil(notifyDue(env, new Date(event.scheduledTime)));
     ctx.waitUntil(expireQueue(env, event.scheduledTime).catch((e) => console.warn('대기열 정리:', e.message))); // F46 7일 지난 작업
+    // INBOX 면: 한 시간에 한 번 30일 지난 받은 것·보낸 것을 지운다
+    if (new Date(event.scheduledTime).getUTCMinutes() === 0) ctx.waitUntil(expireBox(env, event.scheduledTime).catch((e) => console.warn('INBOX 정리:', e.message)));
   },
 };

@@ -134,7 +134,7 @@ async function send(text, signal, args) {
   if (args?.what !== 'link') {
     const last = await lastResult();
     if (last) {
-      await sendToPhone(last);
+      await sendToPhone(last, { summary: true });
       return { message: `방금 결과를 폰으로 보냈어요.\n${last.split('\n')[0]}` };
     }
     return askLink(await viewedTab());
