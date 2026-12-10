@@ -139,6 +139,11 @@
           <button id="telegram-disconnect" type="button" class="danger">연결 끊기</button>
         </div>
         <p id="telegram-status" role="status" hidden></p>
+        <div class="form-row">
+          <input id="telegram-chat" class="grow" inputmode="numeric" pattern="-?[0-9]{5,20}" autocomplete="off" spellcheck="false" placeholder="chat ID (숫자)" aria-label="텔레그램 chat ID" />
+          <button id="telegram-chat-fetch" type="button">Workers에서 가져오기</button>
+        </div>
+        <p class="hint">PC→폰 보내기에 씁니다. Workers 연동이면 Workers의 CHAT_ID를 가져오거나 숫자를 직접 넣으세요.</p>
         <label><input id="telegram-alerts" type="checkbox" /> 일정 알림과 리마인더를 폰으로도 보냅니다</label>
         <label><input id="telegram-brief" type="checkbox" /> 아침 브리핑 시각에 브리핑을 폰으로 보냅니다 (AI 호출 1회)</label>
         <label><input id="telegram-weekly" type="checkbox" /> 일요일 주간 리포트를 폰으로 보냅니다</label>

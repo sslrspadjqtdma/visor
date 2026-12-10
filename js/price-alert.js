@@ -1,6 +1,7 @@
 // F30 가격 비교 (서비스 워커): 카드의 버튼, 이미지 오른쪽 클릭 메뉴, 관심 상품의 가격 변화 알림.
 // 쇼핑몰은 사용자가 버튼을 눌렀을 때만 연다. 관심 상품은 사용자가 그 페이지를 다시 열었을 때만 읽는다.
 import { get } from './storage.js';
+import { createSendMenu } from './send-phone-menu.js';
 import { clock, showCard, showOnTab } from './hud-alert.js';
 import { GeminiError } from './gemini.js';
 import { getShops, shopUrl } from './shops.js';
@@ -92,6 +93,7 @@ export function initPrice() {
   chrome.runtime.onInstalled.addListener(async () => {
     await chrome.contextMenus.removeAll();
     chrome.contextMenus.create({ id: MENU, title: '비슷한 상품 찾기', contexts: ['image'] });
+    createSendMenu(); // PC→폰 보내기
   });
   chrome.contextMenus.onClicked.addListener(async ({ menuItemId, srcUrl }, tab) => {
     if (menuItemId !== MENU) return;

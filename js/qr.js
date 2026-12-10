@@ -2,6 +2,8 @@
 // 그리기는 lib/qrcode.js(qrcode-generator, MIT). 외부 QR 서버는 쓰지 않는다.
 import { viewedTab } from './sessions.js';
 import { el } from './utils.js';
+import { loadUrl } from './send-phone.js';
+import { sendPhoneButton } from './send-phone-ui.js';
 
 export const isQr = (text) => /qr|큐알/i.test(text);
 
@@ -76,7 +78,7 @@ export async function makeQr() {
     el('img', { className: 'qr-image', src: png, alt: `${title} 주소 QR 코드` }),
     el('div', { className: 'qr-title', textContent: title }),
     el('div', { className: 'answer-source hint qr-url', textContent: tab.url }),
-    el('div', { className: 'answer-source' }, save),
+    el('div', { className: 'answer-source' }, save, sendPhoneButton(async () => [{ blob: await loadUrl(png), name: fileName(tab.url) }])),
   );
   message.dataset.summary = tab.url; // Vault 피드에는 주소만
   return { title: `QR: ${title}`, message, speech: '지금 탭 주소를 QR 코드로 만들었어요.' };
