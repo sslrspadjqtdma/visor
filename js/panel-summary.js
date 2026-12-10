@@ -477,6 +477,8 @@ export async function takeDrop({ text: dragged, links, image, isLink: linkDrag, 
     return summarizeVideoPage(videoId(link));
   }
   // 위키백과처럼 링크가 많은 글을 링크 위에서 끌면 크롬은 링크(주소)를 끈 것으로 넘긴다. 이미지가 아니고 고른 글이 있으면 그 글로 본다.
+  // 미니 HUD는 바깥 페이지의 선택만 넘겨 오므로, 비었으면 iframe(다른 출처 포함)의 선택까지 찾는다.
+  if (linkDrag && !image && !selection.trim()) selection = await pageSelection();
   const asText = Boolean(linkDrag && !image && selection.trim());
   const isLink = linkDrag && !asText;
   const raw = asText ? selection : dragged;
@@ -511,8 +513,44 @@ function initDrop() {
   document.addEventListener('drop', onDrop);
 }
 
+// ── 드래그 도구를 못 쓰는 페이지 ── 크롬이 확장 스크립트를 막는 곳(chrome://·웹 스토어 등), PDF 뷰어, 캔버스로 그리는 문서(구글 문서·시트·슬라이드)
+const CANVAS_DOCS = /^https:\/\/docs\.google\.com\/(document|spreadsheets|presentation)\//;
+
+async function dragBlocked(tabId) {
+  const tab = tabId === undefined ? null : await chrome.tabs.get(tabId).catch(() => null);
+  if (!tab || tab.url?.startsWith(chrome.runtime.getURL(''))) return false; // VISOR 새 탭은 HUD가 맡는다
+  if (CANVAS_DOCS.test(tab.url ?? '')) return true;
+  try {
+    const [frame] = await chrome.scripting.executeScript({ target: { tabId }, func: () => document.contentType });
+    return frame?.result === 'application/pdf';
+  } catch {
+    return tab.status === 'complete'; // 읽는 중이면 아직 모른다
+  }
+}
+
+function initDragBlocked(tabId) {
+  const note = document.querySelector('#drag-blocked');
+  let turn = 0;
+  const render = async (id) => {
+    const mine = ++turn;
+    const blocked = await dragBlocked(id);
+    if (mine === turn) note.hidden = !blocked;
+  };
+  if (tabId !== null) {
+    render(tabId);
+    chrome.tabs.onUpdated.addListener((id, change) => id === tabId && change.status === 'complete' && render(tabId));
+    return;
+  }
+  // 사이드 패널: 보고 있는 탭을 따라간다
+  const active = async () => (await chrome.tabs.query({ active: true, currentWindow: true }))[0]?.id;
+  active().then(render);
+  chrome.tabs.onActivated.addListener(({ tabId: id }) => render(id));
+  chrome.tabs.onUpdated.addListener(async (id, change) => change.status === 'complete' && id === (await active()) && render(id));
+}
+
 // tabId: 떠 있는 창이면 그 창이 뜬 탭
 export function initPanelSummary(tabId) {
+  initDragBlocked(tabId);
   initDrop();
   initPriceCheck();
   initVideo();

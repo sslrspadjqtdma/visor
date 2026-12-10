@@ -100,14 +100,62 @@
 
   // ── 글 선택 ──
 
-  // 입력 중인 칸에서는 V 버튼을 띄우지 않는다.
-  function isEditing(selection) {
+  // ── 고른 곳 ── Shadow DOM 안에서 고르면 window.getSelection()은 바깥 요소만 가리킨다. 마지막으로 누른 곳의 shadowRoot를 기억해 그 안의 선택을 읽는다.
+  let selectionRoot = null;
+  function noteRoot(e) {
+    const root = e.composedPath?.()[0]?.getRootNode?.();
+    selectionRoot = root instanceof ShadowRoot && !ui.isOurs(e) ? root : null;
+  }
+
+  function currentSelection() {
+    const outer = window.getSelection();
+    if (!selectionRoot?.isConnected) return outer;
+    const inner = selectionRoot.getSelection?.(); // 크롬의 shadowRoot.getSelection
+    if (inner?.rangeCount && !inner.isCollapsed) return inner;
+    let ranges = [];
+    try {
+      ranges = outer?.getComposedRanges?.({ shadowRoots: [selectionRoot] }) ?? [];
+    } catch {
+      ranges = outer?.getComposedRanges?.(selectionRoot) ?? []; // 예전 크롬의 인자 꼴
+    }
+    return ranges[0] && !ranges[0].collapsed ? composedSelection(outer, ranges[0]) : outer;
+  }
+
+  // getComposedRanges의 StaticRange를 Selection처럼 쓴다. 바꾸기(넓히기)는 바깥 선택에 경계를 넘겨 맡긴다.
+  function composedSelection(outer, fixed) {
+    const range = document.createRange();
+    range.setStart(fixed.startContainer, fixed.startOffset);
+    range.setEnd(fixed.endContainer, fixed.endOffset);
+    return {
+      rangeCount: 1,
+      isCollapsed: false,
+      anchorNode: range.startContainer,
+      getRangeAt: () => range,
+      toString: () => range.toString(),
+      removeAllRanges: () => outer.removeAllRanges(),
+      addRange: (r) => outer.setBaseAndExtent(r.startContainer, r.startOffset, r.endContainer, r.endOffset),
+    };
+  }
+
+  function focusedElement() {
     let active = document.activeElement;
     while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
-    if (active?.matches('input, textarea, select') || active?.isContentEditable) return true;
+    return active;
+  }
+
+  const anchorElement = (selection) => {
     const at = selection.anchorNode;
-    const parent = at instanceof Element ? at : at?.parentElement;
-    return Boolean(parent?.isContentEditable || parent?.closest('input, textarea'));
+    return at instanceof Element ? at : at?.parentElement;
+  };
+
+  // 입력창·비밀번호 칸에서는 버튼 줄을 띄우지 않는다.
+  function isInput(selection) {
+    return Boolean(focusedElement()?.matches('input, textarea, select') || anchorElement(selection)?.closest('input, textarea'));
+  }
+
+  // contenteditable 편집기(메일 쓰기·블로그 편집기 등): 버튼 줄만 띄우고 영어 바로 번역은 하지 않는다.
+  function isRichEditor(selection) {
+    return Boolean(focusedElement()?.isContentEditable || anchorElement(selection)?.isContentEditable);
   }
 
   function siteHosts() {
@@ -115,11 +163,11 @@
     return [location.hostname, ...parents].filter(Boolean);
   }
 
-  // 글자 1자 이상이면 버튼 줄을 띄운다. 입력창·비밀번호 칸·편집 중인 칸은 뺀다.
+  // 글자 1자 이상이면 버튼 줄을 띄운다. 입력창·비밀번호 칸은 뺀다.
   function readSelection() {
-    const selection = window.getSelection();
+    const selection = currentSelection();
     const text = selection?.toString().trim() ?? '';
-    return text && !isEditing(selection) ? text.slice(0, MAX_TEXT) : '';
+    return text && !isInput(selection) ? text.slice(0, MAX_TEXT) : '';
   }
 
   // V·[번역]은 50자 이상, 단어, 상품 페이지의 짧은 글일 때만
@@ -137,7 +185,7 @@
   // 선택을 넓혀 실제 페이지 선택을 바꾸고, 버튼 줄은 그대로 두고 V·메모가 넓힌 글로 동작하게 한다.
   function widen(kind) {
     if (ui.busy) return;
-    const selection = window.getSelection();
+    const selection = currentSelection();
     if (!selection?.rangeCount) return;
     let result;
     try {
@@ -157,7 +205,7 @@
 
   // [넓히기]: 누를 때마다 문장 → 문단 → 전체, 한 번 더 누르면 처음 선택으로
   function widenNext() {
-    const selection = window.getSelection();
+    const selection = currentSelection();
     if (ui.busy || !selection?.rangeCount) return;
     if (widenStep < WIDEN.length) {
       if (widenStep === 0) original = selection.getRangeAt(0).cloneRange();
@@ -195,7 +243,7 @@
 
   // 고른 글을 제목·주소와 함께 폰으로(F20). AI를 쓰지 않는다.
   async function sendToPhone(button) {
-    const text = wide && wide.raw === readSelection() ? wide.full : window.getSelection().toString().trim();
+    const text = wide && wide.raw === readSelection() ? wide.full : currentSelection().toString().trim();
     if (!text) return;
     button.disabled = true;
     button.textContent = '보내는 중…';
@@ -206,7 +254,7 @@
   }
 
   async function copyText(button) {
-    const text = wide && wide.raw === readSelection() ? wide.full : window.getSelection().toString();
+    const text = wide && wide.raw === readSelection() ? wide.full : currentSelection().toString();
     if (!text) return;
     try {
       await navigator.clipboard.writeText(text);
@@ -231,7 +279,7 @@
   // 마우스를 뗀 자리가 없으면(키보드 선택 등) 선택한 글의 끝에 둔다.
   function buttonPlace() {
     if (point) return point;
-    const { right, bottom } = [...window.getSelection().getRangeAt(0).getClientRects()].at(-1) ?? { right: 0, bottom: 0 };
+    const { right, bottom } = [...currentSelection().getRangeAt(0).getClientRects()].at(-1) ?? { right: 0, bottom: 0 };
     return { x: right, y: bottom };
   }
 
@@ -282,7 +330,7 @@
     const { x, y } = buttonPlace();
     ui.place(bar, x + 8, y + 8);
     // 영어면 0.4초 뒤 바로 번역 카드(설정을 껐거나 AI 금지 사이트면 하지 않는다)
-    if (res.data.quick && !reason) quick.start(text, { root: shadow, bar, url: pageUrl(), word: isWord(text) });
+    if (res.data.quick && !reason && !isRichEditor(currentSelection())) quick.start(text, { root: shadow, bar, url: pageUrl(), word: isWord(text) });
     else quick.stop();
   }
 
@@ -308,14 +356,29 @@
     checkSoon(0); // 클릭으로 선택이 풀리는 것은 mouseup 뒤에 반영된다
   }
 
-  window.addEventListener('mousedown', onDown, true);
-  window.addEventListener('mouseup', onUp, true);
+  // 페이지가 pointerdown을 막으면 mouse 이벤트가 오지 않으므로 pointer 이벤트도 받는다. 같은 동작이 두 번 와도 checkSoon이 한 번으로 모은다.
+  for (const type of ['pointerdown', 'mousedown']) window.addEventListener(type, (e) => (noteRoot(e), onDown(e)), true);
+  for (const type of ['pointerup', 'mouseup']) window.addEventListener(type, onUp, true);
+
+  // SPA 페이지 이동(history 변경): 지난 페이지의 버튼 줄·넓히기를 지우고, 다음 선택은 새 페이지 기준(AI 금지 여부 포함)으로 다시 본다.
+  function resetPage() {
+    turn++;
+    clearTimeout(timer);
+    widenStep = 0;
+    original = null;
+    wide = null;
+    widenedText = '';
+    selected = '';
+    hide();
+  }
+  window.navigation?.addEventListener('navigatesuccess', resetPage);
+  window.addEventListener('popstate', resetPage, true);
 
   // 키보드 선택과, mouseup을 받지 못한 선택. 끄는 중이면 멈출 때까지 더 기다린다.
   document.addEventListener('selectionchange', () => checkSoon(dragging ? DRAG_WAIT_MS : WAIT_MS), true);
 
   // 고른 글이 움직일 때만 숨긴다. 자동으로 넘어가는 배너처럼 다른 곳의 스크롤은 무시한다.
-  window.addEventListener('scroll', (e) => e.target.contains?.(window.getSelection()?.anchorNode) && hide(), {
+  window.addEventListener('scroll', (e) => e.target.contains?.(currentSelection()?.anchorNode) && hide(), {
     capture: true,
     passive: true,
   });
