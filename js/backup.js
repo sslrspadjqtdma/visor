@@ -32,6 +32,7 @@ const SETTINGS = {
   lastMode: oneOf('GOOGLE', 'AI'),
   openIn: oneOf('current', 'new'),
   blockedSites: isTexts,
+  quickOffSites: isTexts,
   trustedSites: isTexts,
   words: (v) => Array.isArray(v) && v.every((w) => w && [w.word, w.meaning, w.pos, w.source].every(isText) && isDay(w.saved)),
   shops: isShops,

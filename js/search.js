@@ -112,6 +112,9 @@ function showLatest(skill, query, { message, doc, title, file }, options) {
   return setLatest(latest);
 }
 
+// 설정 '자동 읽기'를 켜도 바로 읽지 않는 스킬. [읽기]를 눌렀을 때만 읽는다.
+const NO_AUTO_READ = new Set(['scan', 'price', 'send']);
+
 // 결과 카드 아래에 "폰으로 보낼까요?"를 묻는 스킬
 const PHONE_SKILLS = new Set(['ask', 'wiki', 'scan', 'price']);
 
@@ -157,7 +160,7 @@ async function runAi(task, { clicked = false, query = '' } = {}) {
     const save = saveButton(result, (savedFile) => onSaved(savedFile));
     const options = { error, speech: speech ?? plain, speechKey: file, phone: phoneOf(skill, query, result), ...save, ...result.action };
     if (!error) onSaved = showLatest(skill, query, result, options);
-    showResponse(message, { ...options, autoRead: !error, autoClose: clicked && !result.keepOpen }); // 알림 목록은 저절로 닫지 않는다
+    showResponse(message, { ...options, autoRead: !error && !NO_AUTO_READ.has(skill), autoClose: clicked && !result.keepOpen }); // 알림 목록은 저절로 닫지 않는다
     if (error) flashError();
     else pulse();
   } catch (e) {

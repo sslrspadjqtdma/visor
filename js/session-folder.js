@@ -81,7 +81,7 @@ export async function listSessions() {
   return (await read(await findFolder())).sort((a, b) => b.at - a.at);
 }
 
-// 북마크 관리자나 ⭐에서 고쳐도 부른다. 'VISOR 세션' 폴더의 내용이 그대로면 부르지 않는다.
+// 북마크 관리자나 별표에서 고쳐도 부른다. 'VISOR 세션' 폴더의 내용이 그대로면 부르지 않는다.
 export function onSessionsChange(callback) {
   let timer;
   let last = null;

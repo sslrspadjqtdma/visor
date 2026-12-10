@@ -25,6 +25,8 @@ const DEFAULTS = {
   scanCache: [], // 스캔 결과(F36) [{ hash: dHash 16진수, url, result, at }] 최근 100개·7일. 그림은 저장하지 않는다. 백업하지 않는다
   scanWikiCache: {}, // 스캔 카드의 위키백과 문서(F36) { "이름|영어 이름": { at, page: { title, url, extract } } } 100개·7일
   weather: null, // 최근에 받은 날씨 { city, at, data }
+  seenVersion: '', // 새로 생긴 것 카드(js/whats-new.js)를 보여 준 manifest 버전
+  alertInbox: [], // 알림함: 최근 알림 카드 30개 [{ id: 카드 key, at, read, card }]. 백업하지 않는다
   clipHistory: [], // VISOR [복사]·결과 카드 복사 최근 5개 [{ text, at }]. 같은 글은 맨 위로. 백업하지 않는다
   // F41 Workers 동기화. since: 마지막으로 받은 Workers 시각(ms, 처음 -1). known: 올렸거나 받은 항목의 모양 { 's:id'|'m:id': JSON }.
   // pending: 아직 올리지 못한 변경 { 키: { id, ..., deleted, updatedAt } }. 백업하지 않는다
@@ -44,6 +46,7 @@ const DEFAULTS = {
     openIn: 'current', // 'current' | 'new'
     blockedSites: [], // V 버튼을 끄는 사이트(호스트 이름)
     clipPaste: true, // 복사 기록·붙여넣기 칩·Alt+Shift+V 목록
+    quickOffSites: [], // 바로 번역을 끈 사이트(호스트 이름). 카드의 [이 사이트에서 끄기]로 넣고 설정에서 지운다
     quickTranslate: true, // 영어를 드래그하면 0.4초 뒤 바로 번역 카드(단어 뜻·문장 번역)
     shops: null, // 가격 비교 쇼핑몰(F30) [{ id, name, url, on, tags }]. null이면 기본 목록(shops.js)
     words: [], // 단어장 [{ word, meaning, pos, source, saved }]

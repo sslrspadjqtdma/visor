@@ -10,7 +10,9 @@ import { initVaultFeed } from './vault-feed.js';
 import { initDeck } from './deck.js';
 import { initLinkDrop } from './link-drop.js';
 import { initHud } from './hud.js';
-import { initMailCard } from './mail-view.js';
+import { initAlerts, initMailCard, showCardHere } from './mail-view.js';
+import { initKeyHelp } from './key-help.js';
+import { showWhatsNew } from './whats-new.js';
 import { initCube } from './cube.js';
 import { initGuide } from './guide.js';
 import { initVitals } from './vitals.js';
@@ -50,5 +52,8 @@ initSendPhone(document.querySelector('section.vault')); // PC→폰 보내기
 initDeck();
 initLinkDrop();
 initMailCard();
+initAlerts(document.querySelector('#settings-button')); // [알림] 알림함
+initKeyHelp(); // ? 단축키 안내
+showWhatsNew((card) => showCardHere(card)).catch((e) => console.warn('새로 생긴 것:', e.message)); // 버전이 바뀐 뒤 첫 새 탭
 initCube();
 initGuide();

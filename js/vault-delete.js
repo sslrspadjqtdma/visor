@@ -69,12 +69,12 @@ export async function removeItems(kind, items) {
   showUndo(`${what}를 지웠어요.`, () => restore(removed));
 }
 
-// 줄마다 있는 🗑. 지운 뒤에는 저장소의 변화를 보고 목록이 다시 그려진다.
+// 줄마다 있는 [삭제]. 지운 뒤에는 저장소의 변화를 보고 목록이 다시 그려진다.
 export function trashButton(kind, item) {
   const button = el('button', {
     type: 'button',
     className: 'trash',
-    textContent: '🗑',
+    textContent: '삭제',
     title: '삭제',
     'aria-label': `${KINDS[kind].name(item)} 삭제`,
     onclick: async () => {

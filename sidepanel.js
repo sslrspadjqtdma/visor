@@ -5,7 +5,8 @@ import { initResponse } from './js/response.js';
 import { initSearch } from './js/search.js';
 import { initSchedule } from './js/schedule.js';
 import { initVaultFeed } from './js/vault-feed.js';
-import { initMailCard } from './js/mail-view.js';
+import { initAlerts, initMailCard } from './js/mail-view.js';
+import { initKeyHelp } from './js/key-help.js';
 import { initSendPhone } from './js/send-phone-ui.js';
 import { initPanelSessions } from './js/panel-sessions.js';
 import { initPanelSummary, summarizePage, takeDrop } from './js/panel-summary.js';
@@ -58,13 +59,15 @@ async function unlock() {
 async function init() {
   if (isFloat && !(await unlock())) return;
   document.querySelector('#panel-close').addEventListener('click', closePanel);
+  initAlerts(document.querySelector('#panel-close')); // [알림] 알림함
+  initKeyHelp({ mini: true }); // ? 단축키 안내
   initHud();
   initVoiceStatus();
   initResponse();
   initSearch({ aiOnly: true });
   initSchedule({ hidePast: true });
   initVaultFeed({ recent: 3 });
-  initSendPhone(document.querySelector('section.vault'), { link: true }); // PC→폰 보내기, [🔗 폰으로]는 지금 탭 링크
+  initSendPhone(document.querySelector('section.vault'), { link: true }); // PC→폰 보내기, [링크 폰으로]는 지금 탭 링크
   initPanelSessions();
   initPanelSummary(isFloat ? (await chrome.tabs.getCurrent()).id : null);
   if (isFloat) return connect('float');

@@ -83,7 +83,9 @@ async function prepare({ hosts, url }) {
   if (blocked) return { show: false };
   const reason = await aiBanReason(url); // 있으면 AI를 쓰지 않는 [메모] 버튼만 띄운다
   const css = await (await fetch(chrome.runtime.getURL('content/popup.css'))).text();
-  return { show: true, css, reason, quick: (await get('settings')).quickTranslate }; // quick: 영어 드래그 바로 번역
+  const { quickTranslate, quickOffSites } = await get('settings');
+  const quickOff = hosts.some((host) => quickOffSites.some((b) => host === b || host.endsWith(`.${b}`)));
+  return { show: true, css, reason, quick: quickTranslate && !quickOff }; // quick: 영어 드래그 바로 번역(설정·끈 사이트)
 }
 
 // 설치하거나 새로고침하기 전에 열려 있던 탭에도 V 버튼을 넣는다. 크롬은 새로 여는 페이지에만 넣어 준다.
@@ -258,11 +260,16 @@ const HANDLERS = {
   saveWord: async ({ word, url }) => void (await saveWord(word, url)),
   saveMemo: async ({ text, url }) => void (await saveMemo({ text, url })), // AI를 쓰지 않으므로 차단 규칙을 거치지 않는다 (F29)
   sendSummary: (message) => sendToPhone(docText(resultDoc(message))),
+  // 버튼 줄의 [폰으로]: 고른 글을 제목·출처와 함께 (AI를 쓰지 않음)
+  sendText: ({ text, title, url }) => sendToPhone(docText({ title: typeof title === 'string' ? title : '', body: String(text ?? '').slice(0, 20000), source: typeof url === 'string' ? url : '' })),
   rememberSummary: (message) => rememberResult(docText(resultDoc(message))), // V 팝업 결과를 send 스킬 "방금 거 보내줘"용으로
   // 콘텐츠 스크립트는 저장소를 읽지 못하므로 목소리 이름만 알려 준다.
   getVoiceName: async () => (await get('settings')).voiceName,
   getAskSend: async () => (await get('settings')).telegram.askSend, // 요약 팝업의 "폰으로 보낼까요?" 설정
+  // 요약 팝업의 [다시 묻지 않기]. 끄기만 한다(다시 켜기는 설정 화면에서)
+  neverAskSend: async () => void (await update('settings', (s) => ({ ...s, telegram: { ...s.telegram, askSend: false } }))),
   openOptions: () => chrome.runtime.openOptionsPage(),
+  openFeatures: () => chrome.tabs.create({ url: chrome.runtime.getURL('FEATURES.md') }), // 새로 생긴 것 카드의 [자세히]
   // 설정 화면이 /start를 기다리는 동안 바로 확인한다.
   checkPhone: async (message, sender) => {
     if (isOwnPage(sender)) await checkPhone();

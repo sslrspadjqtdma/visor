@@ -214,7 +214,7 @@ async function showResult(page, data, { silent = false } = {}) {
   if (id !== turn) return; // 기다리는 동안 닫혔다
   if (!voice) return setHint('한국어 음성이 없어 읽지 못해요. Windows 설정에서 한국어 음성을 추가하세요.');
   play.hidden = stop.hidden = false;
-  if (!silent) read();
+  if (!silent && mode !== 'translate') read(); // 요약·유튜브 요약만 바로 읽는다. 번역은 [▶ 읽기]로만
 }
 
 const LOADING = { summarize: '요약하는 중…', translate: '번역하는 중…', word: '단어 뜻을 찾는 중…' };

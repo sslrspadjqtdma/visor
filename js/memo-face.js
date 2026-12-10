@@ -75,7 +75,7 @@ function row(doc) {
   const pin = el('button', {
     type: 'button',
     className: 'icon-button pin',
-    textContent: '📌',
+    textContent: '고정',
     title: pinned ? '고정 풀기' : '맨 위에 고정',
     'aria-label': '고정',
     'aria-pressed': String(pinned),

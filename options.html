@@ -12,8 +12,15 @@
     <main class="options">
       <h1>VISOR 설정</h1>
       <p class="hint">바꾼 내용은 자동으로 저장됩니다.</p>
+      <nav class="option-tabs" role="tablist" aria-label="설정 분류">
+        <button type="button" role="tab" data-tab="basic">기본</button>
+        <button type="button" role="tab" data-tab="ai">AI</button>
+        <button type="button" role="tab" data-tab="phone">폰 연동</button>
+        <button type="button" role="tab" data-tab="alert">알림</button>
+        <button type="button" role="tab" data-tab="advanced">고급</button>
+      </nav>
 
-      <section class="panel">
+      <section class="panel" data-tab="ai">
         <h2>Gemini API 키</h2>
         <p class="hint">
           <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>에서
@@ -30,7 +37,7 @@
         </p>
       </section>
 
-      <section class="panel">
+      <section class="panel" data-tab="ai">
         <h2>AI 호출 한도</h2>
         <p class="hint">
           <a href="https://aistudio.google.com/rate-limit" target="_blank" rel="noopener">AI Studio의 한도 화면</a>에서
@@ -43,7 +50,7 @@
         <p class="hint">이보다 긴 영상은 요약하기 전에 물어봅니다. Gemini 무료 등급은 하루에 볼 수 있는 유튜브 영상 길이에 한도(약 8시간)가 있습니다.</p>
       </section>
 
-      <section class="panel">
+      <section class="panel" data-tab="basic">
         <h2>날씨</h2>
         <p class="hint">
           <a href="https://home.openweathermap.org/api_keys" target="_blank" rel="noopener">OpenWeatherMap</a>에서
@@ -59,7 +66,7 @@
         <p class="hint">찾지 못하면 영어 이름으로 적어 보세요. 예: Busan, Tokyo</p>
       </section>
 
-      <section class="panel">
+      <section class="panel" data-tab="ai">
         <h2>RSS 구독</h2>
         <p class="hint">"구독 채널 새 영상", "블로그 새 글"처럼 물으면 여기에 등록한 곳의 새 소식을 알려 줍니다.</p>
         <p><strong>출처의 RSS 이용 조건을 먼저 확인하세요.</strong></p>
@@ -91,7 +98,7 @@
         </p>
       </section>
 
-      <section class="panel">
+      <section class="panel" data-tab="advanced">
         <h2>키 동기화</h2>
         <label><input id="sync-keys" type="checkbox" /> 키를 다른 PC와 동기화</label>
         <p class="hint">
@@ -101,13 +108,13 @@
         </p>
       </section>
 
-      <section class="panel">
+      <section class="panel" data-tab="basic">
         <h2>호칭</h2>
         <p class="hint">VISOR가 나를 부르는 이름입니다.</p>
         <input id="call-name" maxlength="20" aria-label="호칭" />
       </section>
 
-      <section class="panel">
+      <section class="panel" data-tab="basic">
         <h2>목소리</h2>
         <p class="hint">
           요약을 읽어 줄 목소리입니다. Google 목소리는 읽을 글을 Google 서버로, 'Online' 목소리는 Microsoft 서버로 보내며 인터넷이 필요합니다. 이름에 'Online'·'Natural'이 들어간 목소리가 있으면 맨 위에 보여 줍니다.
@@ -118,14 +125,14 @@
         </div>
         <label>속도 <input class="grow" type="range" min="0.7" max="1.5" step="0.05" data-speech="speechRate" /><output></output></label>
         <label>높낮이 <input class="grow" type="range" min="0.5" max="1.5" step="0.05" data-speech="speechPitch" /><output></output></label>
-        <label><input id="auto-read" type="checkbox" /> 자동 읽기: AI 명령 결과를 바로 읽습니다. 클릭으로 실행한 결과는 다 읽고 5초 뒤 닫습니다</label>
+        <label><input id="auto-read" type="checkbox" /> 자동 읽기: ask·wiki 답변, 아침 브리핑·오늘 계획·하루 마감 같은 AI 명령 결과를 바로 읽습니다. 클릭으로 실행한 결과는 다 읽고 5초 뒤 닫습니다. 요약(V 요약·링크 드롭·SUMMARY 칸)과 유튜브 요약은 이 설정과 상관없이 바로 읽고, 번역·단어 뜻·영어 바로 번역 카드·스캔·가격 비교·복사·넓히기·폰 보내기 결과는 [읽기]·[▶ 발음]을 눌렀을 때만 읽습니다</label>
         <p id="voice-status" class="error-text" role="status" hidden></p>
         <p class="hint">발음 사전: 한 줄에 하나씩 '말=발음'으로 적습니다. 대소문자를 구별합니다. AI·TTS·PDF 같은 흔한 약자는 이미 들어 있고, 여기에 적으면 그 발음을 먼저 씁니다.</p>
         <textarea id="speech-words" rows="3" placeholder="OKR=오케이알" spellcheck="false" aria-label="발음 사전"></textarea>
         <p id="speech-words-error" class="error-text" role="alert" hidden></p>
       </section>
 
-      <section class="panel">
+      <section class="panel" data-tab="phone">
         <h2>휴대폰 연동 (텔레그램)</h2>
         <p class="hint">폰에서 텔레그램 봇에게 명령을 보내면 VISOR가 실행하고 답장합니다. 요약과 Vault 문서를 폰으로 보낼 수도 있습니다. 이 컴퓨터의 크롬이 켜져 있을 때만 동작합니다.</p>
         <ol class="hint">
@@ -147,7 +154,7 @@
         <label><input id="telegram-alerts" type="checkbox" /> 일정 알림과 리마인더를 폰으로도 보냅니다</label>
         <label><input id="telegram-brief" type="checkbox" /> 아침 브리핑 시각에 브리핑을 폰으로 보냅니다 (AI 호출 1회)</label>
         <label><input id="telegram-weekly" type="checkbox" /> 일요일 주간 리포트를 폰으로 보냅니다</label>
-        <label><input id="telegram-ask-send" type="checkbox" /> 결과를 폰으로 보낼지 묻기: 요약·번역·스캔·가격 비교·답변 카드 아래에 "폰으로 보낼까요?"를 띄웁니다. 끄면 작은 [폰으로] 버튼만 둡니다</label>
+        <label><input id="telegram-ask-send" type="checkbox" /> 결과를 폰으로 보낼지 묻기: 요약·번역·스캔·가격 비교·답변 카드 아래에 "폰으로 보낼까요?"를 띄웁니다. 끄면 작은 [폰으로] 버튼만 둡니다(카드의 [다시 묻지 않기]도 이 설정을 끕니다)</label>
         <label><input id="telegram-workers" type="checkbox" /> Workers 연동 (3차): 봇 메시지 받기·폰 일정 알림·폰 아침 브리핑을 Workers가 맡습니다</label>
         <p class="hint">Workers에 텔레그램 웹훅(setWebhook)을 등록한 뒤에 켜세요. 켜면 이 컴퓨터는 봇 메시지를 읽지 않고, 일정 알림과 아침 브리핑을 폰으로 보내지 않습니다(PC의 HUD 알림·음성은 그대로). 리마인더·주간 리포트·[폰으로 보내기]는 지금처럼 이 컴퓨터가 보냅니다.</p>
         <p class="hint">키 동기화를 켜지 않으면 토큰은 이 컴퓨터의 크롬에만 저장됩니다. 주고받은 글은 텔레그램 서버를 거칩니다.</p>
@@ -167,7 +174,7 @@
         <p class="hint">폰에서 "노트북에 유튜브 띄워놔"처럼 PC를 고를 때 씁니다. 이름이 없으면 마지막으로 동기화한 PC로 보냅니다. 즐겨찾기·신뢰한 사이트·쇼핑몰 검색은 바로 열고, 그 밖의 주소는 HUD 카드로 묻습니다.</p>
       </section>
 
-      <section class="panel">
+      <section class="panel" data-tab="alert">
         <h2>Gmail 새 메일 알림</h2>
         <p class="hint">
           열려 있는 Gmail 탭에 새 메일이 오면 보고 있는 화면에 VISOR 카드로 알립니다. Gmail 탭을 열어 두어야 하며, 고정 탭으로 두면 좋습니다.
@@ -182,7 +189,7 @@
         </p>
       </section>
 
-      <section class="panel">
+      <section class="panel" data-tab="alert">
         <h2>일정 알림</h2>
         <label><input type="checkbox" data-schedule="enabled" /> 시간이 있는 일정을 알립니다</label>
         <label>
@@ -198,13 +205,13 @@
         <p class="hint">정시에는 늘 알립니다. 위 Gmail 새 메일 알림의 방해 금지 시간에는 알리지 않습니다. 폰으로도 받으려면 휴대폰 연동에서 켜 주세요. 크롬이 꺼져 있어 놓친 일정은 다음에 켤 때 카드 한 장으로 보여 줍니다.</p>
       </section>
 
-      <section class="panel">
+      <section class="panel" data-tab="alert">
         <h2>다운로드 알림</h2>
         <label><input id="download-alert" type="checkbox" /> 다운로드가 끝나거나 실패하면 알립니다</label>
         <p class="hint">위 Gmail 새 메일 알림의 방해 금지 시간에는 알리지 않습니다. VISOR에서 내보낸 파일은 알리지 않습니다.</p>
       </section>
 
-      <section class="panel">
+      <section class="panel" data-tab="alert">
         <h2>하루 리듬</h2>
         <label><span class="grow">아침 브리핑</span><input type="time" data-rhythm="brief" required /></label>
         <label><span class="grow">오늘 계획</span><input type="time" data-rhythm="plan" required /></label>
@@ -213,7 +220,7 @@
         <p class="hint">주간 리포트는 일요일 이 시각에 자동으로 만들어 Vault에 저장합니다 (AI 호출 1회). 크롬이 켜져 있어야 합니다.</p>
       </section>
 
-      <section class="panel">
+      <section class="panel" data-tab="basic">
         <h2>떠 있는 창</h2>
         <p class="hint">
           다른 사이트에서도 툴바의 VISOR 아이콘이나 단축키로 VISOR 창을 열고 닫습니다. 창을 넣을 수 없는 페이지(크롬 화면·웹스토어·PDF)에서는 사이드 패널로 열립니다.
@@ -225,7 +232,7 @@
         </div>
       </section>
 
-      <section class="panel">
+      <section class="panel" data-tab="basic">
         <h2>홀로그램 효과</h2>
         <label><input type="radio" name="holo" value="off" /> 끔</label>
         <label><input type="radio" name="holo" value="weak" /> 약하게</label>
@@ -233,7 +240,7 @@
         <p class="hint">Windows에서 애니메이션 효과를 꺼 두면 세기와 상관없이 움직이지 않습니다.</p>
       </section>
 
-      <section class="panel">
+      <section class="panel" data-tab="basic">
         <h2>부팅 연출</h2>
         <label>
           <span class="grow">부팅 연출</span>
@@ -265,13 +272,13 @@
         <p class="hint">다음 새 탭부터 바뀝니다. '다시 전체 연출까지'는 '처음만 전체'에서 쓰고, 크롬을 다시 켜면 전체 연출부터 시작합니다('하루 한 번'은 제외). 홀로그램 효과가 '끔'이면 연출이 없습니다.</p>
       </section>
 
-      <section class="panel">
+      <section class="panel" data-tab="basic">
         <h2>사이트 여는 위치</h2>
         <label><input type="radio" name="openIn" value="current" /> 지금 탭</label>
         <label><input type="radio" name="openIn" value="new" /> 새 탭</label>
       </section>
 
-      <section class="panel">
+      <section class="panel" data-tab="ai">
         <h2>가격 비교 쇼핑몰</h2>
         <p class="hint">가격 비교 카드에 이 순서로 나옵니다. 주소의 {q} 자리에 검색어가 들어갑니다. 눌렀을 때 검색 결과가 안 나오면 쇼핑몰에서 직접 검색한 주소를 붙여 넣고 검색어를 {q}로 바꾸세요.</p>
         <p class="hint">카드에는 상품의 카테고리를 다루는 쇼핑몰만 먼저 나옵니다. 그 분야를 다룬다는 뜻이지, 그 상품이 있다는 뜻은 아닙니다.</p>
@@ -286,7 +293,7 @@
         <p class="hint">VISOR는 쇼핑몰을 스스로 열거나 읽지 않습니다. 버튼을 누를 때만 열고, 가격은 지금 보는 페이지에서만 읽습니다.</p>
       </section>
 
-      <section class="panel">
+      <section class="panel" data-tab="ai">
         <h2>V 버튼을 끄는 사이트</h2>
         <p class="hint">은행이나 메일처럼 요약 버튼을 띄우지 않을 사이트를 한 줄에 하나씩 적으세요.</p>
         <textarea id="blocked" rows="4" placeholder="mail.google.com" spellcheck="false" aria-label="V 버튼을 끄는 사이트"></textarea>
@@ -294,15 +301,18 @@
         <label><input id="quick-translate" type="checkbox" /> 영어 드래그 시 바로 번역: 영어 단어(30자 이하)는 뜻·품사·발음, 문장(500자 이하)은 번역과 핵심 단어를 0.4초 뒤 카드로 보여 줍니다(AI 1회, 같은 글은 다시 부르지 않음)</label>
         <label><input id="clip-paste" type="checkbox" /> 복사 기록: VISOR [복사]·결과 카드 복사를 최근 5개까지 기억해, 10분 안에 입력칸을 고르면 [붙여넣기] 칩을, 입력칸에서 Alt+Shift+V를 누르면 목록을 띄웁니다(비밀번호 칸 제외, 백업하지 않음)</label>
         <div class="form-row"><button id="clip-clear" type="button">복사 기록 지우기</button></div>
+        <p class="hint">바로 번역을 끈 사이트: 번역 카드의 [이 사이트에서 끄기]로 들어갑니다. 줄을 지우면 다시 켜집니다.</p>
+        <textarea id="quick-off" rows="3" placeholder="example.com" spellcheck="false" aria-label="바로 번역을 끈 사이트"></textarea>
+        <p id="quick-off-error" class="error-text" role="alert" hidden></p>
       </section>
 
-      <section class="panel">
+      <section class="panel" data-tab="advanced">
         <h2>한 번 확인한 사이트</h2>
         <p class="hint">AI 명령으로 열 때 다시 묻지 않는 사이트입니다. 지우면 다음에 다시 묻습니다.</p>
         <ul id="trusted"></ul>
       </section>
 
-      <section class="panel">
+      <section class="panel" data-tab="advanced">
         <h2>백업·복원</h2>
         <p class="hint">일정·즐겨찾기·Vault·단어장·탭 세션·가격 기록·설정을 파일 하나로 내려받고 되돌립니다. API 키와 텔레그램 연결은 백업하지 않습니다. 탭 세션은 북마크에 있어, 복원하면 없는 것만 더합니다.</p>
         <div class="form-row">
@@ -313,7 +323,7 @@
         <p id="backup-status" role="status" hidden></p>
       </section>
 
-      <section class="panel">
+      <section class="panel" data-tab="basic">
         <h2>첫 실행 안내</h2>
         <p class="hint">호칭, Gemini API 키, 즐겨찾기를 차례로 정하는 안내를 새 탭에서 다시 봅니다.</p>
         <div class="form-row"><button id="show-guide" type="button">안내 다시 보기</button></div>
