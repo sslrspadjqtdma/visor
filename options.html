@@ -301,6 +301,9 @@
         <label><input id="quick-translate" type="checkbox" /> 영어 드래그 시 바로 번역: 영어 단어(30자 이하)는 뜻·품사·발음, 문장(500자 이하)은 번역과 핵심 단어를 0.4초 뒤 카드로 보여 줍니다(AI 1회, 같은 글은 다시 부르지 않음)</label>
         <label><input id="clip-paste" type="checkbox" /> 복사 기록: VISOR [복사]·결과 카드 복사를 최근 5개까지 기억해, 10분 안에 입력칸을 고르면 [붙여넣기] 칩을, 입력칸에서 Alt+Shift+V를 누르면 목록을 띄웁니다(비밀번호 칸 제외, 백업하지 않음)</label>
         <div class="form-row"><button id="clip-clear" type="button">복사 기록 지우기</button></div>
+        <p class="hint">바로 번역을 끈 사이트: 번역 카드의 [이 사이트에서 끄기]로 들어갑니다. 줄을 지우면 다시 켜집니다.</p>
+        <textarea id="quick-off" rows="3" placeholder="example.com" spellcheck="false" aria-label="바로 번역을 끈 사이트"></textarea>
+        <p id="quick-off-error" class="error-text" role="alert" hidden></p>
       </section>
 
       <section class="panel" data-tab="advanced">

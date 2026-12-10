@@ -455,6 +455,17 @@ blocked.addEventListener('change', () => {
   save({ blockedSites: hosts });
 });
 
+// ── 바로 번역을 끈 사이트 ──
+$('#quick-off').addEventListener('change', (e) => {
+  const lines = e.target.value.split('\n').map((l) => l.trim()).filter(Boolean);
+  const bad = lines.filter((l) => !toHost(l));
+  $('#quick-off-error').textContent = `주소로 읽을 수 없어 저장하지 않았어요: ${bad.join(', ')}`;
+  $('#quick-off-error').hidden = !bad.length;
+  const hosts = [...new Set(lines.map(toHost).filter(Boolean).map((h) => h.replace(/^www\./, '')))];
+  if (!bad.length) e.target.value = hosts.join('\n');
+  save({ quickOffSites: hosts });
+});
+
 // ── 한 번 확인한 사이트 ──
 function trustedRow(host) {
   const remove = el('button', {
@@ -550,6 +561,7 @@ function fillForm(s) {
   }
   $(`[name=openIn][value=${s.openIn}]`).checked = true;
   blocked.value = s.blockedSites.join('\n');
+  $('#quick-off').value = s.quickOffSites.join('\n');
   renderFeeds(s.feeds);
   renderTrusted(s.trustedSites);
 }

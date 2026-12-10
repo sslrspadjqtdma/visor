@@ -45,6 +45,7 @@ const DEFAULTS = {
     openIn: 'current', // 'current' | 'new'
     blockedSites: [], // V 버튼을 끄는 사이트(호스트 이름)
     clipPaste: true, // 복사 기록·붙여넣기 칩·Alt+Shift+V 목록
+    quickOffSites: [], // 바로 번역을 끈 사이트(호스트 이름). 카드의 [이 사이트에서 끄기]로 넣고 설정에서 지운다
     quickTranslate: true, // 영어를 드래그하면 0.4초 뒤 바로 번역 카드(단어 뜻·문장 번역)
     shops: null, // 가격 비교 쇼핑몰(F30) [{ id, name, url, on, tags }]. null이면 기본 목록(shops.js)
     words: [], // 단어장 [{ word, meaning, pos, source, saved }]

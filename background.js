@@ -83,7 +83,9 @@ async function prepare({ hosts, url }) {
   if (blocked) return { show: false };
   const reason = await aiBanReason(url); // 있으면 AI를 쓰지 않는 [메모] 버튼만 띄운다
   const css = await (await fetch(chrome.runtime.getURL('content/popup.css'))).text();
-  return { show: true, css, reason, quick: (await get('settings')).quickTranslate }; // quick: 영어 드래그 바로 번역
+  const { quickTranslate, quickOffSites } = await get('settings');
+  const quickOff = hosts.some((host) => quickOffSites.some((b) => host === b || host.endsWith(`.${b}`)));
+  return { show: true, css, reason, quick: quickTranslate && !quickOff }; // quick: 영어 드래그 바로 번역(설정·끈 사이트)
 }
 
 // 설치하거나 새로고침하기 전에 열려 있던 탭에도 V 버튼을 넣는다. 크롬은 새로 여는 페이지에만 넣어 준다.
