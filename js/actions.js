@@ -28,6 +28,7 @@ import { docView, listView, showVault } from './vault-view.js';
 import { phoneButton } from './phone-button.js';
 import { sendPageLink } from './send-phone.js';
 import { shopLinks } from './phone-button.js';
+import { lastResult, sendToPhone } from './telegram.js';
 import { hideResponse, showResponse } from './response.js';
 import { el, normalizeUrl } from './utils.js';
 
@@ -129,14 +130,46 @@ async function tab(text, signal, args) {
 }
 
 // send 스킬: 지금 보는 탭의 링크를 폰으로("이 페이지 폰으로 보내줘"). AI는 라우터 1번뿐.
+// 대상이 없으면("보내기", "방금 거 보내줘") 10분 안의 마지막 결과 카드를 바로 보내고, 없으면 지금 페이지 링크를 보낼지 묻는다.
 async function send(text, signal, args) {
-  if (args?.what && args.what !== 'link') return { message: '지금은 페이지 링크만 보낼 수 있어요. 파일은 [📤 폰으로]를 써 주세요.' };
-  const tab = await viewedTab();
-  if (!tab) return { message: '이 페이지는 폰으로 보낼 수 없어요. chrome://·file:// 같은 주소는 폰에서 열 수 없어요.', error: true };
+  if (args?.what !== 'link') {
+    const last = await lastResult();
+    if (last) {
+      await sendToPhone(last);
+      return { message: `방금 결과를 폰으로 보냈어요.\n${last.split('\n')[0]}` };
+    }
+    return askLink(await viewedTab());
+  }
+  return sendLink(await viewedTab());
+}
+
+const NO_LINK = '이 페이지는 폰으로 보낼 수 없어요. chrome://·file:// 같은 주소는 폰에서 열 수 없어요.';
+
+async function sendLink(tab) {
+  if (!tab) return { message: NO_LINK, error: true };
   let shown = null;
   await sendPageLink({ title: tab.title ?? '', url: tab.url }, (card) => (shown = card));
   if (shown?.failed) return { message: shown.lines.join('\n'), error: true };
   return { message: ['폰으로 보냈어요.', tab.title, tab.url].filter(Boolean).join('\n') };
+}
+
+// 보낼 결과가 없을 때: "지금 페이지 링크를 보낼까요?" [보내기][닫기]
+function askLink(tab) {
+  if (!tab) return { message: `10분 안에 본 결과가 없어요. ${NO_LINK}`, error: true };
+  const go = el('button', { type: 'button', textContent: '보내기' });
+  const box = el(
+    'div',
+    {},
+    el('div', { textContent: '보낼 결과가 없어요. 지금 페이지 링크를 보낼까요?' }),
+    el('div', { className: 'hint', textContent: tab.title || tab.url }),
+    el('div', { className: 'ask-phone' }, go, el('button', { type: 'button', textContent: '닫기', onclick: hideResponse })),
+  );
+  go.addEventListener('click', async () => {
+    go.disabled = true;
+    const { message, error } = await sendLink(tab);
+    showResponse(message, { error });
+  });
+  return { message: box, keepOpen: true };
 }
 
 // F35: 다른 탭은 조용하고 지금 탭만 소리 나면 [음소거] 버튼으로 지금 탭을 끌지 묻는다.

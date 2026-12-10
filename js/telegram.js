@@ -213,3 +213,18 @@ export function check({ runCommand, morningBrief }) {
     await sendMorningBrief(morningBrief);
   });
 }
+
+// ── 방금 결과 (send 스킬 "방금 거 보내줘") ──
+// 결과 카드에 "폰으로 보낼까요?"가 뜰 때 보낼 글을 기억한다. 크롬을 끄면 지워지고 백업하지 않는다.
+const LAST_RESULT = 'lastPhoneResult';
+const LAST_RESULT_MS = 10 * 60 * 1000; // 10분 지난 결과는 보내지 않는다
+
+export async function rememberResult(text) {
+  if (typeof text !== 'string' || !text.trim()) return;
+  await chrome.storage.session.set({ [LAST_RESULT]: { text, at: Date.now() } });
+}
+
+export async function lastResult() {
+  const saved = (await chrome.storage.session.get(LAST_RESULT))[LAST_RESULT];
+  return saved && Date.now() - saved.at < LAST_RESULT_MS ? saved.text : '';
+}

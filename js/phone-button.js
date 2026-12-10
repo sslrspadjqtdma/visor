@@ -1,5 +1,5 @@
 // F20 [폰으로 보내기] 버튼. 새 탭의 Vault 문서와 하루 리듬 결과에 붙인다. (요약 팝업은 content/popup.js)
-import { sendToPhone } from './telegram.js';
+import { rememberResult, sendToPhone } from './telegram.js';
 import { el } from './utils.js';
 import { get } from './storage.js';
 import { getShops, shopUrl } from './shops.js';
@@ -29,6 +29,10 @@ export function phoneButton(text) {
 // text는 보낼 글이나 글을 돌려주는 함수(4096자가 넘으면 sendToPhone이 나눠 보낸다). 읽기(TTS)는 이 줄을 읽지 않는다.
 export function askPhone(text) {
   const row = el('div', { className: 'ask-phone', hidden: true });
+  // send 스킬의 "방금 거 보내줘"가 보낼 마지막 결과
+  Promise.resolve(typeof text === 'function' ? text() : text)
+    .then(rememberResult)
+    .catch((e) => console.warn('마지막 결과 기억:', e.message));
   const status = el('span', { className: 'hint' });
   const go = el('button', { type: 'button', textContent: '보내기' });
   const ask = [el('span', { textContent: '폰으로 보낼까요?' }), go, el('button', { type: 'button', textContent: '닫기', onclick: () => row.remove() })];

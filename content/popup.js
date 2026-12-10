@@ -227,6 +227,7 @@ globalThis.VisorPopup = (() => {
     };
 
     const doc = { ...data, mode, title: title || hostname, url };
+    send('rememberSummary', doc); // send 스킬 "방금 거 보내줘"가 보낼 마지막 결과
     const save = action('Vault에 저장', async (b) => {
       b.disabled = true;
       const res = await send('saveSummary', doc);
