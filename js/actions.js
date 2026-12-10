@@ -27,6 +27,7 @@ import { isTrusted, trust, openSite, searchWeb } from './sites.js';
 import { docView, listView, showVault } from './vault-view.js';
 import { phoneButton } from './phone-button.js';
 import { sendPageLink } from './send-phone.js';
+import { shopLinks } from './phone-button.js';
 import { hideResponse, showResponse } from './response.js';
 import { el, normalizeUrl } from './utils.js';
 
@@ -224,7 +225,7 @@ async function scan(text, signal, args, again = null) {
     signal.throwIfAborted();
     await showCardHere(card);
     view.append(el('div', { className: 'answer-source hint', textContent: '가격 비교 카드를 띄웠어요.' }));
-    return { ...result, action: { actionLabel: '카드 다시 보기', onClick: () => showCardHere(card) } };
+    return { ...result, links: () => shopLinks(card), action: { actionLabel: '카드 다시 보기', onClick: () => showCardHere(card) } };
   }
   if (found.unknown || !shown) return result;
   const page = await scanWiki(found.name, found.nameEn, signal);
@@ -232,7 +233,7 @@ async function scan(text, signal, args, again = null) {
   const summary = page ? wikiSentences(page.extract) : '';
   // 출처 줄은 글이 길어 스크롤돼도 카드 아래에 붙어 있다. 읽기(TTS)는 speech의 설명만 읽는다.
   if (summary) view.append(el('div', { className: 'answer-source', textContent: `위키백과: ${summary}` }), wikiSource(page, { pinned: true }));
-  return result;
+  return summary ? { ...result, phoneBody: `${result.speech}\n\n위키백과: ${summary}` } : result;
 }
 
 const scanSource = (from) => el('div', { className: 'answer-source hint', textContent: `출처: ${from}` });
@@ -291,6 +292,7 @@ async function scanProduct({ product, tab }, signal) {
     title: `스캔: ${query}`,
     message: view,
     speech: lines.join('\n'),
+    links: () => shopLinks(card),
     action: { actionLabel: '카드 다시 보기', onClick: () => showCardHere(card) },
   };
 }
@@ -441,6 +443,8 @@ async function price(text, signal, args) {
     title: `가격 비교: ${card.heading}`,
     message: ['가격 비교 카드를 띄웠어요.', card.heading, ...card.lines].join('\n'),
     speech: '가격 비교 카드를 띄웠어요.',
+    phoneBody: [card.heading, ...card.lines].join('\n'),
+    links: () => shopLinks(card),
     action: { actionLabel: '카드 다시 보기', onClick: () => showCardHere(card) },
   };
 }

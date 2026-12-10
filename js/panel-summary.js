@@ -3,7 +3,7 @@ import { resultDoc } from './summary-doc.js';
 import { saveMemo } from './memo.js';
 import { saveDoc } from './vault.js';
 import { docText } from './telegram.js';
-import { phoneButton } from './phone-button.js';
+import { askPhone } from './phone-button.js';
 import { findVoice, isReading, onReading, startReading, stopReading } from './reader.js';
 import { saveWord } from './words.js';
 import { lensUrl } from './lens.js';
@@ -206,8 +206,9 @@ async function showResult(page, data, { silent = false } = {}) {
       ...contents(mode, data, url),
       sourceLine,
       hint,
+      askPhone(docText(doc)), // "폰으로 보낼까요?" 줄. 읽기는 speech만 읽는다
     ],
-    [play, stop, ...priceSwitch(page), saveButton(doc), memoButton(page), other, phoneButton(docText(doc)), button('닫기', close)],
+    [play, stop, ...priceSwitch(page), saveButton(doc), memoButton(page), other, button('닫기', close)],
   );
 
   const voice = await findVoice();

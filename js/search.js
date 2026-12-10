@@ -10,6 +10,8 @@ import { calcSkill } from './calc.js';
 import { viewedTab } from './sessions.js';
 import { downloadedFile } from './send-phone.js';
 import { sendPhoneButton } from './send-phone-ui.js';
+import { phoneText } from './phone-button.js';
+import { docText } from './telegram.js';
 import { el } from './utils.js';
 import { closeList, initList, openList } from './list-popup.js';
 import { listKind } from './list-kind.js';
@@ -110,6 +112,21 @@ function showLatest(skill, query, { message, doc, title, file }, options) {
   return setLatest(latest);
 }
 
+// 결과 카드 아래에 "폰으로 보낼까요?"를 묻는 스킬
+const PHONE_SKILLS = new Set(['ask', 'wiki', 'scan', 'price']);
+
+// 폰으로 보낼 글: 제목+본문+카드 안의 출처 링크+가격 비교 쇼핑몰 링크(result.links). 보낼 때 만든다.
+function phoneOf(skill, query, result) {
+  if (!PHONE_SKILLS.has(skill) || result.error) return null;
+  const { message, doc, title, speech, phoneBody, links } = result;
+  if (doc) return docText(doc);
+  return async () => {
+    const anchors = typeof message === 'string' ? [] : [...message.querySelectorAll('a[href]')].map((a) => `${a.textContent}: ${a.href}`);
+    const body = phoneBody ?? speech ?? (typeof message === 'string' ? message : message.textContent);
+    return phoneText({ title: title ?? query, body, links: [...anchors, ...((await links?.()) ?? [])] });
+  };
+}
+
 // AI 명령 실행. task(signal, onSkill)은 보여 줄 결과를 돌려주고, 스킬이 정해지면 onSkill을 부른다.
 // clicked는 글을 치지 않고 클릭으로 실행했는지. 이때만 다 읽은 카드를 저절로 닫는다.
 // 카드를 닫거나 새로 물으면 이전 요청은 취소한다.
@@ -138,7 +155,7 @@ async function runAi(task, { clicked = false, query = '' } = {}) {
     const plain = !error && typeof message === 'string' ? message : '';
     let onSaved = () => {};
     const save = saveButton(result, (savedFile) => onSaved(savedFile));
-    const options = { error, speech: speech ?? plain, speechKey: file, ...save, ...result.action };
+    const options = { error, speech: speech ?? plain, speechKey: file, phone: phoneOf(skill, query, result), ...save, ...result.action };
     if (!error) onSaved = showLatest(skill, query, result, options);
     showResponse(message, { ...options, autoRead: !error, autoClose: clicked && !result.keepOpen }); // 알림 목록은 저절로 닫지 않는다
     if (error) flashError();

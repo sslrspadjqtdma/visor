@@ -234,17 +234,32 @@ globalThis.VisorPopup = (() => {
       b.disabled = Boolean(res?.ok);
     });
 
-    const phone = action('폰으로 보내기', async (b) => {
+    // 결과 아래 한 줄 "폰으로 보낼까요?" [보내기][닫기]. 설정을 끄면 작은 [폰으로]만. 읽기는 speech만 읽는다.
+    const phone = node('div', 'actions ask-phone');
+    phone.hidden = true;
+    const go = action('보내기', async (b) => {
       b.disabled = true;
       b.textContent = '보내는 중…';
       const res = await send('sendSummary', doc);
-      b.textContent = res?.ok ? '보냄' : '폰으로 보내기';
-      b.disabled = Boolean(res?.ok);
       if (id !== job) return; // 기다리는 동안 닫혔다
-      hint.textContent = res?.ok ? '' : (res?.message ?? '보내지 못했어요. 다시 시도하세요.');
-      hint.hidden = !hint.textContent;
+      if (res?.ok) phone.replaceChildren(node('span', 'hint', '폰으로 보냈어요'));
+      else {
+        b.textContent = '다시 보내기';
+        b.disabled = false;
+        hint.textContent = res?.message ?? '보내지 못했어요. 다시 시도하세요.';
+        hint.hidden = false;
+      }
       const { left, top } = popup.getBoundingClientRect();
       place(popup, left, top); // 안내가 늘어나도 화면 안에 두기
+    });
+    send('getAskSend').then((res) => {
+      if (id !== job) return;
+      if (res?.data === false) {
+        go.textContent = '폰으로';
+        phone.classList.add('small');
+        phone.replaceChildren(go);
+      } else phone.replaceChildren(node('span', '', '폰으로 보낼까요?'), go, action('닫기', () => phone.remove()));
+      phone.hidden = false;
     });
 
     const [next, label] = mode === 'translate' ? ['summarize', '요약'] : ['translate', '번역'];
@@ -255,8 +270,8 @@ globalThis.VisorPopup = (() => {
 
     show(
       at,
-      [...contents(data, url), source, sound, hint],
-      [...first, toggle, save, ...memo, ...(other ? [other] : []), phone, action('닫기', close)],
+      [...contents(data, url), source, sound, hint, phone],
+      [...first, toggle, save, ...memo, ...(other ? [other] : []), action('닫기', close)],
     );
 
     const setting = await send('getVoiceName');

@@ -1,6 +1,7 @@
 // F21 AI 응답 영역: 검색 바 위 카드에 답변·안내·오류를 보여 준다.
 import { get } from './storage.js';
 import { findVoice, isReading, onReading, readLabel, startReading, stopReading, toSpeech } from './reader.js';
+import { askPhone } from './phone-button.js';
 
 const card = document.querySelector('#response');
 const text = document.querySelector('#response-text');
@@ -77,9 +78,10 @@ export function showResponse(
     speechKey: key = 'card', // 저장한 문서면 파일 이름. Vault 피드의 ▶와 함께 움직인다
     autoRead = false, // 설정이 켜져 있으면 바로 읽는다
     autoClose = false, // 자동으로 다 읽으면 저절로 닫는다
+    phone = null, // 폰으로 보낼 글(또는 글을 돌려주는 함수). 있으면 본문 아래에 "폰으로 보낼까요?"를 묻는다
   } = {},
 ) {
-  text.replaceChildren(message);
+  text.replaceChildren(message, ...(phone && !error && !loading ? [askPhone(phone)] : [])); // 본문 끝에 "폰으로 보낼까요?" 줄
   text.scrollTop = 0;
   card.classList.toggle('loading', loading);
   card.classList.toggle('error', error);

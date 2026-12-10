@@ -256,6 +256,7 @@ const HANDLERS = {
   sendSummary: (message) => sendToPhone(docText(resultDoc(message))),
   // 콘텐츠 스크립트는 저장소를 읽지 못하므로 목소리 이름만 알려 준다.
   getVoiceName: async () => (await get('settings')).voiceName,
+  getAskSend: async () => (await get('settings')).telegram.askSend, // 요약 팝업의 "폰으로 보낼까요?" 설정
   openOptions: () => chrome.runtime.openOptionsPage(),
   // 설정 화면이 /start를 기다리는 동안 바로 확인한다.
   checkPhone: async (message, sender) => {

@@ -394,3 +394,16 @@ button:focus-visible {
   outline: 2px solid #38bdf8;
   outline-offset: 2px;
 }
+
+/* "폰으로 보낼까요?" [보내기][닫기] 한 줄. 설정을 끄면 작은 [폰으로]만 */
+.ask-phone {
+  align-items: center;
+  margin-top: 8px;
+  font-size: 12px;
+}
+.ask-phone button {
+  padding: 2px 10px;
+}
+.ask-phone.small {
+  justify-content: flex-end;
+}
