@@ -452,6 +452,7 @@ function endDrag() {
 }
 
 async function onDrop(e) {
+  console.debug('[VISOR drop]', 'side panel drop', [...e.dataTransfer.types], { textLength: e.dataTransfer.getData('text/plain').length, defaultPrevented: e.defaultPrevented, target: e.target?.nodeName });
   if (e.defaultPrevented) return endDrag(); // SEND 칸처럼 다른 곳이 받았다
   const isLink = isImageDrag(e);
   const ok = isLink || isTextDrag(e);
@@ -478,12 +479,15 @@ export async function takeDrop({ text: dragged, links, image, isLink: linkDrag, 
   const asText = Boolean(linkDrag && !image && selection.trim());
   const isLink = linkDrag && !asText;
   const raw = asText ? selection : dragged;
-  if (isLink) return findImage(image);
-  if (busy) return;
+  // 드롭 경로 확인용 기록. path: 어느 글을 썼는지(selection·dragged), then: 다음에 하는 일
+  const log = (then, extra = {}) => console.debug('[VISOR drop]', '6 panel takeDrop', [], { draggedLength: dragged.length, selectionLength: selection.length, path: asText ? 'selection' : 'dragged', linkDrag, image: Boolean(image), busy, then, ...extra });
+  if (isLink) return log('image search (link drag without selection)'), findImage(image);
+  if (busy) return log('stop: busy');
   const text = raw.trim();
   if (videoId(text)) return summarizeVideoPage(videoId(text)); // 주소만 골라 놓았다
   const tab = text && text.length <= MAX_PRODUCT_TEXT ? await productTab() : undefined;
-  if (busy) return;
+  if (busy) return log('stop: busy');
+  log(tab ? 'price' : text.length < MIN_TEXT ? 'stop: too short' : '7 summarize', { textLength: text.length });
   if (tab) {
     const page = { text, ...(await currentPage()), mode: 'summarize', tab };
     if (!busy) showPrice(page, () => cardOf(page));

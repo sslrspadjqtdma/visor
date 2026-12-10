@@ -103,7 +103,16 @@ export const FLOAT_HANDLERS = {
   // 창에 놓은 글·링크·이미지를 창 안의 화면에 넘긴다.
   floatDrop({ text, links, image, isLink, selection }, { tab }) {
     const string = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
-    floatIn(tab)?.postMessage({ drop: { text: string(text, MAX_TEXT), links: string(links, MAX_TEXT), image: string(image, MAX_TEXT), isLink: isLink === true, selection: string(selection, MAX_TEXT) } });
+    const port = floatIn(tab);
+    // 드롭 경로 확인용: 서비스 워커 콘솔에 남기고, 페이지 콘솔에도 답으로 돌려준다
+    console.debug('[VISOR drop]', 'SW floatDrop', { tabId: tab?.id, textLength: string(text, MAX_TEXT).length, selectionLength: string(selection, MAX_TEXT).length, isLink, hasFrame: Boolean(port) });
+    if (!port) return { forwarded: false, reason: 'no float port for tab' };
+    try {
+      port.postMessage({ drop: { text: string(text, MAX_TEXT), links: string(links, MAX_TEXT), image: string(image, MAX_TEXT), isLink: isLink === true, selection: string(selection, MAX_TEXT) } });
+      return { forwarded: true };
+    } catch (err) {
+      return { forwarded: false, reason: String(err) };
+    }
   },
 };
 
