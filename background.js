@@ -258,6 +258,8 @@ const HANDLERS = {
   saveWord: async ({ word, url }) => void (await saveWord(word, url)),
   saveMemo: async ({ text, url }) => void (await saveMemo({ text, url })), // AI를 쓰지 않으므로 차단 규칙을 거치지 않는다 (F29)
   sendSummary: (message) => sendToPhone(docText(resultDoc(message))),
+  // 버튼 줄의 [폰으로]: 고른 글을 제목·출처와 함께 (AI를 쓰지 않음)
+  sendText: ({ text, title, url }) => sendToPhone(docText({ title: typeof title === 'string' ? title : '', body: String(text ?? '').slice(0, 20000), source: typeof url === 'string' ? url : '' })),
   rememberSummary: (message) => rememberResult(docText(resultDoc(message))), // V 팝업 결과를 send 스킬 "방금 거 보내줘"용으로
   // 콘텐츠 스크립트는 저장소를 읽지 못하므로 목소리 이름만 알려 준다.
   getVoiceName: async () => (await get('settings')).voiceName,

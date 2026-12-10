@@ -1,5 +1,6 @@
 // F15 ① 글 선택 → V 버튼 → 요약 팝업. F23: 옆의 [번역] 버튼, 단어만 고르면 단어 뜻. F29: [메모] 버튼. F30: 상품 페이지면 [가격 비교] 버튼. 팝업·TTS·저장은 popup.js가 맡는다.
-// 선택 도구: 글을 1자 이상 고르면 [문장][문단][전체](content/select-tools.js로 선택을 넓힘)와 [복사]도 띄운다. V·[번역]은 50자 규칙과 AI 금지 사이트를 따른다.
+// 버튼 줄: 기본은 [V][복사][⋯]. [⋯]를 누르면 같은 줄에 [넓히기][번역][메모][폰으로](상품 페이지면 [가격 비교])를 펼친다.
+// [넓히기]는 누를 때마다 문장 → 문단 → 전체(content/select-tools.js), 한 번 더 누르면 처음 선택으로. 글을 1자 이상 고르면 띄우고, V·[번역]은 50자 규칙과 AI 금지 사이트를 따른다.
 {
   const MIN_TEXT = 50;
   const MIN_PRODUCT_TEXT = 5; // 상품 페이지 (F30)
@@ -14,14 +15,24 @@
   const quick = globalThis.VisorQuick; // content/quick-translate.js 영어 드래그 바로 번역
   const guard = globalThis.VisorGuard;
 
-  let bar = null; // V·[번역]·[메모] 버튼
+  let bar = null; // 버튼 줄 [V][복사][⋯]
   let vButton = null;
   let translateButton = null;
   let memoButton = null;
   let priceButton = null;
   let selected = ''; // V 버튼을 누르면 요약할 글
   let wide = null; // [전체]로 넓힌 선택 { raw: 페이지 선택 글, text: 메뉴·광고를 뺀 글 }
-  let toolButtons = [];
+  let widenButton = null;
+  let phoneButton = null;
+  let moreButton = null;
+  let moreItems = []; // [⋯]를 눌러야 보이는 버튼
+  let moreOpen = false;
+  let canMore = new Map(); // 버튼 → 지금 글에 쓸 수 있는지
+  const WIDEN = ['sentence', 'paragraph', 'whole'];
+  const WIDEN_LABELS = ['문장', '문단', '전체'];
+  let widenStep = 0; // 다음에 넓힐 단계. 3이면 다시 누를 때 처음 선택으로
+  let original = null; // 넓히기 전의 선택 Range
+  let widenedText = ''; // 넓히기로 바꾼 선택 글. 사용자가 선택을 바꾸면 넓히기를 처음부터
   let shadow = null; // 버튼 줄과 바로 번역 카드를 넣는 Shadow DOM
 
   function mount(css) {
@@ -40,19 +51,23 @@
     priceButton.className = 'translate';
     bar = document.createElement('div');
     bar.className = 'bar';
-    toolButtons = [
-      tool('문장', '선택이 걸친 문장 전체까지 넓히기', () => widen('sentence')),
-      tool('문단', '선택이 걸친 문단 전체까지 넓히기', () => widen('paragraph')),
-      tool('전체', '본문 전체 고르기 (메뉴·광고 제외)', () => widen('whole')),
-    ];
     const copy = tool('복사', '고른 글 복사', () => copyText(copy));
-    toolButtons.push(copy);
-    bar.append(vButton, translateButton, memoButton, priceButton, ...toolButtons);
+    widenButton = tool('넓히기', '', () => widenNext());
+    phoneButton = tool('폰으로', '고른 글을 폰(텔레그램)으로 보내기', () => sendToPhone(phoneButton));
+    moreButton = tool('⋯', '더 보기: 넓히기·번역·메모·폰으로', () => {
+      setMore(!moreOpen);
+      const { left, top } = bar.getBoundingClientRect();
+      ui.place(bar, left, top); // 펼쳐 길어진 줄이 화면 밖으로 나가지 않게
+    });
+    // [⋯]를 누르면 같은 줄에 펼친다. 아래로 펼치면 영어 바로 번역 카드와 겹친다.
+    moreItems = [widenButton, translateButton, memoButton, phoneButton, priceButton];
+    bar.append(vButton, copy, moreButton, ...moreItems);
     bar.addEventListener('mousedown', (e) => e.preventDefault()); // 선택이 풀리지 않게
     bar.hidden = true;
     root.prepend(bar);
     ui.onChange = () => {
       bar.hidden = true;
+      setMore(false);
       quick.stop();
       for (const b of bar.children) {
         b.disabled = false;
@@ -135,8 +150,59 @@
     selection.addRange(result.range);
     const raw = readSelection();
     wide = result.text ? { raw, text: result.text.slice(0, MAX_TEXT), full: result.text } : null;
+    widenedText = raw;
     clearTimeout(timer);
     check();
+  }
+
+  // [넓히기]: 누를 때마다 문장 → 문단 → 전체, 한 번 더 누르면 처음 선택으로
+  function widenNext() {
+    const selection = window.getSelection();
+    if (ui.busy || !selection?.rangeCount) return;
+    if (widenStep < WIDEN.length) {
+      if (widenStep === 0) original = selection.getRangeAt(0).cloneRange();
+      widen(WIDEN[widenStep]);
+      widenStep++;
+    } else {
+      widenStep = 0;
+      wide = null;
+      if (original) {
+        selection.removeAllRanges();
+        selection.addRange(original);
+      }
+      widenedText = readSelection();
+      clearTimeout(timer);
+      check();
+    }
+    renderWiden();
+  }
+
+  function renderWiden() {
+    const label = widenStep < WIDEN.length ? `넓히기 · ${WIDEN_LABELS[widenStep]}` : '처음으로';
+    widenButton.textContent = label;
+    widenButton.title = widenStep < WIDEN.length ? `선택을 ${WIDEN_LABELS[widenStep]}까지 넓히기${widenStep === 2 ? ' (메뉴·광고 제외)' : ''}` : '처음 고른 글로 되돌리기';
+    widenButton.setAttribute('aria-label', widenButton.title);
+  }
+
+  // [⋯] 펼치기·접기. 지금 글에 쓸 수 없는 버튼(번역·가격 비교 등)은 펼쳐도 숨긴다.
+  function setMore(open) {
+    moreOpen = open;
+    if (!moreButton) return;
+    moreButton.setAttribute('aria-expanded', String(open));
+    moreButton.textContent = open ? '⋯ 접기' : '⋯';
+    for (const b of moreItems) b.hidden = !open || !canMore.get(b);
+  }
+
+  // 고른 글을 제목·주소와 함께 폰으로(F20). AI를 쓰지 않는다.
+  async function sendToPhone(button) {
+    const text = wide && wide.raw === readSelection() ? wide.full : window.getSelection().toString().trim();
+    if (!text) return;
+    button.disabled = true;
+    button.textContent = '보내는 중…';
+    const res = await ui.send('sendText', { text, title: document.title, url: pageUrl() });
+    button.textContent = res?.ok ? '보냈어요' : '다시 시도';
+    button.title = res?.ok ? '' : (res?.message ?? '보내지 못했어요.');
+    button.disabled = Boolean(res?.ok);
   }
 
   async function copyText(button) {
@@ -181,6 +247,12 @@
     if (ui.busy || !chrome.runtime?.id) return;
     const text = readSelection();
     if (!text) return hide();
+    const user = text !== widenedText; // 넓히기가 아니라 사용자가 선택을 바꿨다
+    if (user) {
+      widenStep = 0;
+      original = null;
+      widenedText = '';
+    }
     const shown = wide?.raw === text ? wide.text : text; // [전체]면 메뉴·광고를 뺀 글
     if (shown === selected && bar?.isConnected && !bar.hidden) return; // 이미 떠 있다
     const id = ++turn;
@@ -191,9 +263,18 @@
     selected = shown;
     const reason = ban || res.data.reason;
     if (reason) logBan(reason);
-    priceButton.hidden = !globalThis.VisorPrice?.isProduct();
     vButton.hidden = Boolean(reason) || !enoughForV(text); // AI 금지 사이트·50자 규칙은 V·[번역]에만
-    translateButton.hidden = vButton.hidden || isWord(text);
+    canMore = new Map([
+      [widenButton, true],
+      [translateButton, !vButton.hidden && !isWord(text)],
+      [memoButton, true],
+      [phoneButton, true],
+      [priceButton, Boolean(globalThis.VisorPrice?.isProduct())],
+    ]);
+    phoneButton.textContent = '폰으로';
+    phoneButton.disabled = false;
+    renderWiden();
+    setMore(user ? false : moreOpen); // 새로 고르면 접는다. 넓히는 중에는 펼친 채로
     memoButton.textContent = '메모';
     memoButton.disabled = false;
     vButton.title = isWord(text) ? 'VISOR로 단어 뜻 보기' : 'VISOR로 요약';
