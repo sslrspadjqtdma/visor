@@ -1,5 +1,5 @@
 // F41 라우터와 PC 없이 되는 스킬. 스킬 설명·지시문은 확장프로그램의 skills/*/SKILL.md를 그대로 쓴다.
-// 답은 { speakText, detailText, openUrl, buttons }. speakText는 음성으로 읽을 두 문장까지, detailText는 전체 글.
+// 답은 { text, buttons }. text는 텔레그램으로 보낼 전체 글, buttons는 링크.
 import { addDays, readWhen, spokenTime } from '../../js/when.js';
 import { dateContext, dateKey, timeKey } from '../../js/utils.js';
 import { generate } from './gemini.js';
@@ -21,29 +21,11 @@ function parseSkill(text) {
 }
 const skill = (name) => parseSkill(SKILL_FILES[name]);
 
-const PHONE_NOTE = '지금은 사용자가 휴대폰에서 불렀다. PC 화면·탭·Vault 버튼은 쓸 수 없고, 답은 음성으로 먼저 읽힌다.';
+const PHONE_NOTE = '지금은 사용자가 휴대폰에서 불렀다. PC 화면·탭·Vault 버튼은 쓸 수 없고, 답은 텔레그램 글로 보낸다.';
 
 // ── 답 만들기 ──
 
-// 줄바꿈과 마침표로 문장을 나눈다(목록 한 줄도 한 문장).
-export const sentences = (text) =>
-  String(text ?? '')
-    .split(/\n+/)
-    .flatMap((line) => line.replace(/\s+/g, ' ').match(/[^.!?。]+[.!?。]?/g) ?? [])
-    .map((s) => s.trim())
-    .filter(Boolean);
-
-// 읽을 문장들을 잇는다. 마침표 없는 목록 줄에는 마침표를 붙여 TTS가 끊어 읽게 한다.
-export const speak = (list) => list.map((s) => (/[.!?。]$/.test(s) ? s : `${s}.`)).join(' ');
-
-const SPEAK_MAX = 140; // 두 문장이어도 이보다 길면 텔레그램으로도 보낸다
-
-// F42: 두 문장까지는 음성(speakText)으로, 넘치면 전체를 detailText로 둔다(/command가 텔레그램으로 보낸다).
-export function reply(text, { openUrl = '', buttons = [] } = {}) {
-  const all = sentences(text);
-  const long = all.length > 2 || all.join(' ').length > SPEAK_MAX;
-  return { speakText: speak(all.slice(0, 2)), detailText: long ? text : '', openUrl, buttons };
-}
+export const reply = (text, { buttons = [] } = {}) => ({ text, buttons });
 
 function dateLabel(date, today) {
   if (date === today) return '오늘';
@@ -127,7 +109,7 @@ async function ask(env, text) {
   ].join('\n\n');
   const { answer = '', search = false } = await generate(env, { system, text, json: true });
   const openUrl = search ? `https://www.google.com/search?${new URLSearchParams({ q: text })}` : '';
-  return reply(answer || '답을 찾지 못했어요.', { openUrl, buttons: search ? [{ label: '구글에서 검색', url: openUrl }] : [] });
+  return reply(answer || '답을 찾지 못했어요.', { buttons: search ? [{ label: '구글에서 검색', url: openUrl }] : [] });
 }
 
 // 위키백과 요약(ko 먼저, 없으면 en) → 그 내용만으로 3줄
@@ -153,7 +135,7 @@ async function wiki(env, text, args) {
   const system = [skill('wiki').body, `## 위키백과 문서: ${page.title}\n${page.extract}`].join('\n\n');
   const { found, lines = [] } = await generate(env, { system, text, json: true, temperature: 0 });
   if (!found || !lines.length) return ask(env, text);
-  return reply(`${lines.join('\n')}\n위키백과 기준 · CC BY-SA`, { openUrl: page.url, buttons: [{ label: '위키백과 열기', url: page.url }] });
+  return reply(`${lines.join('\n')}\n위키백과 기준 · CC BY-SA`, { buttons: [{ label: '위키백과 열기', url: page.url }] });
 }
 
 // Open-Meteo(키 없음). "내일"이 있으면 내일, 아니면 오늘.
@@ -261,11 +243,10 @@ async function brief(env) {
     head,
     ...events.map((r) => `- ${spokenTime(r.time)} ${r.title}`),
     ...todos.map((r) => `- (할 일) ${r.title}`),
-    sky.speakText,
+    sky.text,
     `저장한 메모는 ${memos}개예요.`,
   ];
-  const first = events[0] ? ` 첫 일정은 ${spokenTime(events[0].time)} ${events[0].title}이에요.` : '';
-  return { speakText: `${head}${first}`, detailText: lines.join('\n'), openUrl: '', buttons: [] };
+  return reply(lines.join('\n'));
 }
 
 const RUN = { schedule, memo, ask, wiki, weather, fx, remind, brief };

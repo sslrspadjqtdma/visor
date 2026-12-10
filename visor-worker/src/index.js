@@ -1,9 +1,9 @@
-// F41 VISOR Workers 허브: POST /command, POST /telegram(웹훅), Cron 매분 일정 알림.
+// F41 VISOR Workers 허브: POST /telegram(웹훅), Cron 매분 일정 알림.
 // GET·POST /sync: 확장프로그램과 일정·메모 주고받기. /scan·/notify는 다음 단계에서 넣는다.
 import { addDays, spokenTime } from '../../js/when.js';
 import { dateKey, seoulTime } from '../../js/utils.js';
 import { dueCandidates, markNotified } from './db.js';
-import { runCommand, sentences, speak } from './skills.js';
+import { runCommand } from './skills.js';
 import { sync } from './sync.js';
 
 // Gemini를 미국(wnam)에서 부르는 Durable Object. wrangler.toml의 GEMINI_PROXY 바인딩이 이 클래스를 쓴다.
@@ -23,45 +23,19 @@ function sameSecret(a, b) {
   return diff === 0 && x.length > 0;
 }
 
-// Authorization: Bearer <API_TOKEN>. MacroDroid에서 'Bearer'를 두 번 넣거나 따옴표로 감싼 값도 받아 준다.
+// Authorization: Bearer <API_TOKEN>. 'Bearer'를 두 번 넣거나 따옴표로 감싼 값도 받아 준다.
 const bearer = (request) =>
   (request.headers.get('Authorization') ?? '')
     .trim()
     .replace(/^(Bearer\s+)+/i, '')
     .replace(/^["']|["']$/g, '');
 
-// 토큰이 틀리면 401과 함께 폰이 읽을 수 있는 speakText를 준다. 이 401은 Gemini가 아니라 Worker의 토큰 확인이다.
+// 토큰이 틀리면 401과 이유를 준다. 이 401은 Gemini가 아니라 Worker의 토큰 확인이다.
 function unauthorized(request) {
   const header = request.headers.get('Authorization');
   const why = !header ? 'Authorization 헤더 없음' : !/^\s*Bearer\s/i.test(header) ? 'Bearer로 시작하지 않음' : 'API_TOKEN 다름';
   console.warn(`인증 실패 ${new URL(request.url).pathname}: ${why}`); // 토큰 값은 남기지 않는다
-  return json({ error: 'unauthorized', reason: why, speakText: `VISOR 토큰을 확인해 주세요. ${why}.` }, 401);
-}
-
-const SENT_NOTICE = '자세한 건 텔레그램에 보냈어요.';
-
-// F42 피드백 규칙: 음성은 두 문장까지. detailText가 있으면 텔레그램으로 보내고,
-// 보냈으면 첫 문장 + "자세한 건 텔레그램에 보냈어요."(두 문장), 못 보냈으면 앞 두 문장만 읽는다.
-// → { speakText, detailText, openUrl, buttons, telegram: 텔레그램으로 보냈는지 }
-async function fitSpeech(env, result) {
-  const all = sentences(result.speakText);
-  if (!result.detailText) return { ...result, speakText: speak(all.slice(0, 2)), telegram: false };
-  const links = (result.buttons ?? []).filter((b) => b.url).map((b) => `${b.label}: ${b.url}`);
-  const sent = await sendTelegram(env, [result.detailText, ...links].join('\n'));
-  const speakText = sent ? speak([all[0], SENT_NOTICE].filter(Boolean)) : speak(all.slice(0, 2));
-  return { ...result, speakText, telegram: sent };
-}
-
-// 폰(MacroDroid·미니 HUD) 글 명령 → fitSpeech의 모양. 오류도 200으로 speakText에 담아 폰이 그대로 읽게 한다.
-async function command(request, env) {
-  const { text } = await request.json().catch(() => ({}));
-  if (typeof text !== 'string' || !text.trim()) return json({ error: 'text가 필요해요.' }, 400);
-  try {
-    return json(await fitSpeech(env, await runCommand(env, text.trim().slice(0, MAX_TEXT))));
-  } catch (e) {
-    console.warn('명령 실패:', e.message);
-    return json({ speakText: e.message || '명령을 처리하지 못했어요.', detailText: '', openUrl: '', buttons: [], telegram: false, error: true });
-  }
+  return json({ error: 'unauthorized', reason: why }, 401);
 }
 
 // 텔레그램 웹훅: setWebhook의 secret_token(=API_TOKEN) 헤더와 내 chat ID가 맞을 때만. 다른 곳의 메시지는 읽고 버린다.
@@ -79,7 +53,7 @@ async function telegram(request, env, ctx) {
       try {
         const result = await runCommand(env, text.slice(0, MAX_TEXT));
         const links = result.buttons.filter((b) => b.url).map((b) => `${b.label}: ${b.url}`);
-        await sendTelegram(env, [result.detailText || result.speakText, ...links].join('\n'));
+        await sendTelegram(env, [result.text, ...links].join('\n'));
       } catch (e) {
         console.warn('텔레그램 명령 실패:', e.message);
         await sendTelegram(env, e.message || '명령을 처리하지 못했어요.');
@@ -123,7 +97,6 @@ export default {
     const { pathname } = new URL(request.url);
     if (request.method === 'POST' && pathname === '/telegram') return telegram(request, env, ctx);
     if (!sameSecret(bearer(request), String(env.API_TOKEN ?? '').trim())) return unauthorized(request);
-    if (request.method === 'POST' && pathname === '/command') return command(request, env, ctx);
     if (request.method === 'GET' && pathname === '/health') return json({ ok: true });
     if (pathname === '/sync' && ['GET', 'POST'].includes(request.method)) {
       try {
