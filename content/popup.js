@@ -235,7 +235,7 @@ globalThis.VisorPopup = (() => {
       b.disabled = Boolean(res?.ok);
     });
 
-    // 결과 아래 한 줄 "폰으로 보낼까요?" [보내기][닫기]. 설정을 끄면 작은 [폰으로]만. 읽기는 speech만 읽는다.
+    // 결과 아래 한 줄 "폰으로 보낼까요?" [보내기][닫기][다시 묻지 않기]. 다시 묻지 않기나 설정을 끄면 📤 아이콘만. 읽기는 speech만 읽는다.
     const phone = node('div', 'actions ask-phone');
     phone.hidden = true;
     const go = action('보내기', async (b) => {
@@ -253,13 +253,21 @@ globalThis.VisorPopup = (() => {
       const { left, top } = popup.getBoundingClientRect();
       place(popup, left, top); // 안내가 늘어나도 화면 안에 두기
     });
+    const iconOnly = () => {
+      go.textContent = '📤';
+      go.title = '폰(텔레그램)으로 보내기';
+      go.setAttribute('aria-label', go.title);
+      phone.classList.add('small');
+      phone.replaceChildren(go);
+    };
+    const never = action('다시 묻지 않기', () => {
+      iconOnly();
+      send('neverAskSend'); // 설정 '결과를 폰으로 보낼지 묻기'를 끈다
+    });
     send('getAskSend').then((res) => {
       if (id !== job) return;
-      if (res?.data === false) {
-        go.textContent = '폰으로';
-        phone.classList.add('small');
-        phone.replaceChildren(go);
-      } else phone.replaceChildren(node('span', '', '폰으로 보낼까요?'), go, action('닫기', () => phone.remove()));
+      if (res?.data === false) iconOnly();
+      else phone.replaceChildren(node('span', '', '폰으로 보낼까요?'), go, action('닫기', () => phone.remove()), never);
       phone.hidden = false;
     });
 

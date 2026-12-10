@@ -53,7 +53,7 @@
     bar.className = 'bar';
     const copy = tool('복사', '고른 글 복사', () => copyText(copy));
     widenButton = tool('넓히기', '', () => widenNext());
-    phoneButton = tool('폰으로', '고른 글을 폰(텔레그램)으로 보내기', () => sendToPhone(phoneButton));
+    phoneButton = tool('📤 폰으로', '고른 글을 폰(텔레그램)으로 보내기', () => sendToPhone(phoneButton));
     moreButton = tool('⋯', '더 보기: 넓히기·번역·메모·폰으로', () => {
       setMore(!moreOpen);
       const { left, top } = bar.getBoundingClientRect();
@@ -271,7 +271,7 @@
       [phoneButton, true],
       [priceButton, Boolean(globalThis.VisorPrice?.isProduct())],
     ]);
-    phoneButton.textContent = '폰으로';
+    phoneButton.textContent = '📤 폰으로';
     phoneButton.disabled = false;
     renderWiden();
     setMore(user ? false : moreOpen); // 새로 고르면 접는다. 넓히는 중에는 펼친 채로

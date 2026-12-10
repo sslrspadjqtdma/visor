@@ -8,7 +8,7 @@ import { el } from './utils.js';
 const show = (card) => showCardHere(card);
 
 // getFiles: () => [{ blob, name } | { name, load }] (비동기도 된다)
-export function sendPhoneButton(getFiles, { label = '폰으로 보내기', className = 'search-more' } = {}) {
+export function sendPhoneButton(getFiles, { label = '📤 폰으로 보내기', className = 'search-more' } = {}) {
   const button = el('button', { type: 'button', className, textContent: label });
   button.addEventListener('click', async () => {
     button.disabled = true; // 두 번 보내지 않게
@@ -43,7 +43,7 @@ async function dropped(dataTransfer) {
 
 // [🔗 폰으로]: 지금 보는 탭(미니 HUD는 그 웹페이지)의 제목과 주소를 보낸다. chrome://·file://은 안내만 한다.
 function sendTabButton() {
-  const b = el('button', { type: 'button', className: 'glow send-phone-button', textContent: '🔗 폰으로', title: '지금 보는 페이지 링크를 폰(텔레그램)으로 보내기' });
+  const b = el('button', { type: 'button', className: 'glow send-phone-button', textContent: '📤 링크', title: '지금 보는 페이지 링크를 폰(텔레그램)으로 보내기' });
   b.addEventListener('click', async () => {
     b.disabled = true;
     try {
@@ -62,7 +62,7 @@ export function initSendPhone(place, { link = false } = {}) {
   if (!place) return;
   const input = el('input', { type: 'file', multiple: true, hidden: true });
   const button = el('button', { type: 'button', className: 'glow send-phone-button', textContent: '📤 폰으로', title: '파일을 골라 폰(텔레그램)으로 보내기' });
-  const zone = el('div', { className: 'send-zone', textContent: 'SEND · 파일을 여기에 놓으면 폰으로', role: 'button', tabIndex: 0 });
+  const zone = el('div', { className: 'send-zone', textContent: '📤 SEND · 파일을 여기에 놓으면 폰으로', role: 'button', tabIndex: 0 });
   const pick = () => input.click();
   button.addEventListener('click', pick);
   zone.addEventListener('click', pick);
