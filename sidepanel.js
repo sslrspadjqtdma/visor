@@ -6,6 +6,7 @@ import { initSearch } from './js/search.js';
 import { initSchedule } from './js/schedule.js';
 import { initVaultFeed } from './js/vault-feed.js';
 import { initMailCard } from './js/mail-view.js';
+import { initSendPhone } from './js/send-phone-ui.js';
 import { initPanelSessions } from './js/panel-sessions.js';
 import { initPanelSummary, summarizePage, takeDrop } from './js/panel-summary.js';
 
@@ -63,6 +64,7 @@ async function init() {
   initSearch({ aiOnly: true });
   initSchedule({ hidePast: true });
   initVaultFeed({ recent: 3 });
+  initSendPhone(document.querySelector('section.vault')); // PC→폰 보내기
   initPanelSessions();
   initPanelSummary(isFloat ? (await chrome.tabs.getCurrent()).id : null);
   if (isFloat) return connect('float');

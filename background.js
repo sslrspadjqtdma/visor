@@ -29,6 +29,7 @@ import { CAPTURE_HANDLERS } from './js/capture.js';
 import { syncWorkers } from './js/workers-sync.js';
 import { PHONE_INBOX_HANDLERS } from './js/phone-inbox.js';
 import { keepLive } from './js/live.js';
+import { initSendMenu } from './js/send-phone-menu.js';
 import { PDF_HANDLERS } from './js/pdf.js';
 
 const MAX_TEXT = 15000;
@@ -179,6 +180,7 @@ initReminders(); // 리마인더 (F22)
 initMailAlert(); // 새 메일 알림 (F27)
 initDownloadAlert(); // 다운로드 알림 (F28)
 initPrice(); // 가격 비교 (F30)
+initSendMenu(); // PC→폰 보내기: 이미지 오른쪽 클릭
 initRhythmAlarms(); // 하루 리듬
 initWeekly(); // 주간 리포트 (F26)
 initTabHistory(); // 탭 세션 (F25)

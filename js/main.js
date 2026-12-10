@@ -15,6 +15,7 @@ import { initCube } from './cube.js';
 import { initGuide } from './guide.js';
 import { initVitals } from './vitals.js';
 import { el } from './utils.js';
+import { initSendPhone } from './send-phone-ui.js';
 
 const timeZone = 'Asia/Seoul';
 
@@ -45,6 +46,7 @@ initRhythm();
 initShortcuts();
 initVault();
 initVaultFeed();
+initSendPhone(document.querySelector('section.vault')); // PC→폰 보내기
 initDeck();
 initLinkDrop();
 initMailCard();

@@ -2203,3 +2203,39 @@ dialog form {
     animation-delay: -0.5s;
   }
 }
+
+/* PC→폰 보내기: [📤 폰으로]와 SEND 드롭 칸 (HUD·미니 HUD의 Vault 패널 아래) */
+.send-phone {
+  display: flex;
+  gap: 6px;
+  align-items: stretch;
+  margin-top: 8px;
+}
+.send-phone-button {
+  flex: none;
+  padding: 4px 10px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.send-zone {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-height: 30px;
+  padding: 4px 8px;
+  border: 1px dashed rgb(var(--cyan-rgb, 56 189 248) / 50%);
+  border-radius: 4px;
+  color: var(--cyan);
+  font-size: 11px;
+  letter-spacing: 0.05em;
+  text-align: center;
+  cursor: pointer;
+  opacity: 0.75;
+}
+.send-zone:hover,
+.send-zone:focus-visible,
+.send-zone.over {
+  border-style: solid;
+  background: rgb(var(--cyan-rgb, 56 189 248) / 12%);
+  opacity: 1;
+}

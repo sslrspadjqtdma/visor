@@ -8,6 +8,9 @@ import { isScan } from './scan.js';
 import { isQr } from './qr.js';
 import { calcSkill } from './calc.js';
 import { viewedTab } from './sessions.js';
+import { downloadedFile } from './send-phone.js';
+import { sendPhoneButton } from './send-phone-ui.js';
+import { el } from './utils.js';
 import { closeList, initList, openList } from './list-popup.js';
 import { listKind } from './list-kind.js';
 import { saveDoc } from './vault.js';
@@ -158,6 +161,10 @@ async function runAi(task, { clicked = false, query = '' } = {}) {
   }
 }
 
+// F34 캡처·F40 PDF 카드: 저장한 곳과 [폰으로 보내기](저장한 파일을 그대로 보낸다)
+const savedView = (text, id) =>
+  el('div', {}, el('div', { textContent: text }), el('div', { className: 'answer-source' }, sendPhoneButton(async () => [await downloadedFile(id)])));
+
 // F34 미니 HUD: "스샷", "스크린샷", "캡처"가 들어가면 AI 없이 지금 탭을 찍는다.
 const isCapture = (text) => /스샷|스크린샷|캡처|캡쳐/.test(text);
 
@@ -177,8 +184,8 @@ async function capture() {
         console.warn('캡처 열기:', e.message);
         showResponse('파일을 열지 못했어요. 다운로드 폴더의 VISOR 폴더를 확인하세요.', { error: true });
       });
-    showResponse(`캡처했어요.
-다운로드 폴더/${filename}`, { actionLabel: '열기', onClick: open });
+    showResponse(savedView(`캡처했어요.
+다운로드 폴더/${filename}`, id), { actionLabel: '열기', onClick: open });
     pulse();
   } finally {
     endRun();
@@ -209,8 +216,8 @@ async function savePdf() {
         console.warn('PDF 열기:', e.message);
         showResponse('파일을 열지 못했어요. 다운로드 폴더의 VISOR 폴더를 확인하세요.', { error: true });
       });
-    showResponse(`PDF로 저장했어요.
-다운로드 폴더/${filename}`, { actionLabel: '열기', onClick: open });
+    showResponse(savedView(`PDF로 저장했어요.
+다운로드 폴더/${filename}`, id), { actionLabel: '열기', onClick: open });
     pulse();
   } finally {
     endRun();

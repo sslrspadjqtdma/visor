@@ -1,9 +1,8 @@
 // F3 Vault 보기: 응답 영역에 제목 목록 → 클릭하면 전문.
 import { listDocs } from './vault.js';
 import { showResponse, hideResponse } from './response.js';
-import { docText } from './telegram.js';
-import { exportButton } from './export.js';
-import { phoneButton } from './phone-button.js';
+import { exportButton, toMarkdown } from './export.js';
+import { sendPhoneButton } from './send-phone-ui.js';
 import { findWords } from './words.js';
 import { deleteAllButton, removeItems, trashButton } from './vault-delete.js';
 import { onChange } from './storage.js';
@@ -47,10 +46,14 @@ function watch() {
 
 const countUp = (heading, count) => heading.replace(/\d+개$/, `${count}개`);
 
+// 문서를 .md 파일로 폰에 보낸다(sendDocument).
+const phoneDoc = (doc) =>
+  sendPhoneButton(() => [{ blob: new Blob([toMarkdown(doc)], { type: 'text/markdown' }), name: doc.file }], { className: '' });
+
 // 문서 전문
 export function docView(doc) {
   const day = doc.created.slice(0, 16).replace('T', ' ');
-  const actions = el('div', { className: 'doc-actions' }, exportButton('.md 내려받기', [doc]), phoneButton(docText(doc)));
+  const actions = el('div', { className: 'doc-actions' }, exportButton('.md 내려받기', [doc]), phoneDoc(doc));
   const view = el(
     'article',
     {},
