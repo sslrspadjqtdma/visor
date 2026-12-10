@@ -104,7 +104,7 @@ function scanReply(scan, id) {
     lines.push('', `위키백과: ${scan.wiki.summary}`, `출처: 위키백과 「${scan.wiki.title}」 · CC BY-SA`);
     buttons.push({ text: '위키백과에서 보기', url: scan.wiki.url });
   }
-  if (scanLink(scan)) buttons.push({ text: '🖥 PC로 보내기', callback_data: `pc:${id}` }); // F46
+  if (scanLink(scan)) buttons.push({ text: 'PC로 보내기', callback_data: `pc:${id}` }); // F46
   lines.push('', 'PC가 켜지면 VISOR 카드로 보여 드릴게요. 저장은 PC에서 고를 수 있어요.');
   return { text: lines.join('\n').replace(/\n{3,}/g, '\n\n').trim(), buttons };
 }

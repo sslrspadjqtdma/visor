@@ -10,9 +10,9 @@ const LINK_MENU = 'send-phone-link';
 const PAGE_MENU = 'send-phone-page';
 
 export function createSendMenu() {
-  chrome.contextMenus.create({ id: SEND_MENU, title: '📤 폰으로 보내기', contexts: ['image'] });
-  chrome.contextMenus.create({ id: LINK_MENU, title: '📤 링크 폰으로 보내기', contexts: ['link'] });
-  chrome.contextMenus.create({ id: PAGE_MENU, title: '📤 이 페이지 폰으로 보내기', contexts: ['page'] });
+  chrome.contextMenus.create({ id: SEND_MENU, title: '폰으로 보내기', contexts: ['image'] });
+  chrome.contextMenus.create({ id: LINK_MENU, title: '링크 폰으로 보내기', contexts: ['link'] });
+  chrome.contextMenus.create({ id: PAGE_MENU, title: '이 페이지 폰으로 보내기', contexts: ['page'] });
 }
 
 const show = (card) => showCard(card, { id: card.key, title: card.title, message: [card.heading, card.note ?? '', ...card.lines].filter(Boolean).join('\n') });

@@ -105,7 +105,7 @@ export function listView(docs, heading = '') {
   return view;
 }
 
-// F23 단어장: 단어·품사·뜻·저장 날짜·출처·🗑
+// F23 단어장: 단어·품사·뜻·저장 날짜·출처·[삭제]
 export function wordsView(words, heading = '') {
   const view = el('div');
   const row = (item) => {

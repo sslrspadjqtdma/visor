@@ -1,4 +1,4 @@
-// PC→폰 보내기 화면 부분: HUD·미니 HUD의 [📤 폰으로](파일 고르기, 여러 개)와 SEND 드롭 칸, 카드·Vault 문서에 붙이는 [폰으로 보내기].
+// PC→폰 보내기 화면 부분: HUD·미니 HUD의 [폰으로](파일 고르기, 여러 개)와 SEND 드롭 칸, 카드·Vault 문서에 붙이는 [폰으로 보내기].
 // 보내기와 카드는 send-phone.js. 고른 파일은 이 화면에서 바로 보낸다(서비스 워커로 넘기지 않는다).
 import { loadUrl, nameFromUrl, sendFiles, sendLink, sendPageLink } from './send-phone.js';
 import { viewedTab } from './sessions.js';
@@ -8,7 +8,7 @@ import { el } from './utils.js';
 const show = (card) => showCardHere(card);
 
 // getFiles: () => [{ blob, name } | { name, load }] (비동기도 된다)
-export function sendPhoneButton(getFiles, { label = '📤 폰으로 보내기', className = 'search-more' } = {}) {
+export function sendPhoneButton(getFiles, { label = '폰으로 보내기', className = 'search-more' } = {}) {
   const button = el('button', { type: 'button', className, textContent: label });
   button.addEventListener('click', async () => {
     button.disabled = true; // 두 번 보내지 않게
@@ -41,9 +41,9 @@ async function dropped(dataTransfer) {
   return [];
 }
 
-// [🔗 폰으로]: 지금 보는 탭(미니 HUD는 그 웹페이지)의 제목과 주소를 보낸다. chrome://·file://은 안내만 한다.
+// [링크 폰으로]: 지금 보는 탭(미니 HUD는 그 웹페이지)의 제목과 주소를 보낸다. chrome://·file://은 안내만 한다.
 function sendTabButton() {
-  const b = el('button', { type: 'button', className: 'glow send-phone-button', textContent: '📤 링크', title: '지금 보는 페이지 링크를 폰(텔레그램)으로 보내기' });
+  const b = el('button', { type: 'button', className: 'glow send-phone-button', textContent: '링크 폰으로', title: '지금 보는 페이지 링크를 폰(텔레그램)으로 보내기' });
   b.addEventListener('click', async () => {
     b.disabled = true;
     try {
@@ -56,13 +56,13 @@ function sendTabButton() {
   return b;
 }
 
-// [📤 폰으로]와 SEND 드롭 칸을 place 안에 넣는다.
-// link: 미니 HUD면 [🔗 폰으로](지금 보는 탭의 제목·주소)도 둔다.
+// [폰으로]와 SEND 드롭 칸을 place 안에 넣는다.
+// link: 미니 HUD면 [링크 폰으로](지금 보는 탭의 제목·주소)도 둔다.
 export function initSendPhone(place, { link = false } = {}) {
   if (!place) return;
   const input = el('input', { type: 'file', multiple: true, hidden: true });
-  const button = el('button', { type: 'button', className: 'glow send-phone-button', textContent: '📤 폰으로', title: '파일을 골라 폰(텔레그램)으로 보내기' });
-  const zone = el('div', { className: 'send-zone', textContent: '📤 SEND · 파일을 여기에 놓으면 폰으로', role: 'button', tabIndex: 0 });
+  const button = el('button', { type: 'button', className: 'glow send-phone-button', textContent: '폰으로', title: '파일을 골라 폰(텔레그램)으로 보내기' });
+  const zone = el('div', { className: 'send-zone', textContent: 'SEND · 파일을 여기에 놓으면 폰으로', role: 'button', tabIndex: 0 });
   const pick = () => input.click();
   button.addEventListener('click', pick);
   zone.addEventListener('click', pick);

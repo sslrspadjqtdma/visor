@@ -111,7 +111,7 @@ async function alert({ kind, start, item }) {
   await Promise.all([
     showCard(card, notice).catch(warn('카드')),
     scheduleAlert.speak && speak(`${callName}, ${say}`, voiceName).catch(warn('음성')),
-    toPhone && sendToPhone(`📅 ${time} ${title} (${status})`).catch(warn('폰')),
+    toPhone && sendToPhone(`일정: ${time} ${title} (${status})`).catch(warn('폰')),
   ]);
 }
 

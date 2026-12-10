@@ -39,7 +39,7 @@ async function ring(id) {
   await Promise.all([
     notify(reminder).catch(warn('알림')),
     speak(`${callName}, 알림이에요. ${reminder.title}`, voiceName).catch(warn('음성')),
-    telegram.alerts && telegram.token && telegram.chatId && sendToPhone(`⏰ ${reminder.title}`).catch(warn('폰')),
+    telegram.alerts && telegram.token && telegram.chatId && sendToPhone(`리마인더: ${reminder.title}`).catch(warn('폰')),
   ]);
 }
 
