@@ -3,6 +3,7 @@
 import { get } from './storage.js';
 import { createSendMenu } from './send-phone-menu.js';
 import { clock, showCard, showOnTab } from './hud-alert.js';
+import { logAlert } from './alert-inbox.js';
 import { GeminiError } from './gemini.js';
 import { getShops, shopUrl } from './shops.js';
 import { isCategory } from './categories.js';
@@ -32,7 +33,9 @@ export const PRICE_HANDLERS = {
   // 웹페이지의 [가격 비교]: 누른 탭을 읽어 그 탭에 카드를 띄운다.
   async priceCheck({ text }, { tab }) {
     if (!tab) throw fail('상품 페이지에서 눌러 주세요.');
-    await showOnTab(tab.id, await tabCard(tab, { text: typeof text === 'string' && text ? text : null }));
+    const card = await tabCard(tab, { text: typeof text === 'string' && text ? text : null });
+    await showOnTab(tab.id, card);
+    logAlert(card).catch((e) => console.warn('알림함:', e.message));
   },
   async openShop({ id, query }, { tab }) {
     const [url] = await shopUrls(query, (s) => s.on && s.id === id);

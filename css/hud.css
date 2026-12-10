@@ -2258,3 +2258,76 @@ dialog form {
 .ask-phone.small {
   justify-content: flex-end;
 }
+
+/* 알림함: HUD·미니 HUD의 [알림] 버튼, 안 읽은 수 배지, 최근 30개 목록 */
+.alert-wrap {
+  position: relative;
+  margin-left: auto;
+}
+.alert-button {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  padding: 2px 8px;
+  font-size: 12px;
+}
+.alert-badge {
+  min-width: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--red);
+  color: rgb(var(--bg-rgb));
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+}
+.alert-inbox {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 50;
+  width: min(340px, 90vw);
+  max-height: 60vh;
+  padding: 10px 12px;
+  overflow-y: auto;
+  border: 1px solid var(--cyan);
+  border-radius: 6px;
+  background: rgb(var(--bg-rgb) / 96%);
+  box-shadow: 0 8px 28px rgb(var(--black-rgb) / 50%);
+  text-align: left;
+}
+.alert-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+}
+.alert-inbox ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.alert-inbox li {
+  padding: 8px 0;
+  border-top: 1px solid rgb(var(--cyan-rgb) / 20%);
+}
+.alert-inbox li.unread .alert-title strong {
+  color: var(--cyan);
+}
+.alert-text {
+  overflow: hidden;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.alert-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 4px;
+}
+.alert-actions button,
+.alert-top button {
+  padding: 1px 8px;
+  font-size: 12px;
+}

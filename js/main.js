@@ -10,7 +10,7 @@ import { initVaultFeed } from './vault-feed.js';
 import { initDeck } from './deck.js';
 import { initLinkDrop } from './link-drop.js';
 import { initHud } from './hud.js';
-import { initMailCard } from './mail-view.js';
+import { initAlerts, initMailCard } from './mail-view.js';
 import { initCube } from './cube.js';
 import { initGuide } from './guide.js';
 import { initVitals } from './vitals.js';
@@ -50,5 +50,6 @@ initSendPhone(document.querySelector('section.vault')); // PC→폰 보내기
 initDeck();
 initLinkDrop();
 initMailCard();
+initAlerts(document.querySelector('#settings-button')); // [알림] 알림함
 initCube();
 initGuide();

@@ -1,8 +1,10 @@
 // F9·F27·F28·F30 알림 카드: 요약 팝업의 Shadow DOM(content/popup.js)과 스타일(popup.css)을 함께 쓴다.
 // 웹페이지에는 서비스 워커(js/hud-alert.js)가 필요할 때 넣고, 새 탭과 사이드 패널은 처음부터 불러온다.
+// 공통 스택: 오른쪽 위에 최대 3장만 보이고, 넘치면 "+N"을 둔다(누르면 모두 펼치기·접기). 숨은 카드는 보일 때부터 저절로 닫기를 센다.
 globalThis.VisorMailCard ??= (() => {
   const CLOSE_MS = 8000;
-  const MAX_CARDS = 4;
+  const SHOWN = 3; // 한 번에 보이는 카드
+  const MAX_CARDS = 20; // 쌓아 두는 카드. 넘치면 오래된 것부터 지운다
   const ui = globalThis.VisorPopup;
 
   function node(tag, className, text = '') {
@@ -13,6 +15,34 @@ globalThis.VisorMailCard ??= (() => {
   }
 
   const stack = node('div', 'cards'); // 새 카드가 위에 쌓인다
+  const more = ui.action('', () => {
+    expanded = !expanded;
+    layout();
+  });
+  more.className = 'more-cards';
+  let expanded = false;
+  const timers = new WeakMap(); // 카드 → { start, hold } 저절로 닫기
+
+  // 위에서 3장만 보이고 나머지는 숨긴다. 펼쳤으면 모두. 마지막 줄에 "+N"/"접기"
+  function layout() {
+    const cards = [...stack.children].filter((c) => c !== more);
+    while (cards.length > MAX_CARDS) cards.pop().remove();
+    if (cards.length <= SHOWN) expanded = false;
+    cards.forEach((card, i) => {
+      const hidden = !expanded && i >= SHOWN;
+      if (hidden !== card.hidden) {
+        card.hidden = hidden;
+        if (hidden) timers.get(card)?.hold();
+        else timers.get(card)?.start();
+      }
+    });
+    const extra = cards.length - SHOWN;
+    more.textContent = expanded ? '접기' : `+${extra}`;
+    more.title = expanded ? '알림 카드 접기' : `알림 카드 ${extra}장 더 보기`;
+    more.setAttribute('aria-label', more.title);
+    if (extra > 0) stack.append(more);
+    else more.remove();
+  }
 
   const live = new Map(); // key → 지금 떠 있는 카드 { card, box, close }
 
@@ -81,6 +111,7 @@ globalThis.VisorMailCard ??= (() => {
       card.remove();
       if (picture?.src.startsWith('blob:')) URL.revokeObjectURL(picture.src);
       place.onClose?.();
+      if (box === stack) layout(); // 숨어 있던 카드가 올라온다
     };
     const dismiss = () => {
       if (closeAction) ui.send(closeAction.type, closeAction.data);
@@ -88,8 +119,9 @@ globalThis.VisorMailCard ??= (() => {
     };
     const countDown = () => {
       clearTimeout(timer);
-      if (!sticky) timer = setTimeout(close, CLOSE_MS);
+      if (!sticky && !card.hidden) timer = setTimeout(close, CLOSE_MS);
     };
+    timers.set(card, { start: countDown, hold: () => clearTimeout(timer) });
     const fail = (res) => (message.textContent = res?.message ?? '요청을 처리하지 못했어요.');
 
     // keep이면 눌러도 닫지 않는다. 답으로 글자가 오면 버튼 이름을 바꾸고, 버튼들이 오면 다시 그린다.
@@ -167,7 +199,7 @@ globalThis.VisorMailCard ??= (() => {
       if (open) old.close();
       box.prepend(card);
     }
-    while (stack.children.length > MAX_CARDS) stack.lastChild.remove();
+    if (box === stack) layout();
     if (!place.host) ui.mount(css).append(stack);
     countDown();
   }

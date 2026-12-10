@@ -2,6 +2,7 @@
 // card: { key: 같은 것은 1장만, title, time, heading, lines, buttons: [{ label, type, data, keep: 눌러도 닫지 않음 }], select, note, seen, input, failed, sticky, noClose }. 모양은 content/mail-card.js에 있다.
 
 import { timeKey } from './utils.js';
+import { logAlert } from './alert-inbox.js';
 
 export const clock = () => timeKey();
 
@@ -39,6 +40,7 @@ async function isVisorTab(tabId) {
 export async function showCard(card, { id, ...notice }) {
   const notify = () =>
     chrome.notifications.create(id, { type: 'basic', iconUrl: chrome.runtime.getURL('assets/icons/visor-128.png'), ...notice });
+  logAlert(card).catch((e) => console.warn('알림함:', e.message)); // HUD·미니 HUD의 [알림]
   const tab = await activeTab();
   chrome.runtime.sendMessage({ type: 'hud-card', card }).catch(() => {}); // 새 탭과 사이드 패널. 없으면 받는 곳이 없다
   const shown = tab && ((await isVisorTab(tab.id)) || (await showOnTab(tab.id, card).then(() => true, () => false)));

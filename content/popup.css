@@ -433,3 +433,17 @@ button:focus-visible {
   color: #93b5c9;
   font-size: 13px;
 }
+
+/* 공통 스택: 3장을 넘으면 "+N" (누르면 펼치기·접기) */
+.more-cards {
+  justify-self: end;
+  padding: 2px 12px;
+  border: 1px solid #38bdf8;
+  border-radius: 12px;
+  background: #03080e;
+  color: #38bdf8;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+}
