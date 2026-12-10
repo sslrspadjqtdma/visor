@@ -119,9 +119,11 @@ async function request(url, token, body) {
 }
 
 // PC→폰 보내기: 확장에 chat ID가 없고 Workers 연동 중이면 Workers의 CHAT_ID를 저장한다. 설정 백업(backup.js SETTINGS)에는 telegram이 없고, 값은 로그에 남기지 않는다.
+export const readChatId = (value) => String(value ?? '').match(/-?\d{5,20}/)?.[0] ?? '';
+
 async function takeChatId(chatId) {
-  const id = String(chatId ?? '').trim();
-  if (!/^-?\d{1,20}$/.test(id)) return;
+  const id = readChatId(chatId);
+  if (!id) return;
   const { telegram } = await get('settings');
   if (!telegram.workers || telegram.chatId) return;
   await update('settings', (s) => (s.telegram.workers && !s.telegram.chatId ? { ...s, telegram: { ...s.telegram, chatId: id } } : s));
@@ -183,6 +185,25 @@ export async function syncWorkers({ onlyChanged = false } = {}) {
     again = false;
     await syncWorkers();
   }
+}
+
+// 설정의 [Workers에서 가져오기]: GET /sync로 Workers의 CHAT_ID를 받아 저장한다. → { ok, message }
+export async function fetchChatId() {
+  const { workersUrl, workersToken } = await get('settings');
+  if (!workersUrl || !workersToken) return { ok: false, message: '먼저 아래 Workers 주소와 API_TOKEN을 넣어 주세요.' };
+  let data;
+  try {
+    const res = await fetch(`${workersUrl.replace(/\/+$/, '')}/sync?since=${Date.now()}`, { headers: { Authorization: `Bearer ${workersToken}` }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    if (!res.ok) return { ok: false, message: res.status === 401 ? 'API_TOKEN이 맞지 않아요.' : `Workers 오류(${res.status})가 났어요.` };
+    data = await res.json();
+  } catch {
+    return { ok: false, message: 'Workers에 연결하지 못했어요. 주소와 인터넷 연결을 확인하세요.' };
+  }
+  if (!('chatId' in data)) return { ok: false, message: 'Workers가 chat ID를 주지 않아요. 최신 Workers를 배포했는지 확인하세요.' };
+  const id = readChatId(data.chatId);
+  if (!id) return { ok: false, message: 'Workers의 CHAT_ID가 비었거나 숫자가 아니에요. wrangler secret put CHAT_ID로 다시 넣어 주세요.' };
+  await update('settings', (s) => ({ ...s, telegram: { ...s.telegram, chatId: id } }));
+  return { ok: true, message: 'chat ID를 가져왔어요.' };
 }
 
 // 설정의 [연결 테스트]: /health에 토큰을 보내 본다. → { ok, message }

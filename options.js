@@ -6,7 +6,7 @@ import { testWeather } from './js/weather.js';
 import { addFeed, removeFeed, TYPES, updateFeed } from './js/feeds.js';
 import { makeBackup, readBackup, restoreBackup } from './js/backup.js';
 import { connect, disconnect } from './js/telegram.js';
-import { testWorkers } from './js/workers-sync.js';
+import { fetchChatId, readChatId, testWorkers } from './js/workers-sync.js';
 import { initShops } from './js/shop-options.js';
 import { initVoiceStatus } from './js/voice-status.js';
 import { dateKey, downloadFile, el, toHost } from './js/utils.js';
@@ -295,6 +295,7 @@ function setTelegramStatus(message, className = '') {
 }
 
 function renderTelegram({ token, bot, chatId, owner, error, alerts, morningBrief, weekly, workers }) {
+  if (document.activeElement !== chatInput) chatInput.value = chatId;
   waiting = Boolean(token && !chatId && !error && !workers);
   $('#telegram-disconnect').disabled = !token;
   $('#telegram-alerts').checked = alerts;
@@ -341,6 +342,24 @@ for (const [id, name] of [['#telegram-alerts', 'alerts'], ['#telegram-brief', 'm
     flashSaved();
   });
 }
+
+// chat ID: 숫자만 받는다. 비우면 지운다.
+const chatInput = $('#telegram-chat');
+chatInput.addEventListener('input', () => (chatInput.value = chatInput.value.replace(/[^\d-]/g, '')));
+chatInput.addEventListener('change', async () => {
+  const raw = chatInput.value.trim();
+  const id = readChatId(raw);
+  if (raw && id !== raw) return setTelegramStatus('chat ID는 숫자 5~20자리로 넣어 주세요.', 'error-text');
+  await update('settings', (s) => ({ ...s, telegram: { ...s.telegram, chatId: id } }));
+  flashSaved();
+});
+$('#telegram-chat-fetch').addEventListener('click', async (e) => {
+  e.target.disabled = true;
+  const { ok, message } = await fetchChatId();
+  e.target.disabled = false;
+  setTelegramStatus(message, ok ? 'ok-text' : 'error-text');
+  if (ok) chatInput.value = (await get('settings')).telegram.chatId;
+});
 
 // 새 연결 정보가 실제로 바뀌었을 때만 다시 그린다.
 let shownTelegram = '';
