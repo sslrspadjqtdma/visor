@@ -15,6 +15,7 @@ const MAX_TAKE = 20;
 const MAX_SITES = 100;
 const MAX_TRUSTED = 300;
 const MAX_BOOKMARKS = 200;
+const ONLINE_MS = 2 * 60 * 1000; // 확장프로그램은 켜져 있으면 1분마다 /sync한다
 
 const isId = (v) => typeof v === 'string' && /^[\w-]{8,64}$/.test(v);
 const text = (v, max) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
@@ -128,9 +129,12 @@ export async function enqueueOpen(env, { url, title = '', said = '', guess = fal
     .bind(JSON.stringify({ url, title: text(title, 100), confirm, guess }), target, iso, iso, Date.now())
     .run();
   await signalPcs(env); // 켜져 있으면 바로 가져간다
-  const what = label || object(hostOf(url) || 'PC'); // 답장에는 찾은 주소를 쓴다("youtube.com을 집PC에서 열게요")
-  if (guess) return `${what} ${name}에서 확인 후 열게요. (AI가 추정한 공식 주소예요)\n${url}`;
-  return confirm ? `${what} ${name}에서 확인 후 열게요.` : `${what} ${name}에서 열게요.`;
+  // 답장에는 찾은 주소를 쓴다. PC가 켜져 있으면(2분 안에 /sync) "youtube.com을 집PC에서 열게요", 꺼져 있으면 "집PC가 켜지면 youtube.com을 열게요".
+  const what = label || object(hostOf(url) || 'PC');
+  const online = Boolean(pc) && Date.now() - pc.last_sync < ONLINE_MS;
+  const how = confirm ? '확인 후 열게요.' : '열게요.';
+  const head = online ? `${what} ${name}에서 ${how}` : `${subject(name)} 켜지면 ${what} ${how}`;
+  return guess ? `${head} (AI가 추정한 공식 주소예요)\n${url}` : head;
 }
 
 // 사이트 이름 → 공식 주소를 Gemini가 추정한다(검색 결과 주소는 받지 않는다). 모르면 ''
@@ -153,7 +157,8 @@ async function guessSite(env, what) {
 }
 
 // 이름 → { url, title, guess }. 즐겨찾기 → 세션 북마크 → 내장 사이트 목록 → Gemini 추정 순. 못 찾으면 null
-async function findUrl(env, pcs, pc, what) {
+// ai: false면 Gemini 추정은 하지 않는다(여는 말인지 확실하지 않을 때. 라우터가 open을 고르면 그때 추정한다).
+async function findUrl(env, pcs, pc, what, { ai = true } = {}) {
   const q = flat(what);
   const from = pc ? [pc] : pcs;
   const sites = from.flatMap((p) => p.allow.sites ?? []);
@@ -166,6 +171,7 @@ async function findUrl(env, pcs, pc, what) {
   if (mark) return { url: mark.url, title: mark.name };
   const known = findSite(what);
   if (known) return { url: known, title: what };
+  if (!ai) return null;
   const guessed = await guessSite(env, what);
   return guessed && { ...guessed, guess: true };
 }
@@ -173,37 +179,40 @@ async function findUrl(env, pcs, pc, what) {
 // ── 텔레그램 글 명령 ──
 
 const URL_RE = /https?:\/\/[^\s<>"']+/i;
-const OPEN_RE = /(?:띄워|열어|검색해)\s*(?:놔|놓아|둬|줘|주세요|줄래|놔줘|둬줘)?\s*[.!~요]*$/;
+const OPEN_RE = /(?:띄워|열어|켜|틀어|들어가|검색해)\s*(?:놔|놓아|둬|줘|주세요|줄래|놔줘|둬줘)?\s*[.!~요]*$/;
+const LINK_ONLY_RE = /^\s*https?:\/\/\S+\s*$/i; // 링크만 보낸 것
 const SEARCH_RE = /검색/; // "PC에서 날씨 검색해줘"처럼 검색이라고 할 때만 검색 결과 페이지를 연다
 const PC_WORDS = ['pc', '컴퓨터', '데스크톱', '데스크탑', '노트북'];
 
 // "PC에 유튜브 띄워놔", "노트북에서 https://… 열어줘", "https://… PC에서 열어줘" → 넣고 답장. 해당하지 않으면 null.
-export async function openFromText(env, message) {
-  if (!OPEN_RE.test(message)) return null;
+// 폰에서는 사이트를 열 수 없으므로 "PC"라는 말이 없어도 "~ 열어줘/띄워줘/켜줘/틀어줘"와 링크만 보낸 것은 PC 대기열로 보낸다.
+// force: 라우터가 open 스킬을 골랐을 때. 아니면(빠른 길) 주소를 끝내 못 찾고 PC도 말하지 않았으면 null을 돌려 라우터에 넘긴다("불 켜줘" 같은 말).
+export async function openFromText(env, message, { force = false } = {}) {
+  const onlyLink = LINK_ONLY_RE.test(message);
+  if (!onlyLink && !force && !OPEN_RE.test(message)) return null;
   const pcs = await listPcs(env);
   const names = [...pcs.map((p) => p.name).filter(Boolean), ...PC_WORDS];
   const plain = message.replace(new RegExp(URL_RE.source, 'gi'), ' ').toLowerCase(); // 주소 안의 'pc' 글자는 보지 않는다
-  const said = names.find((n) => plain.includes(n.toLowerCase()));
-  if (!said) return null;
+  const said = names.find((n) => plain.includes(n.toLowerCase())) ?? '';
   const link = message.match(URL_RE)?.[0]?.replace(/[)\]}>.,!?'"]+$/, '');
   if (link) return enqueueOpen(env, { url: link, said: message });
 
   // 주소 없이 이름만: 즐겨찾기 → 세션 북마크 → 내장 사이트 목록 → Gemini 추정. 검색 결과 페이지는 "검색해줘"일 때만.
   const escaped = said.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const what = message
-    .replace(new RegExp(`${escaped}\\s*(?:에서|에다가?|으로|로|에)?`, 'i'), ' ')
+  const what = (said ? message.replace(new RegExp(`${escaped}\\s*(?:에서|에다가?|으로|로|에)?`, 'i'), ' ') : message)
     .replace(OPEN_RE, '')
     .replace(/\s*(?:을|를)?\s*(?:좀|바로|지금)?\s*$/, '')
     .replace(/\s*(?:을|를)?\s*검색(?:해서|하고)?\s*$/, '')
     .trim();
-  if (!what) return 'PC에서 무엇을 열지 같이 보내 주세요. 예: PC에 유튜브 띄워놔';
+  const sure = Boolean(said) || force; // PC를 말했거나 라우터가 open으로 골랐다
+  if (!what) return sure ? 'PC에서 무엇을 열지 같이 보내 주세요. 예: 유튜브 열어줘' : null;
   if (SEARCH_RE.test(message)) {
     return enqueueOpen(env, { url: `https://www.google.com/search?q=${encodeURIComponent(what)}`, title: `${what} 검색`, said: message, label: `'${what}' 검색 결과를` });
   }
   const { pc } = pickTarget(pcs, message);
-  const found = await findUrl(env, pcs, pc, what);
-  if (!found) return `'${what}' 주소를 찾지 못했어요. 주소를 같이 보내 주세요. 검색 결과를 열려면 "PC에서 ${what} 검색해줘"라고 해 주세요.`;
-  return enqueueOpen(env, { ...found, said: message });
+  const found = await findUrl(env, pcs, pc, what, { ai: sure });
+  if (found) return enqueueOpen(env, { ...found, said: message });
+  return sure ? `'${what}' 주소를 찾지 못했어요. 주소를 같이 보내 주세요. 검색 결과를 열려면 "${what} 검색해줘"라고 해 주세요.` : null;
 }
 
 // ── 7일 지난 작업 ── Cron에서 부른다. 처리되지 않은 것은 지우고 폰에 알린다. 끝난 것은 조용히 지운다.
