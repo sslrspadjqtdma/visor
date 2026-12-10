@@ -9,6 +9,8 @@ import { initAlerts, initMailCard } from './js/mail-view.js';
 import { initKeyHelp } from './js/key-help.js';
 import { initSendPhone } from './js/send-phone-ui.js';
 import { initPanelSessions } from './js/panel-sessions.js';
+import { initRecentClosed } from './js/recent-closed.js';
+import { initFold } from './js/panel-fold.js';
 import { initPanelSummary, summarizePage, takeDrop } from './js/panel-summary.js';
 
 const RECONNECT_MS = 200;
@@ -82,8 +84,11 @@ async function init() {
   step('search', () => initSearch({ aiOnly: true }));
   step('schedule', () => initSchedule({ hidePast: true }));
   step('vaultFeed', () => initVaultFeed({ recent: 3 }));
-  step('sendPhone', () => initSendPhone(document.querySelector('section.vault'), { link: true })); // PC→폰 보내기, [링크 폰으로]는 지금 탭 링크
+  step('todayFold', () => initFold(document.querySelector('#today-toggle'), 'todayOpen'));
+  step('sendPhone', () => initSendPhone(document.querySelector('section.vault'), { one: true })); // 큰 [폰으로 보내기] 하나: 지금 페이지 링크·파일 고르기·파일 놓기
   step('sessions', () => initPanelSessions());
+  step('closed', () => initRecentClosed(document.querySelector('#closed-list'))); // SESSIONS와 나눈 칸
+  step('closedFold', () => initFold(document.querySelector('#closed-toggle'), 'closedOpen'));
   await step('summary', async () => initPanelSummary(isFloat ? (await chrome.tabs.getCurrent()).id : null));
   if (isFloat) return connect('float');
   step('mailCard', () => initMailCard()); // 떠 있는 창에서는 알림 카드가 페이지에 뜬다

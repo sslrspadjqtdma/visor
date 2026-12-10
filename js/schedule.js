@@ -149,7 +149,7 @@ function render() {
   const parts = groups.today.length
     ? [section('오늘', groups.today, now), ...todo, ...upcoming]
     : [...upcoming, ...todo]; // 오늘 일정이 없으면 다가오는 일정을 위로
-  if (isEmpty) parts.push(el('p', { className: 'empty', textContent: '일정이 없습니다. 아래에서 추가하세요.' }));
+  if (isEmpty) parts.push(el('p', { className: 'empty', textContent: form ? '일정이 없습니다. 아래에서 추가하세요.' : '일정 추가는 위 입력칸에 말해 주세요' }));
   if (groups.later.length) parts.push(folded('그 이후', groups.later, now, laterOpen, (open) => (laterOpen = open)));
   if (groups.past.length && !hidePast) parts.push(folded('지난 일정', groups.past, now, pastOpen, (open) => (pastOpen = open)));
   feed.replaceChildren(...parts);
@@ -161,17 +161,19 @@ function tick() {
   const before = today;
   render();
   // 자정이 지나면 입력 폼의 '오늘'도 함께 넘긴다.
-  if (form.elements.date.value === before) form.elements.date.value = today;
+  if (form && form.elements.date.value === before) form.elements.date.value = today;
 }
 
-// AI가 다 채우지 못한 일정을 입력 폼에 옮겨 직접 고치게 한다.
+// AI가 다 채우지 못한 일정을 입력 폼에 옮겨 직접 고치게 한다. 입력 폼이 없는 화면(미니 HUD)이면 false.
 export function fillForm({ title, date, time }) {
+  if (!form) return false;
   const f = form.elements;
   f.title.value = title;
   f.date.value = date;
   f.time.value = time ?? '';
   const next = !title ? f.title : !date ? f.date : f.time;
   next.focus();
+  return true;
 }
 
 async function submit(e) {
@@ -194,9 +196,12 @@ async function submit(e) {
 
 export async function initSchedule(options = {}) {
   hidePast = Boolean(options.hidePast);
-  form.elements.date.value = today;
-  form.after(notice);
-  form.addEventListener('submit', submit);
+  // 미니 HUD에는 입력 폼이 없다(보기·완료 체크만, 추가는 명령창에 말한다).
+  if (form) {
+    form.elements.date.value = today;
+    form.after(notice);
+    form.addEventListener('submit', submit);
+  } else feed.after(notice);
   onChange('schedules', (list) => {
     items = list;
     render();

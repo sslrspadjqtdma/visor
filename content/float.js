@@ -61,11 +61,17 @@ globalThis.VisorFloat ??= (() => {
     const show = (visible) => (drop.hidden = !visible);
     // 드롭 경로 확인용 기록(개발자 도구 콘솔, 기본 수준 '자세히'에서 보임)
     const log = (step, e, extra = {}) => console.debug('[VISOR drop]', step, [...(e.dataTransfer?.types ?? [])], { textLength: e.dataTransfer?.getData('text/plain').length ?? 0, selectionLength: String(getSelection() ?? '').length, target: e.target?.nodeName, ...extra });
-    on('dragstart', (e) => log('1 page dragstart', e, { trusted: e.isTrusted }));
-    on('dragenter', (e) => e.isTrusted && show(true));
+    // 컴퓨터에서 끌어온 파일(페이지에서 시작하지 않은 Files 끌기)은 판을 덮지 않아, 창 안의 [폰으로 보내기]가 직접 받는다.
+    // 페이지의 이미지도 Files를 갖고 오므로 페이지에서 시작한 끌기인지(dragstart)로 가른다.
+    let pageDrag = false;
+    on('dragstart', (e) => {
+      pageDrag = true;
+      log('1 page dragstart', e, { trusted: e.isTrusted });
+    });
+    on('dragenter', (e) => e.isTrusted && (pageDrag || !e.dataTransfer?.types.includes('Files')) && show(true));
     on('dragleave', (e) => !e.relatedTarget && show(false));
-    on('dragend', () => show(false));
-    on('drop', () => show(false));
+    on('dragend', () => ((pageDrag = false), show(false)));
+    on('drop', () => ((pageDrag = false), show(false)));
     const accept = (e) => {
       if (e.type === 'dragenter') log('2 overlay dragenter', e);
       e.preventDefault();
@@ -139,7 +145,7 @@ globalThis.VisorFloat ??= (() => {
     const size = node('div', 'size');
     size.title = '끌어서 크기 바꾸기';
     const drop = node('div', 'drop');
-    drop.textContent = 'SUMMARY에 놓기';
+    drop.textContent = 'SUMMARY에 놓기 · 글·링크·영상·상품명·이미지';
     drop.hidden = true;
     win.append(frame, node('div', 'edge'), node('div', 'line'), grip, size, drop);
     shadow.append(win);

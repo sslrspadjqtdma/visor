@@ -6,7 +6,8 @@ import { docText } from './telegram.js';
 import { askPhone, phoneText, shopLinks } from './phone-button.js';
 import { findVoice, isReading, onReading, startReading, stopReading } from './reader.js';
 import { saveWord } from './words.js';
-import { lensUrl } from './lens.js';
+import { readLinkPage } from './link-drop.js';
+import { scanDropped } from './actions.js';
 import { summaryKey } from './float.js';
 import { isProductTab, productKey, tabCard, textCard } from './price.js';
 import { showCardHere } from './mail-view.js';
@@ -19,6 +20,8 @@ const box = document.querySelector('#summary-body');
 const dropHint = document.querySelector('#drop-hint');
 const MIN_TEXT = 50;
 const MAX_PRODUCT_TEXT = 100; // 상품 페이지에서 이보다 짧은 글을 놓으면 가격 비교 (F30)
+const LINK_TIMEOUT_MS = 20000; // 놓은 링크의 본문·이미지 받기
+const SCAN_TIMEOUT_MS = 60000; // 놓은 이미지 스캔
 const guard = globalThis.VisorGuard; // content/ai-guard.js
 
 let turn = 0; // 닫거나 새로 요약하면 올라가, 늦게 온 결과를 버린다
@@ -231,15 +234,22 @@ async function run(page) {
     return showError({ kind: 'other', message: guard.MESSAGE }, page);
   }
   busy = true;
-  show([el('p', { className: 'hint', textContent: page.video ? '영상을 보고 요약하는 중… 긴 영상은 1~2분 걸려요.' : LOADING[page.mode] })], [button('닫기', close)]);
+  const loading = page.video ? '영상을 보고 요약하는 중… 긴 영상은 1~2분 걸려요.' : page.link ? '페이지를 읽고 요약하는 중…' : LOADING[page.mode];
+  show([el('p', { className: 'hint', textContent: loading })], [button('닫기', close)]);
   let res;
   try {
+    // 놓은 사이트 링크: 새 탭 HUD 링크 놓기와 같은 방법(로그인 정보 없이 받아 본문만, AI 금지 사이트 확인)으로 본문을 읽는다.
+    if (page.link) {
+      Object.assign(page, await readLinkPage(page.link, AbortSignal.timeout(LINK_TIMEOUT_MS)), { link: '', tab: null });
+      if (id !== turn) return;
+    }
     if (page.tab === undefined && !page.video) page.tab = await productTab(page.url);
     if (id !== turn) return; // 그사이 닫았다
     if (page.video) res = await runVideo(page, () => id === turn);
     else res = await chrome.runtime.sendMessage({ type: 'summarize', text: page.text, url: page.url, mode: page.mode });
   } catch (e) {
-    console.error(e);
+    if (e.kind) res = { ok: false, kind: e.kind, message: e.message };
+    else console.error(e);
   }
   if (id !== turn) return;
   busy = false;
@@ -264,6 +274,13 @@ async function runVideo(page, isOpen) {
 }
 
 const summarizeVideoPage = (id) => summarizePage({ video: id, text: '', title: '', url: videoUrl(id) });
+
+// 놓은 사이트 링크(http·https)의 본문을 요약한다. 본문 읽기는 run()이 한다.
+function summarizeLink(link) {
+  if (!/^https?:/i.test(link)) return showHint('웹페이지(http·https) 링크만 요약할 수 있어요.');
+  showHint('');
+  return summarizePage({ link, text: '', title: '', url: link, mode: 'summarize' });
+}
 
 // 유튜브 영상을 보고 있을 때만 [이 영상 요약]을 보여 준다.
 function initVideo() {
@@ -396,12 +413,56 @@ function isTextDrag({ dataTransfer: { types } }) {
 // 웹페이지의 이미지나 링크를 끌고 있는지. 이미지인지 유튜브 영상인지는 놓아야 알 수 있다.
 const isImageDrag = ({ dataTransfer: { types } }) => !ownDrag && types.includes('text/uri-list');
 
-// F30 끌어온 이미지를 Google 렌즈에서 찾는다.
-function findImage(src) {
-  const url = lensUrl(src);
-  if (url) chrome.tabs.create({ url });
-  const hint = src ? '인터넷 주소(http·https)가 있는 이미지만 찾을 수 있어요.' : '글이나 이미지, 유튜브 영상 링크를 놓아 주세요.';
-  showHint(url ? '' : hint);
+// ── 놓은 이미지 스캔 (F36) ── 그림을 받아 스캔(Gemini 1회, 상품이면 가격 비교 카드)하고 결과를 이 칸에 보여 준다. 그림은 저장하지 않는다.
+const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
+const GEMINI_IMAGES = ['image/png', 'image/jpeg', 'image/webp', 'image/heic', 'image/heif'];
+
+const base64 = (blob) =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(',')[1] ?? '');
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+
+// Gemini가 읽지 못하는 꼴(gif·svg·bmp 등)은 PNG로 바꾼다.
+async function imageBlob(src) {
+  const res = await fetch(src, { credentials: 'omit', signal: AbortSignal.timeout(LINK_TIMEOUT_MS) });
+  const blob = await res.blob();
+  if (!res.ok || !blob.type.startsWith('image/')) throw Object.assign(new Error('이미지를 받지 못했어요.'), { kind: 'other' });
+  if (blob.size > MAX_IMAGE_BYTES) throw Object.assign(new Error('이미지가 너무 커요(4MB 이하).'), { kind: 'other' });
+  if (GEMINI_IMAGES.includes(blob.type)) return blob;
+  const bitmap = await createImageBitmap(blob);
+  const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+  canvas.getContext('2d').drawImage(bitmap, 0, 0);
+  return canvas.convertToBlob({ type: 'image/png' });
+}
+
+async function scanDroppedImage(src) {
+  if (busy) return;
+  if (!/^(https?:|data:image\/)/.test(src)) return showHint(src ? '인터넷 주소(http·https)가 있는 이미지만 스캔할 수 있어요.' : '글이나 이미지, 링크를 놓아 주세요.');
+  showHint('');
+  const id = ++turn;
+  shown = null;
+  busy = true;
+  stopReading();
+  show([el('p', { className: 'hint', textContent: '이미지를 보고 알아보는 중…' })], [button('닫기', close)]);
+  let result;
+  try {
+    const tab = await activeTab();
+    const blob = await imageBlob(src);
+    // tabId를 주지 않아 페이지 상품 정보로 건너뛰지 않고 그림 자체를 본다. 제목·주소는 AI 금지 확인과 이름 단서로만 쓴다.
+    const shot = { data: await base64(blob), mimeType: blob.type, url: tab?.url ?? '', title: tab?.title ?? '' };
+    result = await scanDropped(shot, AbortSignal.timeout(SCAN_TIMEOUT_MS));
+  } catch (e) {
+    if (!e.kind) console.error(e);
+    result = { message: e.kind ? e.message : '이미지를 스캔하지 못했어요. 다시 시도하세요.', error: true };
+  }
+  if (id !== turn) return;
+  busy = false;
+  const body = typeof result.message === 'string' ? el('p', { textContent: result.message }) : result.message;
+  const phone = result.error ? [] : [askPhone(`${result.title ?? '스캔'}\n\n${result.phoneBody ?? result.speech ?? ''}`)];
+  show([body, ...phone], [button('닫기', close)], { error: Boolean(result.error) });
 }
 
 // 보고 있는 탭에서 고른 글(바깥 페이지와 iframe 중 가장 긴 것). 읽을 수 없는 페이지면 ''
@@ -484,7 +545,8 @@ export async function takeDrop({ text: dragged, links, image, isLink: linkDrag, 
   const raw = asText ? selection : dragged;
   // 드롭 경로 확인용 기록. path: 어느 글을 썼는지(selection·dragged), then: 다음에 하는 일
   const log = (then, extra = {}) => console.debug('[VISOR drop]', '6 panel takeDrop', [], { draggedLength: dragged.length, selectionLength: selection.length, path: asText ? 'selection' : 'dragged', linkDrag, image: Boolean(image), busy, then, ...extra });
-  if (isLink) return log('image search (link drag without selection)'), findImage(image);
+  // 이미지 → 스캔, 사이트 링크 → 그 페이지 본문 요약
+  if (isLink) return image ? (log('scan image'), scanDroppedImage(image)) : (log('summarize link page', { link }), summarizeLink(link));
   if (busy) return log('stop: busy');
   const text = raw.trim();
   if (videoId(text)) return summarizeVideoPage(videoId(text)); // 주소만 골라 놓았다
