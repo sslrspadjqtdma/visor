@@ -65,11 +65,48 @@ export async function sendLink(text) {
   const res = await fetch(`${API}/bot${token}/sendMessage`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ chat_id: chatId, text: text.slice(0, 4000) }),
+    // 링크 미리보기를 켠다(첫 주소의 제목·그림이 폰에 보인다).
+    body: JSON.stringify({ chat_id: chatId, text: text.slice(0, 4000), link_preview_options: { is_disabled: false } }),
     signal: AbortSignal.timeout(30000),
   }).catch(() => null);
   const data = await res?.json().catch(() => null);
   if (!data?.ok) throw fail('폰으로 보내지 못했어요.');
+}
+
+// ── 링크 보내기 ── "제목\n주소". 폰에서 열 수 없는 주소(chrome://·file:// 등)는 보내지 않는다.
+const BAD_LINK = '이 주소(chrome://·file:// 등)는 폰에서 열 수 없어 보내지 않았어요.';
+const isWebLink = (url) => /^https?:\/\//i.test(url ?? '');
+const linkText = ({ title = '', url }) => (title && title !== url ? `${title}\n${url}` : url);
+
+// page: { title, url }. show(card): 카드를 띄우는 곳. → 보냈으면 true
+export async function sendPageLink(page, show) {
+  const key = `send-phone:${crypto.randomUUID()}`;
+  try {
+    if (!isWebLink(page?.url)) throw fail(BAD_LINK);
+    await sendLink(linkText(page));
+    await show(card(key, { heading: page.title || page.url, lines: [page.url], note: '폰으로 보냈어요.' }));
+    return true;
+  } catch (e) {
+    await show(card(key, { heading: '폰으로 보내지 못했어요', lines: [e.kind ? e.message : '다시 시도하세요.'], failed: true, sticky: true }));
+    return false;
+  }
+}
+
+// 여러 링크를 한 메시지로(세션). heading은 첫 줄. 웹 주소가 아닌 것은 빼고 보낸다.
+export async function sendLinkList(heading, links, show) {
+  const key = `send-phone:${crypto.randomUUID()}`;
+  const web = links.filter((l) => isWebLink(l.url));
+  const skipped = links.length - web.length;
+  try {
+    if (!web.length) throw fail(BAD_LINK);
+    await sendLink([heading, ...web.map(linkText)].join('\n\n'));
+    const lines = [`링크 ${web.length}개`, ...(skipped ? [`열 수 없는 주소 ${skipped}개는 뺐어요.`] : [])];
+    await show(card(key, { heading, lines, note: '폰으로 보냈어요.' }));
+    return true;
+  } catch (e) {
+    await show(card(key, { heading: '폰으로 보내지 못했어요', lines: [e.kind ? e.message : '다시 시도하세요.'], failed: true, sticky: true }));
+    return false;
+  }
 }
 
 // ── 카드 ── 보내는 중 → "폰으로 보냈어요"(또는 실패). 같은 key로 그 자리에서 바꾼다.

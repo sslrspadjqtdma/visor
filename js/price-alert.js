@@ -93,7 +93,7 @@ export function initPrice() {
   chrome.runtime.onInstalled.addListener(async () => {
     await chrome.contextMenus.removeAll();
     chrome.contextMenus.create({ id: MENU, title: '비슷한 상품 찾기', contexts: ['image'] });
-    createSendMenu(); // PC→폰 보내기
+    createSendMenu(); // PC→폰 보내기: 이미지·링크·페이지
   });
   chrome.contextMenus.onClicked.addListener(async ({ menuItemId, srcUrl }, tab) => {
     if (menuItemId !== MENU) return;

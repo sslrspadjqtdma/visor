@@ -1,6 +1,7 @@
 // PC→폰 보내기 화면 부분: HUD·미니 HUD의 [📤 폰으로](파일 고르기, 여러 개)와 SEND 드롭 칸, 카드·Vault 문서에 붙이는 [폰으로 보내기].
 // 보내기와 카드는 send-phone.js. 고른 파일은 이 화면에서 바로 보낸다(서비스 워커로 넘기지 않는다).
-import { loadUrl, nameFromUrl, sendFiles, sendLink } from './send-phone.js';
+import { loadUrl, nameFromUrl, sendFiles, sendLink, sendPageLink } from './send-phone.js';
+import { viewedTab } from './sessions.js';
 import { showCardHere } from './mail-view.js';
 import { el } from './utils.js';
 
@@ -40,8 +41,24 @@ async function dropped(dataTransfer) {
   return [];
 }
 
+// [🔗 폰으로]: 지금 보는 탭(미니 HUD는 그 웹페이지)의 제목과 주소를 보낸다. chrome://·file://은 안내만 한다.
+function sendTabButton() {
+  const b = el('button', { type: 'button', className: 'glow send-phone-button', textContent: '🔗 폰으로', title: '지금 보는 페이지 링크를 폰(텔레그램)으로 보내기' });
+  b.addEventListener('click', async () => {
+    b.disabled = true;
+    try {
+      const tab = await viewedTab();
+      await sendPageLink({ title: tab?.title ?? '', url: tab?.url ?? '' }, show);
+    } finally {
+      b.disabled = false;
+    }
+  });
+  return b;
+}
+
 // [📤 폰으로]와 SEND 드롭 칸을 place 안에 넣는다.
-export function initSendPhone(place) {
+// link: 미니 HUD면 [🔗 폰으로](지금 보는 탭의 제목·주소)도 둔다.
+export function initSendPhone(place, { link = false } = {}) {
   if (!place) return;
   const input = el('input', { type: 'file', multiple: true, hidden: true });
   const button = el('button', { type: 'button', className: 'glow send-phone-button', textContent: '📤 폰으로', title: '파일을 골라 폰(텔레그램)으로 보내기' });
@@ -79,5 +96,6 @@ export function initSendPhone(place) {
       await show({ key: 'send-phone:error', title: 'SEND TO PHONE', time: '', heading: '폰으로 보내지 못했어요', lines: [err.kind ? err.message : '다시 시도하세요.'], buttons: [], failed: true });
     }
   });
-  place.append(el('div', { className: 'send-phone' }, button, zone, input));
+  const linkButton = link ? [sendTabButton()] : [];
+  place.append(el('div', { className: 'send-phone' }, ...linkButton, button, zone, input));
 }
