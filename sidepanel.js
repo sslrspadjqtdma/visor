@@ -41,10 +41,22 @@ function closePanel() {
   else window.close();
 }
 
-// Esc: AI 응답이나 확인 창이 떠 있으면 그것만 닫는다.
+// 떠 있는 창: 제목 줄 버튼([알림]·✕)이 차지하는 오른쪽 너비를 페이지에 알려, 창 이동 손잡이가 버튼을 덮지 않게 한다.
+function reportGrip() {
+  const header = document.querySelector('body > header');
+  const buttons = [...header.children].filter((n) => n.localName !== 'h1');
+  const send = () => {
+    const left = Math.min(...buttons.map((n) => n.getBoundingClientRect().left));
+    if (Number.isFinite(left)) chrome.runtime.sendMessage({ type: 'floatGrip', right: Math.ceil(window.innerWidth - left) + 8 }).catch(() => {});
+  };
+  new ResizeObserver(send).observe(header);
+  send();
+}
+
+// Esc: AI 응답이나 확인 창, 알림함이 떠 있으면 그것만 닫는다.
 function closeByEsc(e) {
   if (e.key !== 'Escape' || e.isComposing) return;
-  if (document.querySelector('dialog[open], #response:not([hidden]), #list-popup:not([hidden])')) return;
+  if (document.querySelector('dialog[open], #response:not([hidden]), #list-popup:not([hidden]), .alert-inbox:not([hidden])')) return;
   if (e.target.closest?.('.session-rename, #session-form, .group-pick')) return; // 이름 쓰기나 고르기만 그만둔다
   closePanel();
 }
@@ -77,6 +89,7 @@ async function init() {
   if (isFloat && !(await unlock())) return;
   step('close', () => document.querySelector('#panel-close').addEventListener('click', closePanel));
   step('alerts', () => initAlerts(document.querySelector('#panel-close'))); // [알림] 알림함
+  if (isFloat) step('grip', reportGrip); // [알림] 버튼이 생긴 뒤에 잰다
   step('keyHelp', () => initKeyHelp({ mini: true })); // ? 단축키 안내
   step('hud', () => initHud());
   step('voiceStatus', () => initVoiceStatus());

@@ -64,7 +64,8 @@ export function initAlertInbox(before, reopen) {
 
   button.addEventListener('click', () => toggle());
   document.addEventListener('keydown', (e) => e.key === 'Escape' && !panel.hidden && toggle(false));
-  document.addEventListener('click', (e) => !panel.hidden && !wrap.contains(e.target) && toggle(false));
+  // 바깥을 누르면 닫는다. 누른 줄이 그사이 다시 그려져 문서에서 빠져도 안쪽으로 보게 composedPath로 본다.
+  document.addEventListener('click', (e) => !panel.hidden && !e.composedPath().includes(wrap) && toggle(false));
   onChange('alertInbox', render);
   render();
 }

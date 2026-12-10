@@ -9,6 +9,7 @@ globalThis.VisorFloat ??= (() => {
   let win = null; // 창
   let box = null; // 사용자가 정한 { left, top, width, height }. 화면이 좁아져도 그대로 기억한다
   let stop = null; // 닫을 때 페이지에 건 이벤트를 모두 푼다
+  let grip = null; // 창 이동 손잡이
 
   const isOpen = () => Boolean(host?.isConnected);
   const send = (type, data) => chrome.runtime.sendMessage({ type, ...data }).catch(() => {}); // 확장프로그램을 새로고침했으면 받는 곳이 없다
@@ -140,7 +141,7 @@ globalThis.VisorFloat ??= (() => {
     frame.allow = 'autoplay; clipboard-write'; // 페이지에서 누른 것만으로도 결과를 읽을 수 있게
     frame.src = src;
     if (!back) frame.addEventListener('load', () => frame.focus(), { once: true });
-    const grip = node('div', 'grip');
+    grip = node('div', 'grip');
     grip.title = '끌어서 옮기기';
     const size = node('div', 'size');
     size.title = '끌어서 크기 바꾸기';
@@ -184,10 +185,17 @@ globalThis.VisorFloat ??= (() => {
     if (on) return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
   }
 
+  // 손잡이가 창 안 제목 줄의 버튼([알림]·✕)을 덮지 않게, 창(iframe)이 알려 준 버튼 줄 너비만큼 오른쪽을 비운다.
+  function setGrip(right) {
+    if (!grip || !Number.isFinite(right)) return;
+    grip.style.right = `${Math.max(60, Math.min(Math.round(right), (box?.width ?? DEFAULT.width) - 60))}px`;
+  }
+
   return {
     close,
     remove,
     hide,
+    setGrip,
     isOpen,
     open,
     // → 'open' | 'closed' | 'refused'
