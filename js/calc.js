@@ -2,6 +2,7 @@
 // eval·Function을 쓰지 않고 직접 읽는다. 금액+통화(100달러 원화로)는 fx로 넘긴다.
 import { readFx } from './fx.js';
 import { el } from './utils.js';
+import { addClip } from './clip-history.js';
 
 // ── 숫자 보여 주기 ──
 
@@ -302,6 +303,7 @@ async function copyText(text) {
     area.remove();
     if (!ok) throw new Error('복사 실패');
   }
+  addClip(text).catch((e) => console.warn('복사 기록:', e.message)); // 붙여넣기 칩·Alt+Shift+V 목록
 }
 
 // → 카드 결과 { title, message, speech }
