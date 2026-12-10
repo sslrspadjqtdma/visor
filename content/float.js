@@ -60,21 +60,15 @@ globalThis.VisorFloat ??= (() => {
   // ── 놓기 ── 크롬은 같은 탭의 다른 출처 iframe에 끌어다 놓는 것을 막는다. 끄는 동안 창 위에 투명한 판을 덮어 대신 받아 넘긴다.
   function initDrop(drop, on) {
     const show = (visible) => (drop.hidden = !visible);
-    // 드롭 경로 확인용 기록(개발자 도구 콘솔, 기본 수준 '자세히'에서 보임)
-    const log = (step, e, extra = {}) => console.debug('[VISOR drop]', step, [...(e.dataTransfer?.types ?? [])], { textLength: e.dataTransfer?.getData('text/plain').length ?? 0, selectionLength: String(getSelection() ?? '').length, target: e.target?.nodeName, ...extra });
     // 컴퓨터에서 끌어온 파일(페이지에서 시작하지 않은 Files 끌기)은 판을 덮지 않아, 창 안의 [폰으로 보내기]가 직접 받는다.
     // 페이지의 이미지도 Files를 갖고 오므로 페이지에서 시작한 끌기인지(dragstart)로 가른다.
     let pageDrag = false;
-    on('dragstart', (e) => {
-      pageDrag = true;
-      log('1 page dragstart', e, { trusted: e.isTrusted });
-    });
+    on('dragstart', () => (pageDrag = true));
     on('dragenter', (e) => e.isTrusted && (pageDrag || !e.dataTransfer?.types.includes('Files')) && show(true));
     on('dragleave', (e) => !e.relatedTarget && show(false));
     on('dragend', () => ((pageDrag = false), show(false)));
     on('drop', () => ((pageDrag = false), show(false)));
     const accept = (e) => {
-      if (e.type === 'dragenter') log('2 overlay dragenter', e);
       e.preventDefault();
       e.stopPropagation();
       e.dataTransfer.dropEffect = 'copy';
@@ -88,18 +82,12 @@ globalThis.VisorFloat ??= (() => {
       e.stopPropagation();
       show(false);
       drop.classList.remove('over');
-      log('3 overlay drop', e, { trusted: e.isTrusted });
       if (!e.isTrusted) return;
       const data = e.dataTransfer;
       // 스크립트도 이미지도 불러오지 않는 문서에서 이미지 주소만 꺼낸다.
       const image = new DOMParser().parseFromString(data.getData('text/html'), 'text/html').querySelector('img[src]');
       // selection: 위키백과처럼 링크가 많은 글을 링크 위에서 끌면 크롬은 링크를 끈 것으로 넘기므로, 고른 글도 함께 보낸다.
-      const payload = { text: data.getData('text/plain'), links: data.getData('text/uri-list'), image: image?.getAttribute('src') ?? '', isLink: data.types.includes('text/uri-list'), selection: String(getSelection() ?? '') };
-      console.debug('[VISOR drop]', '4 send floatDrop', [...data.types], { textLength: payload.text.length, selectionLength: payload.selection.length, isLink: payload.isLink, image: Boolean(payload.image), extensionAlive: Boolean(chrome.runtime?.id) });
-      chrome.runtime.sendMessage({ type: 'floatDrop', ...payload }).then(
-        (res) => console.debug('[VISOR drop]', '4 floatDrop answer', res),
-        (err) => console.debug('[VISOR drop]', '4 floatDrop failed', String(err)),
-      );
+      send('floatDrop', { text: data.getData('text/plain'), links: data.getData('text/uri-list'), image: image?.getAttribute('src') ?? '', isLink: data.types.includes('text/uri-list'), selection: String(getSelection() ?? '') });
     });
   }
 

@@ -22,10 +22,7 @@ function connect(name) {
   const port = chrome.runtime.connect({ name });
   port.onMessage.addListener(async ({ id, page, drop, close }) => {
     if (close) return closePanel();
-    if (drop) {
-      console.debug('[VISOR drop]', '5 iframe received', [], { textLength: drop.text.length, selectionLength: drop.selection.length, isLink: drop.isLink, image: Boolean(drop.image) });
-      return takeDrop(drop);
-    }
+    if (drop) return takeDrop(drop);
     const accepted = await summarizePage(page);
     try {
       port.postMessage({ id, accepted });
