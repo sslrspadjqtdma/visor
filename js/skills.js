@@ -73,7 +73,7 @@ export async function answerQuestion(text, signal, context = '') {
   return { answer, search: data.search === true };
 }
 
-const DOC_TYPES = { ask: '답변', summary: '요약', translate: '번역', brief: '브리핑', plan: '계획', close: '마감', feed: '소식', memo: '메모' };
+const DOC_TYPES = { ask: '답변', summary: '요약', translate: '번역', brief: '브리핑', plan: '계획', close: '마감', feed: '소식', memo: '메모', scan: '스캔', file: '파일' }; // scan·file: 폰에서 보낸 사진·파일 (F44·F45)
 
 // '메모', '메모들'처럼 문서 종류를 뜻하는 낱말인지. 제목이나 태그에 없는 말이라 검색어로 쓰면 아무것도 찾지 못한다.
 const isTypeWord = (word, type) => ['', '들', '장', '목록'].some((end) => word === DOC_TYPES[type] + end || word === type);

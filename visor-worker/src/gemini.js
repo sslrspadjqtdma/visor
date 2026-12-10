@@ -46,13 +46,13 @@ async function requestWithRetry(env, key, body) {
   }
 }
 
-// system + text → 답 글자. json이면 파싱한 값.
-export async function generate(env, { system, text, json = false, temperature }) {
+// system + text → 답 글자. json이면 파싱한 값. image: 함께 볼 그림 { mimeType, data(base64) } (F44 텔레그램 사진)
+export async function generate(env, { system, text, json = false, temperature, image = null }) {
   const key = String(env.GEMINI_KEY ?? '').trim(); // secret을 넣을 때 붙은 줄바꿈·공백은 뗀다
   if (!key) throw new GeminiError('GEMINI_KEY가 없어요. wrangler secret put GEMINI_KEY로 넣어 주세요.');
   const data = await requestWithRetry(env, key, {
     systemInstruction: { parts: [{ text: system }] },
-    contents: [{ role: 'user', parts: [{ text }] }],
+    contents: [{ role: 'user', parts: [...(image ? [{ inline_data: { mime_type: image.mimeType, data: image.data } }] : []), { text }] }],
     generationConfig: { ...(json && { responseMimeType: 'application/json' }), ...(temperature !== undefined && { temperature }) },
   });
   const parts = data.candidates?.[0]?.content?.parts ?? [];

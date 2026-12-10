@@ -3,6 +3,7 @@
 import { addDays, spokenTime } from '../../js/when.js';
 import { dateKey, seoulTime } from '../../js/utils.js';
 import { dueCandidates, markNotified } from './db.js';
+import { receiveDocument, receivePhoto } from './inbox.js';
 import { runCommand } from './skills.js';
 import { sync } from './sync.js';
 
@@ -48,7 +49,15 @@ async function telegram(request, env, ctx) {
   // 텔레그램은 바로 200을 받아야 다시 보내지 않으므로 처리는 뒤에서 한다.
   ctx.waitUntil(
     (async () => {
-      if (!text) return sendTelegram(env, '지금은 글 명령만 받을 수 있어요.');
+      // F44 사진은 스캔해 답하고, F45 파일은 기록만 한다. 둘 다 PC가 /sync로 가져가 VISOR/phone/에 저장한다.
+      try {
+        if (message.photo?.length) return await receivePhoto(env, message);
+        if (message.document) return await receiveDocument(env, message);
+      } catch (e) {
+        console.warn('사진·파일 받기 실패:', e.message);
+        return sendTelegram(env, '사진·파일을 기록하지 못했어요. 잠시 후 다시 보내 주세요.');
+      }
+      if (!text) return sendTelegram(env, '글 명령, 사진, 파일(20MB까지)을 받을 수 있어요.');
       if (text === '/start') return sendTelegram(env, '연결됐어요. 일정·메모·질문을 글로 보내 주세요.');
       try {
         const result = await runCommand(env, text.slice(0, MAX_TEXT));

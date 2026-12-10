@@ -1,0 +1,190 @@
+// F44 사진 스캔·F45 파일 전송 (서비스 워커): Workers /sync로 받은 폰 사진·파일을 확장 봇 토큰으로 텔레그램에서 내려받아
+// 다운로드 폴더 VISOR/phone/에 저장하고, HUD·미니 HUD에 'PHONE SCAN'·'PHONE FILE' 카드를 띄우고 Vault에 남긴다.
+// VISOR가 내려받은 파일이라 F28 다운로드 알림은 뜨지 않는다(byExtensionId). 토큰이 든 주소는 다운로드 기록에 남기지 않게 data: 주소로 저장한다.
+import { get } from './storage.js';
+import { clock, showCard } from './hud-alert.js';
+import { shopParts } from './price.js';
+import { saveDoc } from './vault.js';
+import { scanHead } from './scan-core.js';
+import { seoulIso } from './utils.js';
+
+const API = 'https://api.telegram.org';
+const FOLDER = 'VISOR/phone';
+const TIMEOUT_MS = 60000;
+const MAX_CARDS = 3; // 이보다 많이 밀려 있으면(PC가 꺼져 있었으면) 한 장으로 묶는다
+const KEY = 'phone:';
+
+const fail = (message) => Object.assign(new Error(message), { kind: 'other' });
+
+function sizeOf(bytes) {
+  if (!bytes) return '';
+  if (bytes < 1024) return `${bytes}B`;
+  const unit = Math.min(Math.floor(Math.log2(bytes) / 10), 3);
+  return `${(bytes / 1024 ** unit).toFixed(1)}${['', 'KB', 'MB', 'GB'][unit]}`;
+}
+
+const safeName = (name) => String(name ?? '').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '_').replace(/^[.\s]+|[.\s]+$/g, '').slice(0, 120) || 'file';
+
+function toBase64(buffer) {
+  const bytes = new Uint8Array(buffer);
+  let text = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(text);
+}
+
+// 텔레그램 파일 → ArrayBuffer와 종류. 오류에 주소(토큰)를 담지 않는다.
+async function fetchFile(token, fileId) {
+  const res = await fetch(`${API}/bot${token}/getFile`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ file_id: fileId }),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!data.ok || !data.result?.file_path) throw new Error(`텔레그램 파일 정보 오류(${data.error_code ?? res.status})`);
+  const file = await fetch(`${API}/file/bot${token}/${data.result.file_path}`, { signal: AbortSignal.timeout(TIMEOUT_MS) });
+  if (!file.ok) throw new Error(`텔레그램 파일 받기 오류(${file.status})`);
+  return { buffer: await file.arrayBuffer(), type: file.headers.get('Content-Type')?.split(';')[0] || 'application/octet-stream' };
+}
+
+// 다운로드가 끝날 때까지 기다린다. → 저장한 경로
+function finished(id) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => done(new Error('저장이 끝나지 않았어요.')), TIMEOUT_MS);
+    const listener = (delta) => delta.id === id && ['complete', 'interrupted'].includes(delta.state?.current) && check();
+    function done(error, item) {
+      clearTimeout(timer);
+      chrome.downloads.onChanged.removeListener(listener);
+      error ? reject(error) : resolve(item.filename);
+    }
+    async function check() {
+      const [item] = await chrome.downloads.search({ id });
+      if (item?.state === 'complete') done(null, item);
+      else if (item?.state === 'interrupted') done(new Error(`저장하지 못했어요(${item.error}).`));
+    }
+    chrome.downloads.onChanged.addListener(listener);
+    check();
+  });
+}
+
+async function download(token, item) {
+  const { buffer, type } = await fetchFile(token, item.file_id);
+  const mime = item.kind === 'scan' ? 'image/jpeg' : type;
+  const id = await chrome.downloads.download({
+    url: `data:${mime};base64,${toBase64(buffer)}`,
+    filename: `${FOLDER}/${safeName(item.name)}`,
+    conflictAction: 'uniquify',
+    saveAs: false,
+  });
+  await finished(id);
+  return id;
+}
+
+const fileButtons = (id) => [
+  { label: '열기', type: 'openDownload', data: { id } },
+  { label: '폴더 보기', type: 'showDownload', data: { id } },
+];
+
+// 스캔 결과 → 카드 내용과 Vault 본문
+async function scanParts(scan) {
+  if (!scan) return { heading: '사진', lines: ['사진을 알아보지 못했어요.'], buttons: [], note: '', body: '사진을 알아보지 못했어요.' };
+  const head = scanHead({ ...scan, nameEn: scan.name_en });
+  const shown = scan.name || scan.name_en;
+  const lines = [...head.slice(1), scan.summary].filter(Boolean);
+  let buttons = [];
+  let note = '';
+  const body = [...head, '', scan.summary];
+  if (scan.type === 'product' && scan.query) {
+    // F30 쇼핑몰 검색 버튼(카테고리 맞춤). 가격은 읽어 오지 않는다.
+    buttons = (await shopParts({ query: scan.query, category: scan.category })).buttons;
+    lines.push(`카테고리: ${scan.category}`);
+    body.push('', `- 검색어: ${scan.query}`, `- 카테고리: ${scan.category}`);
+  } else if (scan.wiki) {
+    lines.push(`위키백과: ${scan.wiki.summary}`);
+    note = '출처: 위키백과 · CC BY-SA';
+    buttons = [{ label: '위키백과', type: 'openPhoneLink', data: { url: scan.wiki.url }, keep: true }];
+    body.push('', `> ${scan.wiki.summary}`, '', `출처: [위키백과 「${scan.wiki.title}」](${scan.wiki.url}) · CC BY-SA`);
+  }
+  return { heading: head[0], shown, lines, buttons, note, body: body.join('\n').trim() };
+}
+
+async function handle(token, item) {
+  const id = await download(token, item);
+  const when = seoulIso(new Date(item.at));
+  const saved = `${FOLDER}/${safeName(item.name)}`;
+  if (item.kind === 'scan') {
+    const parts = await scanParts(item.scan);
+    await saveDoc({
+      type: 'scan',
+      name: parts.shown || 'phone',
+      title: `폰 스캔: ${parts.shown || parts.heading}`,
+      summary: item.scan?.summary || parts.heading,
+      body: `${parts.body}\n\n- 사진: ${saved}\n- 받은 시각: ${when}`,
+      tags: ['phone'],
+      source: item.scan?.wiki?.url ?? '',
+    });
+    return { title: 'PHONE SCAN', heading: parts.heading, lines: parts.lines, note: parts.note, buttons: [...parts.buttons, ...fileButtons(id)], name: item.name };
+  }
+  await saveDoc({
+    type: 'file',
+    name: item.name,
+    title: `폰 파일: ${item.name}`,
+    summary: `${item.name} ${sizeOf(item.size)}`,
+    body: `- 파일: ${saved}\n- 크기: ${sizeOf(item.size) || '알 수 없음'}\n- 받은 시각: ${when}`,
+    tags: ['phone'],
+  });
+  return { title: 'PHONE FILE', heading: item.name, lines: [[sizeOf(item.size), when.slice(5, 16).replace('T', ' ')].filter(Boolean).join(' · ')], buttons: fileButtons(id), name: item.name };
+}
+
+async function alert(cards) {
+  if (!cards.length) return;
+  if (cards.length > MAX_CARDS) {
+    const { buttons } = cards.at(-1);
+    const folder = buttons.find((b) => b.type === 'showDownload');
+    const lines = cards.slice(0, 5).map((c) => `${c.title === 'PHONE SCAN' ? '사진' : '파일'} · ${c.name}`);
+    if (cards.length > 5) lines.push(`외 ${cards.length - 5}개`);
+    const heading = `폰에서 온 항목 ${cards.length}개`;
+    await showCard(
+      { key: `${KEY}many`, title: 'PHONE', time: clock(), heading, lines, note: '내용은 Vault에 저장했어요.', buttons: folder ? [folder] : [], sticky: true },
+      { id: `${KEY}many`, title: 'PHONE', message: heading },
+    );
+    return;
+  }
+  for (const { name, ...card } of cards) {
+    const key = `${KEY}${crypto.randomUUID()}`;
+    await showCard({ key, time: clock(), sticky: card.title === 'PHONE SCAN', ...card }, { id: key, title: card.title, message: [card.heading, ...card.lines].join('\n') });
+  }
+}
+
+// /sync로 받은 inbox 항목을 처리한다. skip: 이미 처리해 Workers에 알리는 중인 id. → 이번에 처리한 id들
+// 하나가 실패해도 나머지는 처리하고, 실패한 것은 다음 /sync 때 다시 한다.
+export async function receiveInbox(items, skip = []) {
+  const todo = items.filter((i) => !skip.includes(i.id));
+  if (!todo.length) return [];
+  const { token } = (await get('settings')).telegram;
+  if (!token) throw fail('확장프로그램에 텔레그램 봇 토큰이 없어 폰 사진·파일을 받지 못했어요. 설정의 휴대폰 연동에서 토큰을 넣어 주세요.');
+  const done = [];
+  const cards = [];
+  for (const item of todo) {
+    try {
+      cards.push(await handle(token, item));
+      done.push(item.id);
+    } catch (e) {
+      console.warn('폰 파일 받기:', e.message);
+    }
+  }
+  await alert(cards).catch((e) => console.warn('폰 파일 카드:', e.message));
+  return done;
+}
+
+export const PHONE_INBOX_HANDLERS = {
+  // PHONE SCAN 카드의 [위키백과]. 위키백과 주소만 연다.
+  async openPhoneLink({ url }) {
+    let host = '';
+    try {
+      host = new URL(url).protocol === 'https:' ? new URL(url).hostname : '';
+    } catch {}
+    if (!/^[a-z-]+\.wikipedia\.org$/.test(host)) throw fail('열 수 없는 주소예요.');
+    await chrome.tabs.create({ url });
+  },
+};
