@@ -42,6 +42,7 @@ const DEFAULTS = {
     videoMinutes: 0, // 이보다 긴(분) 유튜브 영상은 요약하기 전에 물어본다(F31). 0이면 30분
     openIn: 'current', // 'current' | 'new'
     blockedSites: [], // V 버튼을 끄는 사이트(호스트 이름)
+    quickTranslate: true, // 영어를 드래그하면 0.4초 뒤 바로 번역 카드(단어 뜻·문장 번역)
     shops: null, // 가격 비교 쇼핑몰(F30) [{ id, name, url, on, tags }]. null이면 기본 목록(shops.js)
     words: [], // 단어장 [{ word, meaning, pos, source, saved }]
     aiGuardCache: {}, // 사이트별 tdmrep.json { 주소: { at, rules } }. 7일 동안 쓴다

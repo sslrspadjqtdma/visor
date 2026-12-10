@@ -29,6 +29,7 @@ import { CAPTURE_HANDLERS } from './js/capture.js';
 import { syncWorkers } from './js/workers-sync.js';
 import { PHONE_INBOX_HANDLERS } from './js/phone-inbox.js';
 import { QUEUE_HANDLERS } from './js/phone-queue.js';
+import { quickHandlers } from './js/quick-translate.js';
 import { keepLive } from './js/live.js';
 import { initSendMenu } from './js/send-phone-menu.js';
 import { PDF_HANDLERS } from './js/pdf.js';
@@ -81,7 +82,7 @@ async function prepare({ hosts, url }) {
   if (blocked) return { show: false };
   const reason = await aiBanReason(url); // 있으면 AI를 쓰지 않는 [메모] 버튼만 띄운다
   const css = await (await fetch(chrome.runtime.getURL('content/popup.css'))).text();
-  return { show: true, css, reason };
+  return { show: true, css, reason, quick: (await get('settings')).quickTranslate }; // quick: 영어 드래그 바로 번역
 }
 
 // 설치하거나 새로고침하기 전에 열려 있던 탭에도 V 버튼을 넣는다. 크롬은 새로 여는 페이지에만 넣어 준다.
@@ -243,6 +244,7 @@ const HANDLERS = {
   ...PDF_HANDLERS, // F40
   ...PHONE_INBOX_HANDLERS, // F44·F45
   ...QUEUE_HANDLERS, // F46
+  ...quickHandlers(aiBanReason), // 영어 드래그 바로 번역
   ...SPEECH_HANDLERS,
   syncRhythm: async (message, sender) => {
     if (isOwnPage(sender)) await syncRhythm();

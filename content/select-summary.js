@@ -11,6 +11,7 @@
   const COPIED_MS = 1000;
   const ui = globalThis.VisorPopup;
   const tools = globalThis.VisorSelect; // content/select-tools.js
+  const quick = globalThis.VisorQuick; // content/quick-translate.js 영어 드래그 바로 번역
   const guard = globalThis.VisorGuard;
 
   let bar = null; // V·[번역]·[메모] 버튼
@@ -21,9 +22,11 @@
   let selected = ''; // V 버튼을 누르면 요약할 글
   let wide = null; // [전체]로 넓힌 선택 { raw: 페이지 선택 글, text: 메뉴·광고를 뺀 글 }
   let toolButtons = [];
+  let shadow = null; // 버튼 줄과 바로 번역 카드를 넣는 Shadow DOM
 
   function mount(css) {
     const root = ui.mount(css);
+    shadow = root;
     if (bar) return;
     vButton = ui.action('V', () => run(isWord(selected) ? 'word' : 'summarize', vButton));
     vButton.className = 'v';
@@ -50,6 +53,7 @@
     root.prepend(bar);
     ui.onChange = () => {
       bar.hidden = true;
+      quick.stop();
       for (const b of bar.children) {
         b.disabled = false;
         b.classList.remove('busy');
@@ -152,7 +156,10 @@
   let dragging = false;
   let point = null; // 마우스를 뗀 자리
 
-  const hide = () => bar && !ui.busy && (bar.hidden = true);
+  function hide() {
+    quick.stop();
+    if (bar && !ui.busy) bar.hidden = true;
+  }
 
   // 마우스를 뗀 자리가 없으면(키보드 선택 등) 선택한 글의 끝에 둔다.
   function buttonPlace() {
@@ -192,6 +199,9 @@
     vButton.setAttribute('aria-label', vButton.title);
     const { x, y } = buttonPlace();
     ui.place(bar, x + 8, y + 8);
+    // 영어면 0.4초 뒤 바로 번역 카드(설정을 껐거나 AI 금지 사이트면 하지 않는다)
+    if (res.data.quick && !reason) quick.start(text, { root: shadow, bar, url: pageUrl(), word: isWord(text) });
+    else quick.stop();
   }
 
   function checkSoon(delay) {
