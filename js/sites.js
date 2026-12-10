@@ -2,6 +2,9 @@
 import { get, update } from './storage.js';
 import { showResponse } from './response.js';
 
+// 내장 사이트 목록(이름 → 공식 주소). Workers도 쓰므로 크롬 API가 없는 site-list.js에 두고 여기서 다시 내보낸다.
+export { SITES, findSite, isKnownSite } from './site-list.js';
+
 // 검색 주소를 직접 만들지 않고 크롬의 기본 검색엔진을 따른다.
 export async function searchWeb(text) {
   try {

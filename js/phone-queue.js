@@ -4,6 +4,16 @@
 import { get, update } from './storage.js';
 import { clock, showCard } from './hud-alert.js';
 import { getShops } from './shops.js';
+import { isKnownSite } from './site-list.js';
+import { listSessions } from './session-folder.js';
+
+const MAX_BOOKMARKS = 200;
+
+// F25 세션 북마크('VISOR 세션' 폴더)의 페이지들 [{ name, url }]
+async function sessionBookmarks() {
+  const sessions = await listSessions().catch(() => []);
+  return sessions.flatMap((s) => s.tabs).filter((t) => webUrl(t.url)).map((t) => ({ name: t.title || t.url, url: t.url })).slice(0, MAX_BOOKMARKS);
+}
 
 const ASKING = 'phoneQueue'; // 묻는 중인 작업 { id: item } (storage.session: 크롬을 다시 켜면 다시 묻는다)
 const KEY = 'queue:';
@@ -29,6 +39,7 @@ export async function pcInfo() {
     name: pcName,
     sites: shortcuts.filter((s) => webUrl(s.url)).map(({ name, url }) => ({ name, url })),
     trusted: trustedSites,
+    bookmarks: await sessionBookmarks(), // 이름만 말한 사이트를 Workers가 찾는 데 쓴다
   };
 }
 
@@ -39,6 +50,8 @@ async function isAllowed(href) {
   const [shortcuts, settings] = await Promise.all([get('shortcuts'), get('settings')]);
   if (shortcuts.some((s) => webUrl(s.url) && bare(new URL(s.url).hostname) === host)) return true;
   if (settings.trustedSites.some((h) => bare(h) === host)) return true;
+  if (isKnownSite(href)) return true; // 내장 사이트 목록(site-list.js)
+  if ((await sessionBookmarks()).some((b) => bare(new URL(b.url).hostname) === host)) return true;
   return getShops(settings).some((s) => s.on && href.startsWith(s.url.split('{q}')[0]));
 }
 
@@ -67,7 +80,9 @@ function askCard(item, url) {
     time: clock(),
     heading: title,
     lines: [url.href.length > 120 ? `${url.href.slice(0, 120)}…` : url.href],
-    note: '폰에서 보낸 주소예요. 즐겨찾기·신뢰한 사이트가 아니라 확인 후 열어요.',
+    note: item.payload.guess
+      ? 'AI가 이름으로 추정한 공식 주소예요. 맞으면 [열기]를 누르세요(이 사이트를 기억해 다음부터 바로 열어요).'
+      : '폰에서 보낸 주소예요. 즐겨찾기·신뢰한 사이트가 아니라 확인 후 열어요.',
     buttons: [
       { label: '열기', type: 'queueOpen', data: { id: item.id } },
       { label: '무시', type: 'queueIgnore', data: { id: item.id } },
@@ -108,7 +123,10 @@ export const QUEUE_HANDLERS = {
   async queueOpen({ id }) {
     const item = (await asking())[id];
     if (!item) throw fail('이미 처리한 작업이에요.');
-    await openTab(webUrl(item.payload.url).href);
+    const url = webUrl(item.payload.url);
+    await openTab(url.href);
+    // AI가 추정한 주소를 열었으면 trustedSites에 기억한다.
+    if (item.payload.guess) await update('settings', (s) => ({ ...s, trustedSites: [...new Set([...s.trustedSites, url.hostname])] }));
     await setAsking(id, null);
     await markDone(id);
   },
