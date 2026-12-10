@@ -64,7 +64,7 @@ async function init() {
   initSearch({ aiOnly: true });
   initSchedule({ hidePast: true });
   initVaultFeed({ recent: 3 });
-  initSendPhone(document.querySelector('section.vault')); // PC→폰 보내기
+  initSendPhone(document.querySelector('section.vault'), { link: true }); // PC→폰 보내기, [🔗 폰으로]는 지금 탭 링크
   initPanelSessions();
   initPanelSummary(isFloat ? (await chrome.tabs.getCurrent()).id : null);
   if (isFloat) return connect('float');

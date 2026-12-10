@@ -2,6 +2,8 @@
 import { deleteSession, listSessions, onSessionsChange, openSession, removeTab, renameSession } from './sessions.js';
 import { openSite } from './sites.js';
 import { dateKey, el, faviconUrl } from './utils.js';
+import { sendLinkList } from './send-phone.js';
+import { showCardHere } from './mail-view.js';
 
 const ICONS = 5;
 const CONFIRM_MS = 3000;
@@ -130,6 +132,8 @@ export async function initSessionCards(box, count) {
           { className: 'session-actions' },
           button('모두 열기', `${name} 세션`, () => openSession(session)),
           button('이름 바꾸기', `${name} 세션`, () => startRename(session)),
+          // 세션의 링크 목록을 한 메시지로 폰에 보낸다
+          button('폰으로 보내기', `${name} 세션`, () => sendLinkList(`세션: ${name}`, tabs, showCardHere)),
           deleteButton(session),
         ),
         el('ul', {}, ...tabs.map((tab) => site(session, tab))),

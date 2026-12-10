@@ -26,6 +26,7 @@ import { get, onChange } from './storage.js';
 import { isTrusted, trust, openSite, searchWeb } from './sites.js';
 import { docView, listView, showVault } from './vault-view.js';
 import { phoneButton } from './phone-button.js';
+import { sendPageLink } from './send-phone.js';
 import { hideResponse, showResponse } from './response.js';
 import { el, normalizeUrl } from './utils.js';
 
@@ -124,6 +125,17 @@ async function tab(text, signal, args) {
     keepOpen: true,
     action: { actionLabel: '모두 닫기', doneLabel: '닫았어요', onClick: closeAll },
   };
+}
+
+// send 스킬: 지금 보는 탭의 링크를 폰으로("이 페이지 폰으로 보내줘"). AI는 라우터 1번뿐.
+async function send(text, signal, args) {
+  if (args?.what && args.what !== 'link') return { message: '지금은 페이지 링크만 보낼 수 있어요. 파일은 [📤 폰으로]를 써 주세요.' };
+  const tab = await viewedTab();
+  if (!tab) return { message: '이 페이지는 폰으로 보낼 수 없어요. chrome://·file:// 같은 주소는 폰에서 열 수 없어요.', error: true };
+  let shown = null;
+  await sendPageLink({ title: tab.title ?? '', url: tab.url }, (card) => (shown = card));
+  if (shown?.failed) return { message: shown.lines.join('\n'), error: true };
+  return { message: ['폰으로 보냈어요.', tab.title, tab.url].filter(Boolean).join('\n') };
 }
 
 // F35: 다른 탭은 조용하고 지금 탭만 소리 나면 [음소거] 버튼으로 지금 탭을 끌지 묻는다.
@@ -458,6 +470,7 @@ const ACTIONS = {
   memo: (text, signal, args) => runMemo(text, args),
   mute, // F35
   tab, // F37
+  send, // 지금 탭 링크를 폰으로
   calc: makeCalc, // F39 숫자+연산·단위면 search.js가 라우터 없이 바로 부른다(AI 0회)
   qr: makeQr, // F38 "QR"·"큐알"이 들어가면 search.js가 라우터 없이 바로 부른다(AI 0회)
   scan, // F36 "스캔"이 들어가면 search.js가 라우터 없이 바로 부른다

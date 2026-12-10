@@ -1,5 +1,7 @@
 // F12 즐겨찾기: 추가·수정·삭제, 드래그 정렬, 파비콘. 최대 12개.
 import { get, update, onChange } from './storage.js';
+import { sendPageLink } from './send-phone.js';
+import { showCardHere } from './mail-view.js';
 import { el, faviconUrl, normalizeUrl } from './utils.js';
 
 export const MAX = 12;
@@ -107,6 +109,7 @@ function openDialog(item) {
   editingId = item?.id ?? null;
   document.querySelector('#shortcut-dialog-title').textContent = item ? '즐겨찾기 수정' : '즐겨찾기 추가';
   document.querySelector('#shortcut-delete').hidden = !item;
+  document.querySelector('#shortcut-phone').hidden = !item; // 저장한 즐겨찾기만 보낸다
   form.elements.siteName.value = item?.name ?? '';
   form.elements.siteUrl.value = item?.url ?? '';
   showError('');
@@ -133,6 +136,13 @@ async function submit(e) {
 export async function initShortcuts() {
   form.addEventListener('submit', submit);
   document.querySelector('#shortcut-cancel').addEventListener('click', () => dialog.close());
+  // 즐겨찾기 링크를 폰으로(이름과 주소 두 줄)
+  document.querySelector('#shortcut-phone').addEventListener('click', async () => {
+    const item = items.find((s) => s.id === editingId);
+    if (!item) return;
+    dialog.close();
+    await sendPageLink({ title: item.name, url: item.url }, showCardHere);
+  });
   document.querySelector('#shortcut-delete').addEventListener('click', () => {
     const id = editingId;
     dialog.close();
