@@ -61,6 +61,7 @@ const DEFAULTS = {
       alerts: true, // 일정 알림과 리마인더를 폰으로도 보낸다
       morningBrief: false,
       weekly: false, // 주간 리포트를 폰으로 보낸다
+      askSend: true, // 요약·번역·스캔·가격·답변 결과 카드 아래에 "폰으로 보낼까요?"를 묻는다. 끄면 작은 [폰으로] 버튼만
       lastBrief: '',
       lastUpdateId: 0,
       lastUpdateAt: 0,

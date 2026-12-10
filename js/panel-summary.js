@@ -3,7 +3,7 @@ import { resultDoc } from './summary-doc.js';
 import { saveMemo } from './memo.js';
 import { saveDoc } from './vault.js';
 import { docText } from './telegram.js';
-import { phoneButton } from './phone-button.js';
+import { askPhone, phoneText, shopLinks } from './phone-button.js';
 import { findVoice, isReading, onReading, startReading, stopReading } from './reader.js';
 import { saveWord } from './words.js';
 import { lensUrl } from './lens.js';
@@ -13,8 +13,7 @@ import { showCardHere } from './mail-view.js';
 import { el } from './utils.js';
 import { summarizeVideo, videoId, videoUrl } from './youtube.js';
 
-const KEY = 'panel-summary'; // 읽기 이름
-const section = document.querySelector('#summary');
+const KEY = 'panel-summary'; // 읽기 이름const section = document.querySelector('#summary');
 const box = document.querySelector('#summary-body');
 const dropHint = document.querySelector('#drop-hint');
 const MIN_TEXT = 50;
@@ -206,8 +205,9 @@ async function showResult(page, data, { silent = false } = {}) {
       ...contents(mode, data, url),
       sourceLine,
       hint,
+      askPhone(docText(doc)), // "폰으로 보낼까요?" 줄. 읽기는 speech만 읽는다
     ],
-    [play, stop, ...priceSwitch(page), saveButton(doc), memoButton(page), other, phoneButton(docText(doc)), button('닫기', close)],
+    [play, stop, ...priceSwitch(page), saveButton(doc), memoButton(page), other, button('닫기', close)],
   );
 
   const voice = await findVoice();
@@ -367,7 +367,11 @@ async function showPriceCard(page, card, id) {
   };
   renderRead();
   const host = el('div', {});
-  show([host], [play, stop, ...textSwitch(page)]);
+  // 카드 아래 "폰으로 보낼까요?": 제목+가격 줄+상품 페이지·쇼핑몰 검색 링크. 읽기는 speech만 읽는다
+  const phone = askPhone(async () =>
+    phoneText({ title: `가격 비교: ${card.heading}`, body: speech.split('\n').slice(1).join('\n'), links: [page.tab?.url && `상품 페이지: ${page.tab.url}`, ...(await shopLinks(card))] }),
+  );
+  show([host, phone], [play, stop, ...textSwitch(page)]);
   await showCardHere(card, { host, onClose: () => id === turn && close() });
   if (await findVoice()) play.hidden = stop.hidden = false;
 }

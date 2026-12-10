@@ -8,7 +8,7 @@ import { translate, lookUp } from './js/translate.js';
 import { saveDoc } from './js/vault.js';
 import { saveMemo } from './js/memo.js';
 import { saveWord } from './js/words.js';
-import { check, docText, sendToPhone } from './js/telegram.js';
+import { check, docText, rememberResult, sendToPhone } from './js/telegram.js';
 import { recordRate } from './js/vitals-data.js';
 import { initChangelog } from './js/changelog.js';
 import { DOWNLOAD_HANDLERS, initDownloadAlert } from './js/download-alert.js';
@@ -254,8 +254,10 @@ const HANDLERS = {
   saveWord: async ({ word, url }) => void (await saveWord(word, url)),
   saveMemo: async ({ text, url }) => void (await saveMemo({ text, url })), // AI를 쓰지 않으므로 차단 규칙을 거치지 않는다 (F29)
   sendSummary: (message) => sendToPhone(docText(resultDoc(message))),
+  rememberSummary: (message) => rememberResult(docText(resultDoc(message))), // V 팝업 결과를 send 스킬 "방금 거 보내줘"용으로
   // 콘텐츠 스크립트는 저장소를 읽지 못하므로 목소리 이름만 알려 준다.
   getVoiceName: async () => (await get('settings')).voiceName,
+  getAskSend: async () => (await get('settings')).telegram.askSend, // 요약 팝업의 "폰으로 보낼까요?" 설정
   openOptions: () => chrome.runtime.openOptionsPage(),
   // 설정 화면이 /start를 기다리는 동안 바로 확인한다.
   checkPhone: async (message, sender) => {
