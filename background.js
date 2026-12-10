@@ -28,6 +28,7 @@ import { morningBrief, runPhoneCommand } from './js/phone.js';
 import { CAPTURE_HANDLERS } from './js/capture.js';
 import { syncWorkers } from './js/workers-sync.js';
 import { PHONE_INBOX_HANDLERS } from './js/phone-inbox.js';
+import { QUEUE_HANDLERS } from './js/phone-queue.js';
 import { keepLive } from './js/live.js';
 import { initSendMenu } from './js/send-phone-menu.js';
 import { PDF_HANDLERS } from './js/pdf.js';
@@ -241,6 +242,7 @@ const HANDLERS = {
   ...CAPTURE_HANDLERS,
   ...PDF_HANDLERS, // F40
   ...PHONE_INBOX_HANDLERS, // F44·F45
+  ...QUEUE_HANDLERS, // F46
   ...SPEECH_HANDLERS,
   syncRhythm: async (message, sender) => {
     if (isOwnPage(sender)) await syncRhythm();

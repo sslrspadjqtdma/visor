@@ -5,9 +5,10 @@ import { dateContext, dateKey, timeKey } from '../../js/utils.js';
 import { generate } from './gemini.js';
 import { addMemo, addSchedule, countMemos, listReminders, listSchedules } from './db.js';
 import { SKILL_FILES } from './skill-files.js';
+import { openFromText } from './queue.js';
 
 // 라우터가 고를 수 있는 스킬(PRD F41에서 scan은 /scan 단계에서 넣는다)
-const SKILLS = ['schedule', 'memo', 'ask', 'wiki', 'weather', 'fx', 'remind', 'brief'];
+const SKILLS = ['schedule', 'memo', 'open', 'ask', 'wiki', 'weather', 'fx', 'remind', 'brief'];
 
 function parseSkill(text) {
   const [, head, body] = text.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/);
@@ -21,7 +22,8 @@ function parseSkill(text) {
 }
 const skill = (name) => parseSkill(SKILL_FILES[name]);
 
-const PHONE_NOTE = '지금은 사용자가 휴대폰에서 불렀다. PC 화면·탭·Vault 버튼은 쓸 수 없고, 답은 텔레그램 글로 보낸다.';
+const PHONE_NOTE =
+  '지금은 사용자가 휴대폰에서 불렀다. PC 화면·탭·Vault 버튼은 쓸 수 없고, 답은 텔레그램 글로 보낸다. 사이트를 열어 달라는 말은 VISOR가 PC에서 열어 주므로(F46) "열 수 없다"고 답하지 않는다.';
 
 // ── 답 만들기 ──
 
@@ -249,4 +251,7 @@ async function brief(env) {
   return reply(lines.join('\n'));
 }
 
-const RUN = { schedule, memo, ask, wiki, weather, fx, remind, brief };
+// F46 폰에서는 사이트를 열 수 없으므로 PC 작업 대기열로 보낸다(queue.js). AI는 이름을 못 찾았을 때 공식 주소 추정 1번만.
+const open = async (env, text) => reply(await openFromText(env, text, { force: true }));
+
+const RUN = { schedule, memo, open, ask, wiki, weather, fx, remind, brief };

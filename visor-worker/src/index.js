@@ -3,8 +3,9 @@
 import { addDays, spokenTime } from '../../js/when.js';
 import { dateKey, seoulTime } from '../../js/utils.js';
 import { dueCandidates, markNotified } from './db.js';
-import { receiveDocument, receivePhoto } from './inbox.js';
 import { openLive, signalPcs } from './live.js';
+import { enqueueOpen, expireQueue, openFromText } from './queue.js';
+import { inboxScan, receiveDocument, receivePhoto, scanLink } from './inbox.js';
 import { runCommand } from './skills.js';
 import { sync } from './sync.js';
 
@@ -12,7 +13,7 @@ import { sync } from './sync.js';
 export { GeminiProxy } from './gemini-proxy.js';
 // 폰→PC 실시간 신호 허브(Hibernation WebSocket). wrangler.toml의 LIVE_HUB 바인딩.
 export { LiveHub } from './live.js';
-import { sendTelegram } from './telegram.js';
+import { answerCallback, sendTelegram } from './telegram.js';
 
 const MAX_TEXT = 2000;
 const json = (body, status = 200) =>
@@ -46,6 +47,7 @@ function unauthorized(request) {
 async function telegram(request, env, ctx) {
   if (!sameSecret(request.headers.get('X-Telegram-Bot-Api-Secret-Token'), String(env.API_TOKEN ?? '').trim())) return new Response('forbidden', { status: 403 });
   const update = await request.json().catch(() => ({}));
+  if (update.callback_query) return callback(update.callback_query, env, ctx);
   const message = update.message ?? update.edited_message;
   if (!message || String(message.chat?.id) !== String(env.CHAT_ID)) return new Response('ok');
   const text = message.text?.trim();
@@ -63,6 +65,9 @@ async function telegram(request, env, ctx) {
       if (!text) return sendTelegram(env, '글 명령, 사진, 파일(20MB까지)을 받을 수 있어요.');
       if (text === '/start') return sendTelegram(env, '연결됐어요. 일정·메모·질문을 글로 보내 주세요.');
       try {
+        // F46 "PC에 ~ 띄워놔", 링크+"PC에서 열어줘": 라우터 없이 PC 작업 대기열로
+        const queued = await openFromText(env, text.slice(0, MAX_TEXT));
+        if (queued) return await sendTelegram(env, queued);
         const result = await runCommand(env, text.slice(0, MAX_TEXT));
         ctx.waitUntil(signalPcs(env)); // 일정·메모가 생겼을 수 있으니 PC가 바로 /sync하게 한다
         const links = result.buttons.filter((b) => b.url).map((b) => `${b.label}: ${b.url}`);
@@ -72,6 +77,22 @@ async function telegram(request, env, ctx) {
         await sendTelegram(env, e.message || '명령을 처리하지 못했어요.');
       }
     })(),
+  );
+  return new Response('ok');
+}
+
+// F46 스캔 답장의 [PC로 보내기](callback_data 'pc:<inbox id>'). 내 chat의 버튼만 받는다.
+function callback(query, env, ctx) {
+  if (String(query.message?.chat?.id ?? query.from?.id) !== String(env.CHAT_ID)) return new Response('ok');
+  ctx.waitUntil(
+    (async () => {
+      const id = Number(/^pc:(\d+)$/.exec(query.data ?? '')?.[1]);
+      const link = id ? scanLink(await inboxScan(env, id)) : null;
+      if (!link) return answerCallback(env, query.id, 'PC로 보낼 주소가 없어요.');
+      const reply = await enqueueOpen(env, link);
+      await answerCallback(env, query.id, reply);
+      await sendTelegram(env, `${reply}\n${link.title}`);
+    })().catch((e) => console.warn('PC로 보내기 실패:', e.message)),
   );
   return new Response('ok');
 }
@@ -126,5 +147,6 @@ export default {
 
   async scheduled(event, env, ctx) {
     ctx.waitUntil(notifyDue(env, new Date(event.scheduledTime)));
+    ctx.waitUntil(expireQueue(env, event.scheduledTime).catch((e) => console.warn('대기열 정리:', e.message))); // F46 7일 지난 작업
   },
 };

@@ -595,3 +595,11 @@ get('settings').then(({ workersUrl: url, workersToken: token }) => {
 });
 get('workersSync').then(renderWorkersSync);
 onChange('workersSync', renderWorkersSync);
+
+// ── F46 이 PC 이름 ──
+const pcName = $('#pc-name');
+pcName.value = (await get('settings')).pcName;
+pcName.addEventListener('change', async () => {
+  await updateSettings({ pcName: pcName.value.replace(/\s+/g, ' ').trim().slice(0, 30) });
+  flashSaved();
+});

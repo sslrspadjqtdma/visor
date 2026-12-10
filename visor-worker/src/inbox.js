@@ -29,11 +29,28 @@ function base64(buffer) {
   return btoa(text);
 }
 
+// → inbox id
 async function record(env, { kind, fileId, name, size, scan = null }) {
-  await env.DB.prepare('INSERT INTO inbox (kind, file_id, name, size, scan, at, done) VALUES (?, ?, ?, ?, ?, ?, 0)')
+  const { meta } = await env.DB.prepare('INSERT INTO inbox (kind, file_id, name, size, scan, at, done) VALUES (?, ?, ?, ?, ?, ?, 0)')
     .bind(kind, fileId, name, size, scan ? JSON.stringify(scan) : null, Date.now())
     .run();
   await signalPcs(env); // 연결된 PC가 바로 /sync로 가져가게
+  return meta.last_row_id;
+}
+
+// F46 스캔 결과에서 PC로 보낼 주소: 상품이면 첫 쇼핑몰 검색(카테고리 맞춤), 아니면 위키백과 문서. 없으면 null
+export function scanLink(scan) {
+  if (scan?.type === 'product' && scan.query) {
+    const shop = getShops({ shops: null }).find((s) => handles(s, scan.category));
+    return shop ? { url: shopUrl(shop, scan.query), title: `${shop.name}: ${scan.query}` } : null;
+  }
+  return scan?.wiki ? { url: scan.wiki.url, title: scan.wiki.title } : null;
+}
+
+// [PC로 보내기]가 가리키는 inbox 스캔 결과
+export async function inboxScan(env, id) {
+  const row = await env.DB.prepare('SELECT scan FROM inbox WHERE id = ?').bind(id).first();
+  return row?.scan ? JSON.parse(row.scan) : null;
 }
 
 // 긴 변 MAX_SIDE 이하 중 가장 큰 것. 다 크면 가장 작은 것.
@@ -76,7 +93,7 @@ async function scanPhoto(env, photo, caption) {
 }
 
 // 폰 답장: product면 상품명과 쇼핑몰 검색 버튼(가격은 말하지 않는다), 그 밖은 설명과 위키백과 요약·출처.
-function scanReply(scan) {
+function scanReply(scan, id) {
   const lines = [...scanHead({ ...scan, nameEn: scan.name_en }), scan.summary];
   const buttons = [];
   if (scan.type === 'product' && scan.query) {
@@ -87,6 +104,7 @@ function scanReply(scan) {
     lines.push('', `위키백과: ${scan.wiki.summary}`, `출처: 위키백과 「${scan.wiki.title}」 · CC BY-SA`);
     buttons.push({ text: '위키백과에서 보기', url: scan.wiki.url });
   }
+  if (scanLink(scan)) buttons.push({ text: 'PC로 보내기', callback_data: `pc:${id}` }); // F46
   lines.push('', 'PC가 켜지면 VISOR 카드로 보여 드릴게요. 저장은 PC에서 고를 수 있어요.');
   return { text: lines.join('\n').replace(/\n{3,}/g, '\n\n').trim(), buttons };
 }
@@ -103,9 +121,9 @@ export async function receivePhoto(env, message) {
   } catch (e) {
     console.warn('사진 스캔 실패:', e.message);
   }
-  await record(env, { kind: 'scan', fileId: photo.file_id, name, size: photo.file_size ?? 0, scan });
+  const id = await record(env, { kind: 'scan', fileId: photo.file_id, name, size: photo.file_size ?? 0, scan });
   if (!scan) return sendTelegram(env, '사진을 알아보지 못했어요. PC가 켜지면 VISOR 카드로 보여 드릴게요.');
-  const { text, buttons } = scanReply(scan);
+  const { text, buttons } = scanReply(scan, id);
   return sendTelegram(env, text, buttons);
 }
 
