@@ -81,7 +81,8 @@ globalThis.VisorFloat ??= (() => {
       const data = e.dataTransfer;
       // 스크립트도 이미지도 불러오지 않는 문서에서 이미지 주소만 꺼낸다.
       const image = new DOMParser().parseFromString(data.getData('text/html'), 'text/html').querySelector('img[src]');
-      send('floatDrop', { text: data.getData('text/plain'), links: data.getData('text/uri-list'), image: image?.getAttribute('src') ?? '', isLink: data.types.includes('text/uri-list') });
+      // selection: 위키백과처럼 링크가 많은 글을 링크 위에서 끌면 크롬은 링크를 끈 것으로 넘기므로, 고른 글도 함께 보낸다.
+      send('floatDrop', { text: data.getData('text/plain'), links: data.getData('text/uri-list'), image: image?.getAttribute('src') ?? '', isLink: data.types.includes('text/uri-list'), selection: String(getSelection() ?? '') });
     });
   }
 

@@ -403,7 +403,17 @@ function findImage(src) {
   showHint(url ? '' : hint);
 }
 
-const inSummary = (e) => e.target instanceof Node && section.contains(e.target);
+// 보고 있는 탭에서 고른 글(바깥 페이지와 iframe 중 가장 긴 것). 읽을 수 없는 페이지면 ''
+async function pageSelection() {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (!/^(https?|file):/.test(tab?.url ?? '')) return '';
+  try {
+    const frames = await chrome.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, func: () => String(getSelection() ?? '').trim() });
+    return frames.map((f) => f.result ?? '').sort((a, b) => b.length - a.length)[0] ?? '';
+  } catch {
+    return '';
+  }
+}
 
 // 보고 있는 탭의 페이지가 AI 이용을 막는 이유. 바깥 페이지와, 글을 고른 iframe을 본다. 막지 않으면 ''.
 async function pageBanReason(tabId) {
@@ -429,7 +439,7 @@ async function currentPage() {
 function onDragOver(e) {
   if (e.target.closest?.('input, textarea')) return section.classList.remove('drop-target');
   e.preventDefault(); // 링크나 파일을 놓아도 패널이 그 주소로 이동하지 않게
-  const ok = inSummary(e) && (isImageDrag(e) || (isTextDrag(e) && !busy));
+  const ok = isImageDrag(e) || (isTextDrag(e) && !busy); // 미니 HUD 어디에 놓아도 받는다
   e.dataTransfer.dropEffect = ok ? 'copy' : 'none';
   section.classList.toggle('drop-target', ok);
   document.body.classList.toggle('text-drag', isTextDrag(e) || isImageDrag(e));
@@ -441,9 +451,10 @@ function endDrag() {
   document.body.classList.remove('text-drag');
 }
 
-function onDrop(e) {
+async function onDrop(e) {
+  if (e.defaultPrevented) return endDrag(); // SEND 칸처럼 다른 곳이 받았다
   const isLink = isImageDrag(e);
-  const ok = inSummary(e) && (isLink || isTextDrag(e));
+  const ok = isLink || isTextDrag(e);
   endDrag();
   if (e.target.closest?.('input, textarea')) return;
   e.preventDefault();
@@ -451,17 +462,22 @@ function onDrop(e) {
   const data = e.dataTransfer;
   const doc = new DOMParser().parseFromString(data.getData('text/html'), 'text/html'); // 스크립트도 이미지도 불러오지 않는다
   const image = doc.querySelector('img[src]')?.getAttribute('src') ?? '';
-  takeDrop({ text: data.getData('text/plain'), links: data.getData('text/uri-list'), image, isLink });
+  const dropped = { text: data.getData('text/plain'), links: data.getData('text/uri-list'), image, isLink };
+  takeDrop({ ...dropped, selection: isLink && !image ? await pageSelection() : '' });
 }
 
 // 놓은 것을 처리한다. 떠 있는 창에서는 페이지(content/float.js)가 대신 받아 넘긴다.
-// text: 글, links: text/uri-list, image: 이미지 주소, isLink: 링크나 이미지를 끌었는지
-export async function takeDrop({ text: raw, links, image, isLink }) {
+// text: 글, links: text/uri-list, image: 이미지 주소, isLink: 링크나 이미지를 끌었는지, selection: 그 페이지에서 고른 글
+export async function takeDrop({ text: dragged, links, image, isLink: linkDrag, selection = '' }) {
   const link = links.split(/\r?\n/).find((l) => l && !l.startsWith('#')) ?? '';
-  if (isLink && videoId(link)) {
+  if (linkDrag && videoId(link)) {
     showHint('');
     return summarizeVideoPage(videoId(link));
   }
+  // 위키백과처럼 링크가 많은 글을 링크 위에서 끌면 크롬은 링크(주소)를 끈 것으로 넘긴다. 이미지가 아니고 고른 글이 있으면 그 글로 본다.
+  const asText = Boolean(linkDrag && !image && selection.trim());
+  const isLink = linkDrag && !asText;
+  const raw = asText ? selection : dragged;
   if (isLink) return findImage(image);
   if (busy) return;
   const text = raw.trim();

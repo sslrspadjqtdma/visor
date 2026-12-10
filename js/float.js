@@ -101,9 +101,9 @@ export const FLOAT_HANDLERS = {
     await update('floatBox', () => ({ left, top, width, height }));
   },
   // 창에 놓은 글·링크·이미지를 창 안의 화면에 넘긴다.
-  floatDrop({ text, links, image, isLink }, { tab }) {
+  floatDrop({ text, links, image, isLink, selection }, { tab }) {
     const string = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
-    floatIn(tab)?.postMessage({ drop: { text: string(text, MAX_TEXT), links: string(links, MAX_TEXT), image: string(image, MAX_TEXT), isLink: isLink === true } });
+    floatIn(tab)?.postMessage({ drop: { text: string(text, MAX_TEXT), links: string(links, MAX_TEXT), image: string(image, MAX_TEXT), isLink: isLink === true, selection: string(selection, MAX_TEXT) } });
   },
 };
 
