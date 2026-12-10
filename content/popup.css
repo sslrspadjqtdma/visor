@@ -407,3 +407,29 @@ button:focus-visible {
 .ask-phone.small {
   justify-content: flex-end;
 }
+
+/* 선택 도구 [문장][문단][전체][복사] */
+.tool {
+  padding: 0 10px;
+  font-size: 12px;
+}
+
+/* 영어 드래그 바로 번역 카드 */
+.quick {
+  position: fixed;
+}
+.quick-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  border: 0;
+  background: none;
+  color: #93b5c9;
+  cursor: pointer;
+  font: inherit;
+}
+.quick-source {
+  margin: 0 0 6px;
+  color: #93b5c9;
+  font-size: 13px;
+}
