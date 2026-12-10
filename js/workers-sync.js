@@ -118,6 +118,15 @@ async function request(url, token, body) {
   return res.json();
 }
 
+// PC→폰 보내기: 확장에 chat ID가 없고 Workers 연동 중이면 Workers의 CHAT_ID를 저장한다. 설정 백업(backup.js SETTINGS)에는 telegram이 없고, 값은 로그에 남기지 않는다.
+async function takeChatId(chatId) {
+  const id = String(chatId ?? '').trim();
+  if (!/^-?\d{1,20}$/.test(id)) return;
+  const { telegram } = await get('settings');
+  if (!telegram.workers || telegram.chatId) return;
+  await update('settings', (s) => (s.telegram.workers && !s.telegram.chatId ? { ...s, telegram: { ...s.telegram, chatId: id } } : s));
+}
+
 // onlyChanged면 올릴 것이 있을 때만 연결한다(로컬에서 고친 직후). 아니면 받기도 한다(1분마다·새 탭).
 // 동기화 중에 또 부르면(실시간 신호가 그사이 왔으면) 끝난 뒤 한 번 더 받는다. 그래야 신호를 놓치지 않는다.
 let again = false;
@@ -151,6 +160,7 @@ export async function syncWorkers({ onlyChanged = false } = {}) {
       await update('workersSync', (s) => ({ ...s, error: e.name === 'TimeoutError' ? 'Workers가 답하지 않아요.' : e.message }));
       return;
     }
+    await takeChatId(data.chatId);
     const touched = await applyRemote(data, known);
     await remember(touched, sent);
     // 보낸 inboxDone은 Workers가 표시했으므로 빼고, 이번에 처리한 것을 다음 /sync 때 알린다.

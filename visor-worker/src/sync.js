@@ -87,10 +87,13 @@ const sinceOf = (v) => (Number.isSafeInteger(Number(v)) ? Number(v) : -1); // �
 
 // GET /sync?since=ms → 변경만 받기. POST /sync { since, schedules, memos } → 올리고 변경 받기.
 // F44·F45 inbox: since와 상관없이 아직 처리하지 않은 사진·파일을 모두 준다(PC가 꺼져 있던 동안 온 것도). POST의 inboxDone은 처리한 id.
+// 확장프로그램이 PC→폰 보내기에 쓸 내 chat ID(wrangler secret CHAT_ID). 확장에 chat ID가 없을 때만 받아 저장한다.
+const chatIdOf = (env) => String(env.CHAT_ID ?? '').trim();
+
 export async function sync(request, env) {
   const now = Date.now();
   if (request.method === 'GET') {
-    return { ...(await changesSince(env, sinceOf(new URL(request.url).searchParams.get('since')), now)), inbox: await inboxItems(env) };
+    return { ...(await changesSince(env, sinceOf(new URL(request.url).searchParams.get('since')), now)), inbox: await inboxItems(env), chatId: chatIdOf(env) };
   }
   const body = await request.json().catch(() => null);
   if (!body || typeof body !== 'object') throw Object.assign(new Error('JSON이 필요해요.'), { status: 400 });
@@ -99,5 +102,5 @@ export async function sync(request, env) {
   const writes = [...schedules.map((i) => scheduleRow(env, i, now)), ...memos.map((i) => memoRow(env, i, now))].filter(Boolean);
   if (writes.length) await env.DB.batch(writes);
   const inbox = await inboxItems(env, Array.isArray(body.inboxDone) ? body.inboxDone : []);
-  return { ...(await changesSince(env, sinceOf(body.since), now)), accepted: writes.length, inbox };
+  return { ...(await changesSince(env, sinceOf(body.since), now)), accepted: writes.length, inbox, chatId: chatIdOf(env) };
 }
