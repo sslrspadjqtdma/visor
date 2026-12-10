@@ -119,11 +119,20 @@ async function request(url, token, body) {
 }
 
 // onlyChanged면 올릴 것이 있을 때만 연결한다(로컬에서 고친 직후). 아니면 받기도 한다(1분마다·새 탭).
+// 동기화 중에 또 부르면(실시간 신호가 그사이 왔으면) 끝난 뒤 한 번 더 받는다. 그래야 신호를 놓치지 않는다.
+let again = false;
+
 export async function syncWorkers({ onlyChanged = false } = {}) {
   const { telegram, workersUrl, workersToken } = await get('settings');
   if (!telegram.workers || !workersUrl || !workersToken) return;
+  let ran = false;
   await navigator.locks.request(LOCK, { ifAvailable: true }, async (lock) => {
-    if (!lock) return;
+    if (!lock) {
+      if (!onlyChanged) again = true;
+      return;
+    }
+    ran = true;
+    again = false;
     const count = await collect();
     if (onlyChanged && !count) return;
     const { since, pending, known, inboxDone = [] } = await get('workersSync');
@@ -160,6 +169,10 @@ export async function syncWorkers({ onlyChanged = false } = {}) {
       inboxDone: [...(s.inboxDone ?? []).filter((id) => !inboxDone.includes(id)), ...received],
     }));
   });
+  if (ran && again) {
+    again = false;
+    await syncWorkers();
+  }
 }
 
 // 설정의 [연결 테스트]: /health에 토큰을 보내 본다. → { ok, message }

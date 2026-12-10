@@ -36,6 +36,16 @@ mode = "smart"
 name = "GEMINI_PROXY"
 class_name = "GeminiProxy"
 
+# 폰→PC 실시간 신호(src/live.js). 확장프로그램이 GET /live로 WebSocket을 열어 두면 텔레그램으로 무엇이 생길 때 "sync"를 보낸다.
+# Hibernation WebSocket이라 쉬는 동안 요금이 들지 않는다. 저장하는 데이터는 없다.
+[[durable_objects.bindings]]
+name = "LIVE_HUB"
+class_name = "LiveHub"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["GeminiProxy"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["LiveHub"]

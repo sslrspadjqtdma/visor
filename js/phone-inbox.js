@@ -210,8 +210,10 @@ export async function receiveInbox(items, skip = []) {
         const card = await photoCard(token, item);
         await setPhoto(item.id, item);
         await showCard(card, { id: card.key, title: card.title, message: `${card.heading}\n저장하시겠습니까?`, requireInteraction: true });
+        console.info(`폰→PC 사진 카드: ${((Date.now() - item.at) / 1000).toFixed(1)}초`); // Workers가 기록한 뒤 카드까지 걸린 시간
       } else {
         files.push(await handleFile(token, item));
+        console.info(`폰→PC 파일 저장: ${((Date.now() - item.at) / 1000).toFixed(1)}초`);
         done.push(item.id);
       }
     } catch (e) {

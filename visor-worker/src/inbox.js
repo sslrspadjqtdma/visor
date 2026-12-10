@@ -6,6 +6,7 @@ import { pickPage } from '../../js/wiki-page.js';
 import { getShops, handles, shopUrl } from '../../js/shops.js';
 import { generate } from './gemini.js';
 import { sendTelegram, telegramFile } from './telegram.js';
+import { signalPcs } from './live.js';
 
 const MAX_SIDE = 1280; // 사진은 긴 변이 이 이하인 것 중 가장 큰 크기로 스캔한다
 const MAX_FILE = 20 * 1024 * 1024; // 텔레그램 봇이 받을 수 있는 크기
@@ -32,6 +33,7 @@ async function record(env, { kind, fileId, name, size, scan = null }) {
   await env.DB.prepare('INSERT INTO inbox (kind, file_id, name, size, scan, at, done) VALUES (?, ?, ?, ?, ?, ?, 0)')
     .bind(kind, fileId, name, size, scan ? JSON.stringify(scan) : null, Date.now())
     .run();
+  await signalPcs(env); // 연결된 PC가 바로 /sync로 가져가게
 }
 
 // 긴 변 MAX_SIDE 이하 중 가장 큰 것. 다 크면 가장 작은 것.
