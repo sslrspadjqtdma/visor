@@ -59,22 +59,34 @@ async function unlock() {
   return true;
 }
 
+// 한 부분이 실패해도 나머지는 계속 띄운다
+// 앞 단계의 비동기 작업은 기다리지 않는다(원래 순서·속도 그대로). 실패는 콘솔에만 남긴다.
+function step(name, run) {
+  const fail = (e) => console.error(`[VISOR] ${name} 초기화 실패:`, e);
+  try {
+    const result = run();
+    return result instanceof Promise ? result.catch(fail) : result;
+  } catch (e) {
+    fail(e);
+  }
+}
+
 async function init() {
   if (isFloat && !(await unlock())) return;
-  document.querySelector('#panel-close').addEventListener('click', closePanel);
-  initAlerts(document.querySelector('#panel-close')); // [알림] 알림함
-  initKeyHelp({ mini: true }); // ? 단축키 안내
-  initHud();
-  initVoiceStatus();
-  initResponse();
-  initSearch({ aiOnly: true });
-  initSchedule({ hidePast: true });
-  initVaultFeed({ recent: 3 });
-  initSendPhone(document.querySelector('section.vault'), { link: true }); // PC→폰 보내기, [링크 폰으로]는 지금 탭 링크
-  initPanelSessions();
-  initPanelSummary(isFloat ? (await chrome.tabs.getCurrent()).id : null);
+  step('close', () => document.querySelector('#panel-close').addEventListener('click', closePanel));
+  step('alerts', () => initAlerts(document.querySelector('#panel-close'))); // [알림] 알림함
+  step('keyHelp', () => initKeyHelp({ mini: true })); // ? 단축키 안내
+  step('hud', () => initHud());
+  step('voiceStatus', () => initVoiceStatus());
+  step('response', () => initResponse());
+  step('search', () => initSearch({ aiOnly: true }));
+  step('schedule', () => initSchedule({ hidePast: true }));
+  step('vaultFeed', () => initVaultFeed({ recent: 3 }));
+  step('sendPhone', () => initSendPhone(document.querySelector('section.vault'), { link: true })); // PC→폰 보내기, [링크 폰으로]는 지금 탭 링크
+  step('sessions', () => initPanelSessions());
+  await step('summary', async () => initPanelSummary(isFloat ? (await chrome.tabs.getCurrent()).id : null));
   if (isFloat) return connect('float');
-  initMailCard(); // 떠 있는 창에서는 알림 카드가 페이지에 뜬다
+  step('mailCard', () => initMailCard()); // 떠 있는 창에서는 알림 카드가 페이지에 뜬다
   connect(`panel:${(await chrome.windows.getCurrent()).id}`);
 }
 

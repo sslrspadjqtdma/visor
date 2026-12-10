@@ -13,7 +13,8 @@ import { showCardHere } from './mail-view.js';
 import { el } from './utils.js';
 import { summarizeVideo, videoId, videoUrl } from './youtube.js';
 
-const KEY = 'panel-summary'; // 읽기 이름const section = document.querySelector('#summary');
+const KEY = 'panel-summary'; // 읽기 이름
+const section = document.querySelector('#summary');
 const box = document.querySelector('#summary-body');
 const dropHint = document.querySelector('#drop-hint');
 const MIN_TEXT = 50;
