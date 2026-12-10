@@ -13,7 +13,7 @@
   "commands": { "_execute_action": { "suggested_key": { "default": "Alt+V" } } },
   "background": { "service_worker": "background.js", "type": "module" },
   "content_scripts": [
-    { "matches": ["<all_urls>"], "js": ["js/voice.js", "content/ai-guard.js", "content/popup.js", "content/price-read.js", "content/select-summary.js"], "run_at": "document_start", "all_frames": true, "match_origin_as_fallback": true },
+    { "matches": ["<all_urls>"], "js": ["js/voice.js", "content/ai-guard.js", "content/popup.js", "content/price-read.js", "content/select-tools.js", "content/select-summary.js"], "run_at": "document_start", "all_frames": true, "match_origin_as_fallback": true },
     { "matches": ["https://mail.google.com/mail/*"], "js": ["content/gmail-watch.js"], "run_at": "document_idle" }
   ],
   "permissions": ["storage", "unlimitedStorage", "favicon", "search", "alarms", "sidePanel", "scripting", "notifications", "offscreen", "downloads", "downloads.open", "debugger", "contextMenus", "bookmarks", "tabGroups", "sessions"],

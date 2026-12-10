@@ -407,3 +407,9 @@ button:focus-visible {
 .ask-phone.small {
   justify-content: flex-end;
 }
+
+/* 선택 도구 [문장][문단][전체][복사] */
+.tool {
+  padding: 0 10px;
+  font-size: 12px;
+}
