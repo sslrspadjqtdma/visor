@@ -32,6 +32,7 @@
 | v3.1 | 2026-12-09 | F41 /sync: 일정·메모를 Workers와 주고받기(나중에 고친 쪽 우선, deleted 표시), 설정에 Workers 주소·API_TOKEN·연결 테스트 |
 | v3.2 | 2026-12-09 | F42 MacroDroid 호출(docs/macrodroid.md, 음성 두 문장 규칙), Gemini 호출을 미국(wnam) Durable Object로 프록시, 503이면 예비 모델로 |
 | v3.3 | 2026-12-10 | MacroDroid 삭제(F42·F47, docs/macrodroid.md, Workers /command·음성 두 문장 규칙). 폰은 텔레그램만, F43 폰 미니 HUD는 /sync 읽기 전용 |
+| v3.5 | 2026-12-10 | F46 텔레그램 입구 PC 작업 대기열(열어줘·띄워줘·링크 → PC에서 열기, 사이트 이름→주소), PC→폰 링크 보내기(미니 HUD·우클릭·즐겨찾기·세션·AI 명령 send) |
 
 ## 개요
 
