@@ -147,6 +147,7 @@
     } catch {
       document.execCommand('copy'); // 페이지가 클립보드를 막았으면 지금 선택을 복사한다
     }
+    ui.send('clipAdd', { text }); // 복사 기록(붙여넣기 칩·Alt+Shift+V 목록)
     button.textContent = '복사했어요';
     setTimeout(() => (button.textContent = '복사'), COPIED_MS);
   }

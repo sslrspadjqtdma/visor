@@ -394,6 +394,16 @@ for (const input of document.querySelectorAll('[data-schedule]')) {
 }
 
 // ── 다운로드 알림 ──
+$('#clip-paste').addEventListener('change', async (e) => {
+  await updateSettings({ clipPaste: e.target.checked });
+  flashSaved();
+});
+
+$('#clip-clear').addEventListener('click', async () => {
+  await update('clipHistory', () => []);
+  flashSaved();
+});
+
 $('#quick-translate').addEventListener('change', async (e) => {
   await updateSettings({ quickTranslate: e.target.checked });
   flashSaved();
@@ -519,6 +529,7 @@ function fillForm(s) {
   $('#auto-read').checked = s.autoRead;
   $('#download-alert').checked = s.downloadAlert;
   $('#quick-translate').checked = s.quickTranslate;
+  $('#clip-paste').checked = s.clipPaste;
   voiceName = s.voiceName;
   for (const input of speechInputs) {
     input.value = s[input.dataset.speech];

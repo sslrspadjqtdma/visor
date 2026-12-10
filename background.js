@@ -30,6 +30,7 @@ import { syncWorkers } from './js/workers-sync.js';
 import { PHONE_INBOX_HANDLERS } from './js/phone-inbox.js';
 import { QUEUE_HANDLERS } from './js/phone-queue.js';
 import { quickHandlers } from './js/quick-translate.js';
+import { CLIP_HANDLERS } from './js/clip-history.js';
 import { keepLive } from './js/live.js';
 import { initSendMenu } from './js/send-phone-menu.js';
 import { PDF_HANDLERS } from './js/pdf.js';
@@ -245,6 +246,7 @@ const HANDLERS = {
   ...PHONE_INBOX_HANDLERS, // F44·F45
   ...QUEUE_HANDLERS, // F46
   ...quickHandlers(aiBanReason), // 영어 드래그 바로 번역
+  ...CLIP_HANDLERS, // 복사 기록·붙여넣기
   ...SPEECH_HANDLERS,
   syncRhythm: async (message, sender) => {
     if (isOwnPage(sender)) await syncRhythm();
