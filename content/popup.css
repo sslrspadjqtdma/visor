@@ -259,6 +259,17 @@ select:focus-visible {
   outline-offset: 2px;
 }
 
+/* F44 폰 사진 미리보기 */
+.mail .preview {
+  display: block;
+  max-width: 100%;
+  max-height: 200px;
+  margin: 8px auto 4px;
+  border: 1px solid #38bdf866;
+  border-radius: 4px;
+  object-fit: contain;
+}
+
 .mail p {
   margin: 4px 0;
 }

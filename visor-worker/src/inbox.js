@@ -12,6 +12,8 @@ const MAX_FILE = 20 * 1024 * 1024; // 텔레그램 봇이 받을 수 있는 크�
 const MAX_CAPTION = 500;
 const MAX_QUERY = 40;
 const MAX_ITEMS = 20; // /sync 한 번에 넘기는 수
+// 사진 캡션에 이런 요청 말이 있을 때만 스캔한다. "이거 어디서 팔아?", "정보 알려줘", "스캔"
+const ASKS = /정보|알려|뭐야|뭐예요|뭐지|뭔지|뭘까|무엇|누구|어디서|어디야|팔아|파는|살\s*수|스캔|찾아/;
 
 // Asia/Seoul 기준 20261210_153000
 const stamp = (d = new Date()) => seoulIso(d).slice(0, 19).replace(/[-:]/g, '').replace('T', '_');
@@ -83,7 +85,7 @@ function scanReply(scan) {
     lines.push('', `위키백과: ${scan.wiki.summary}`, `출처: 위키백과 「${scan.wiki.title}」 · CC BY-SA`);
     buttons.push({ text: '위키백과에서 보기', url: scan.wiki.url });
   }
-  lines.push('', 'PC가 켜지면 VISOR/phone/에 저장할게요.');
+  lines.push('', 'PC가 켜지면 VISOR 카드로 보여 드릴게요. 저장은 PC에서 고를 수 있어요.');
   return { text: lines.join('\n').replace(/\n{3,}/g, '\n\n').trim(), buttons };
 }
 
@@ -91,6 +93,8 @@ export async function receivePhoto(env, message) {
   const photo = pickSize(message.photo);
   const caption = String(message.caption ?? '').slice(0, MAX_CAPTION);
   const name = `photo_${stamp(new Date(message.date * 1000))}.jpg`;
+  // 캡션에 묻는 말이 없으면 스캔·답장 없이 기록만 한다(AI 0회). PC가 켜지면 미리보기 카드로 저장할지 묻는다.
+  if (!ASKS.test(caption)) return record(env, { kind: 'scan', fileId: photo.file_id, name, size: photo.file_size ?? 0 });
   let scan = null;
   try {
     scan = await scanPhoto(env, photo, caption);
@@ -98,7 +102,7 @@ export async function receivePhoto(env, message) {
     console.warn('사진 스캔 실패:', e.message);
   }
   await record(env, { kind: 'scan', fileId: photo.file_id, name, size: photo.file_size ?? 0, scan });
-  if (!scan) return sendTelegram(env, '사진을 알아보지 못했어요. PC가 켜지면 VISOR/phone/에 저장할게요.');
+  if (!scan) return sendTelegram(env, '사진을 알아보지 못했어요. PC가 켜지면 VISOR 카드로 보여 드릴게요.');
   const { text, buttons } = scanReply(scan);
   return sendTelegram(env, text, buttons);
 }

@@ -50,7 +50,22 @@ globalThis.VisorMailCard ??= (() => {
   // sticky면 저절로 닫지 않는다. key가 같은 카드는 1장만 두고, 다시 띄우면 그 자리에서 바꾼다.
   // noClose면 [닫기] 버튼을 두지 않는다.
   // place: { host: 카드를 그릴 곳, onClose: 닫으면 부른다 }. 없으면 화면 위에 쌓는다.
-  function show(css, { key, title, time, heading, lines, buttons, select, note, seen, input, failed, sticky, noClose }, place = {}) {
+  // F44 image: 미리보기 그림(data: 주소). blob URL로 바꿔 보여 주고 닫으면 놓는다.
+  // closeAction: { type, data } [닫기]를 누르면 서비스 워커에 알린다(폰 사진을 다시 띄우지 않게).
+  function preview(image) {
+    const img = document.createElement('img');
+    img.className = 'preview';
+    img.alt = '미리보기';
+    fetch(image)
+      .then((res) => res.blob())
+      .then((blob) => {
+        img.src = URL.createObjectURL(blob);
+      })
+      .catch(() => img.remove());
+    return img;
+  }
+
+  function show(css, { key, title, time, heading, lines, buttons, select, note, seen, input, failed, sticky, noClose, image, closeAction }, place = {}) {
     const card = node('div', failed ? 'mail failed' : 'mail');
     card.setAttribute('role', failed ? 'alert' : 'status');
     const head = node('div', 'mail-head', title);
@@ -58,12 +73,18 @@ globalThis.VisorMailCard ??= (() => {
     const message = node('p', 'hint');
     const pick = node('label', 'pick');
     const actions = node('div', 'actions');
+    const picture = typeof image === 'string' && image.startsWith('data:image/') ? preview(image) : null;
 
     let timer;
     const close = () => {
       clearTimeout(timer);
       card.remove();
+      if (picture?.src.startsWith('blob:')) URL.revokeObjectURL(picture.src);
       place.onClose?.();
+    };
+    const dismiss = () => {
+      if (closeAction) ui.send(closeAction.type, closeAction.data);
+      close();
     };
     const countDown = () => {
       clearTimeout(timer);
@@ -127,11 +148,11 @@ globalThis.VisorMailCard ??= (() => {
     function draw(parts) {
       pick.replaceChildren(...(parts.select ? picker(parts.select) : []));
       message.textContent = parts.note ?? '';
-      actions.replaceChildren(...parts.buttons.map(run), ...(noClose ? [] : [ui.action('닫기', close)]));
+      actions.replaceChildren(...parts.buttons.map(run), ...(noClose ? [] : [ui.action('닫기', dismiss)]));
     }
 
     draw({ buttons, select, note });
-    card.append(head, pick, node('strong', '', heading), ...lines.map((line) => node('p', '', line)), ...(input ? [form(input)] : []), ...(seen ? [seenList(seen)] : []), message, actions);
+    card.append(head, ...(picture ? [picture] : []), pick, node('strong', '', heading), ...lines.map((line) => node('p', '', line)), ...(input ? [form(input)] : []), ...(seen ? [seenList(seen)] : []), message, actions);
     card.addEventListener('mouseenter', () => clearTimeout(timer)); // 마우스를 올려 두면 닫지 않는다
     card.addEventListener('mouseleave', countDown);
 
