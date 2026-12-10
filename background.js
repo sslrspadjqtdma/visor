@@ -269,6 +269,7 @@ const HANDLERS = {
   // 요약 팝업의 [다시 묻지 않기]. 끄기만 한다(다시 켜기는 설정 화면에서)
   neverAskSend: async () => void (await update('settings', (s) => ({ ...s, telegram: { ...s.telegram, askSend: false } }))),
   openOptions: () => chrome.runtime.openOptionsPage(),
+  openFeatures: () => chrome.tabs.create({ url: chrome.runtime.getURL('FEATURES.md') }), // 새로 생긴 것 카드의 [자세히]
   // 설정 화면이 /start를 기다리는 동안 바로 확인한다.
   checkPhone: async (message, sender) => {
     if (isOwnPage(sender)) await checkPhone();
