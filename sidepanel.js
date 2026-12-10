@@ -6,6 +6,7 @@ import { initSearch } from './js/search.js';
 import { initSchedule } from './js/schedule.js';
 import { initVaultFeed } from './js/vault-feed.js';
 import { initAlerts, initMailCard } from './js/mail-view.js';
+import { initKeyHelp } from './js/key-help.js';
 import { initSendPhone } from './js/send-phone-ui.js';
 import { initPanelSessions } from './js/panel-sessions.js';
 import { initPanelSummary, summarizePage, takeDrop } from './js/panel-summary.js';
@@ -59,6 +60,7 @@ async function init() {
   if (isFloat && !(await unlock())) return;
   document.querySelector('#panel-close').addEventListener('click', closePanel);
   initAlerts(document.querySelector('#panel-close')); // [알림] 알림함
+  initKeyHelp({ mini: true }); // ? 단축키 안내
   initHud();
   initVoiceStatus();
   initResponse();

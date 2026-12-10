@@ -2331,3 +2331,37 @@ dialog form {
   padding: 1px 8px;
   font-size: 12px;
 }
+
+/* ? 단축키 안내 */
+.key-help {
+  width: min(460px, 92vw);
+}
+.key-list {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 8px 14px;
+  margin: 12px 0;
+}
+.key-list dd {
+  margin: 0;
+}
+.key-list kbd {
+  padding: 1px 6px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  color: var(--cyan);
+  font: inherit;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+/* 설정 화면 탭: 기본·AI·폰 연동·알림·고급 */
+.option-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.option-tabs [aria-selected="true"] {
+  border-color: var(--cyan);
+  color: var(--cyan);
+}

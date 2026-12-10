@@ -621,3 +621,31 @@ pcName.addEventListener('change', async () => {
   await updateSettings({ pcName: pcName.value.replace(/\s+/g, ' ').trim().slice(0, 30) });
   flashSaved();
 });
+
+// ── 탭: 기본·AI·폰 연동·알림·고급. 주소의 #ai처럼 열 탭을 정할 수 있고, Gemini 키가 없으면 AI 탭부터 ──
+const TABS = ['basic', 'ai', 'phone', 'alert', 'advanced'];
+const tabButtons = [...document.querySelectorAll('.option-tabs [role="tab"]')];
+
+function showTab(name) {
+  const tab = TABS.includes(name) ? name : 'basic';
+  for (const b of tabButtons) {
+    const on = b.dataset.tab === tab;
+    b.setAttribute('aria-selected', String(on));
+    b.tabIndex = on ? 0 : -1;
+  }
+  for (const section of document.querySelectorAll('section[data-tab]')) section.hidden = section.dataset.tab !== tab;
+  if (location.hash !== `#${tab}`) history.replaceState(null, '', `#${tab}`);
+}
+
+for (const b of tabButtons) {
+  b.addEventListener('click', () => showTab(b.dataset.tab));
+  // ←→로 옆 탭
+  b.addEventListener('keydown', (e) => {
+    const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    if (!step) return;
+    const next = tabButtons[(tabButtons.indexOf(b) + step + tabButtons.length) % tabButtons.length];
+    showTab(next.dataset.tab);
+    next.focus();
+  });
+}
+showTab(location.hash.slice(1) || ((await get('settings')).geminiKey ? 'basic' : 'ai'));

@@ -11,6 +11,7 @@ import { initDeck } from './deck.js';
 import { initLinkDrop } from './link-drop.js';
 import { initHud } from './hud.js';
 import { initAlerts, initMailCard } from './mail-view.js';
+import { initKeyHelp } from './key-help.js';
 import { initCube } from './cube.js';
 import { initGuide } from './guide.js';
 import { initVitals } from './vitals.js';
@@ -51,5 +52,6 @@ initDeck();
 initLinkDrop();
 initMailCard();
 initAlerts(document.querySelector('#settings-button')); // [알림] 알림함
+initKeyHelp(); // ? 단축키 안내
 initCube();
 initGuide();
