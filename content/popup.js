@@ -289,7 +289,9 @@ globalThis.VisorPopup = (() => {
     if (id !== job) return; // 기다리는 동안 닫혔다
     if (voice) {
       toggle.hidden = false;
-      play();
+      // 요약(V·링크 드롭)만 바로 읽는다. 번역은 [▶ 읽기]를 눌렀을 때만.
+      if (mode === 'summarize') play();
+      else toggle.textContent = '▶ 읽기';
     } else {
       hint.textContent = '한국어 음성이 없어 읽지 못해요. Windows 설정에서 한국어 음성을 추가하세요.';
       hint.hidden = false;
