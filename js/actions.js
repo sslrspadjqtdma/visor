@@ -2,6 +2,7 @@
 import { pickSkill, runSkill } from './router.js';
 import { addSchedules, guessLine, answerQuestion, searchVault, tellWeather } from './skills.js';
 import { WIKI_NOTICE, askWiki } from './wiki.js';
+import { wikiSentences } from './scan-core.js';
 import { TYPE_LABELS, cleanQuery, findScan, getShot, readPage, saveScan, scanImage, scanWiki } from './scan.js';
 import { itemLabel, recall } from './recall.js';
 import { openList } from './list-popup.js';
@@ -178,32 +179,6 @@ async function banReason(url) {
   const res = await chrome.runtime.sendMessage({ type: 'aiBanReason', url });
   if (!res?.ok) throw new Error('AI 이용 금지 여부를 확인하지 못함');
   return res.data;
-}
-
-const WIKI_SENTENCES = 3;
-const WIKI_CHARS = 300; // 3문장이 이보다 길면 2문장
-const OPEN = '([{（「『〔【';
-const CLOSE = ')]}）」』〕】';
-
-// 위키백과 요약의 앞 2~3문장. 문장 끝(. 다 요)에서만 자르고, 괄호 안에서는 자르지 않는다. 자를 곳이 없으면 ''(위키 부분을 빼고 보여 준다).
-function wikiSentences(text) {
-  const sentences = [];
-  let depth = 0;
-  let from = 0;
-  for (let i = 0; i < text.length && sentences.length < WIKI_SENTENCES; i++) {
-    const c = text[i];
-    if (OPEN.includes(c)) depth++;
-    else if (CLOSE.includes(c)) depth = Math.max(0, depth - 1);
-    const next = text[i + 1];
-    // '.'은 뒤가 띄어쓰기면(3.5는 아님), '다'·'요'는 글 끝이나 줄바꿈 앞이면 문장 끝('바다 위', '그보다 큰'에서 자르지 않게)
-    const end = c === '.' ? next === undefined || /\s/.test(next) : '다요'.includes(c) && (next === undefined || next === '\n') && !/\s/.test(text[i - 1] ?? ' ');
-    if (depth || !end) continue;
-    sentences.push(text.slice(from, i + 1).trim());
-    from = i + 1;
-  }
-  if (!sentences.length) return '';
-  const three = sentences.join(' ');
-  return sentences.length > 2 && three.length > WIKI_CHARS ? sentences.slice(0, 2).join(' ') : three;
 }
 
 // F36 지금 보이는 화면("방금 찍은 거"면 찍어 둔 스샷)을 스캔한다.

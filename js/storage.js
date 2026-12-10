@@ -27,7 +27,7 @@ const DEFAULTS = {
   weather: null, // 최근에 받은 날씨 { city, at, data }
   // F41 Workers 동기화. since: 마지막으로 받은 Workers 시각(ms, 처음 -1). known: 올렸거나 받은 항목의 모양 { 's:id'|'m:id': JSON }.
   // pending: 아직 올리지 못한 변경 { 키: { id, ..., deleted, updatedAt } }. 백업하지 않는다
-  workersSync: { since: -1, known: {}, pending: {}, at: 0, error: '' },
+  workersSync: { since: -1, known: {}, pending: {}, at: 0, error: '', inboxDone: [] }, // inboxDone: 처리했지만 Workers에 아직 알리지 않은 폰 사진·파일 id (F44·F45)
   settings: {
     firstRun: false, // 새 탭에 첫 실행 안내를 띄울지. 처음 설치하거나 [안내 다시 보기]를 누르면 켠다
     geminiKey: '',

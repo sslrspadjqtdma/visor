@@ -2,6 +2,7 @@
 // 같은 항목은 updatedAt(고친 시각, ms)이 나중인 쪽을 남기고, 지운 항목은 deleted로 표시한다.
 // since: 확장프로그램이 마지막으로 받은 Workers 시각. 그 뒤에 Workers가 받은 것(synced_at)만 돌려준다.
 import { seoulIso } from '../../js/utils.js';
+import { inboxItems } from './inbox.js';
 
 const MAX_ITEMS = 500; // 한 번에 받는 변경 수
 const isDay = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
@@ -85,14 +86,18 @@ async function changesSince(env, since, now) {
 const sinceOf = (v) => (Number.isSafeInteger(Number(v)) ? Number(v) : -1); // 처음이면 -1(전부)
 
 // GET /sync?since=ms → 변경만 받기. POST /sync { since, schedules, memos } → 올리고 변경 받기.
+// F44·F45 inbox: since와 상관없이 아직 처리하지 않은 사진·파일을 모두 준다(PC가 꺼져 있던 동안 온 것도). POST의 inboxDone은 처리한 id.
 export async function sync(request, env) {
   const now = Date.now();
-  if (request.method === 'GET') return changesSince(env, sinceOf(new URL(request.url).searchParams.get('since')), now);
+  if (request.method === 'GET') {
+    return { ...(await changesSince(env, sinceOf(new URL(request.url).searchParams.get('since')), now)), inbox: await inboxItems(env) };
+  }
   const body = await request.json().catch(() => null);
   if (!body || typeof body !== 'object') throw Object.assign(new Error('JSON이 필요해요.'), { status: 400 });
   const schedules = Array.isArray(body.schedules) ? body.schedules.slice(0, MAX_ITEMS) : [];
   const memos = Array.isArray(body.memos) ? body.memos.slice(0, MAX_ITEMS) : [];
   const writes = [...schedules.map((i) => scheduleRow(env, i, now)), ...memos.map((i) => memoRow(env, i, now))].filter(Boolean);
   if (writes.length) await env.DB.batch(writes);
-  return { ...(await changesSince(env, sinceOf(body.since), now)), accepted: writes.length };
+  const inbox = await inboxItems(env, Array.isArray(body.inboxDone) ? body.inboxDone : []);
+  return { ...(await changesSince(env, sinceOf(body.since), now)), accepted: writes.length, inbox };
 }

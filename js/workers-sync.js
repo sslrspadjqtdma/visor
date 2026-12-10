@@ -4,6 +4,7 @@
 import { get, update } from './storage.js';
 import { editMemo, memoText, saveMemo } from './memo.js';
 import { deleteDocs } from './vault.js';
+import { receiveInbox } from './phone-inbox.js';
 import { dateKey } from './utils.js';
 
 const LOCK = 'visor:workers-sync';
@@ -125,7 +126,7 @@ export async function syncWorkers({ onlyChanged = false } = {}) {
     if (!lock) return;
     const count = await collect();
     if (onlyChanged && !count) return;
-    const { since, pending, known } = await get('workersSync');
+    const { since, pending, known, inboxDone = [] } = await get('workersSync');
     const pick = (p) => Object.fromEntries(Object.entries(pending).filter(([key]) => key.startsWith(p)));
     const sent = pending;
     let data;
@@ -134,6 +135,7 @@ export async function syncWorkers({ onlyChanged = false } = {}) {
         since,
         schedules: Object.values(pick('s:')),
         memos: Object.values(pick('m:')),
+        inboxDone, // F44·F45 처리한 폰 사진·파일. Workers가 done으로 표시한다
       });
     } catch (e) {
       console.warn('Workers 동기화:', e.message);
@@ -142,7 +144,21 @@ export async function syncWorkers({ onlyChanged = false } = {}) {
     }
     const touched = await applyRemote(data, known);
     await remember(touched, sent);
-    await update('workersSync', (s) => ({ ...s, since: Math.max(-1, data.now - OVERLAP_MS), at: Date.now(), error: '' }));
+    // 보낸 inboxDone은 Workers가 표시했으므로 빼고, 이번에 처리한 것을 다음 /sync 때 알린다.
+    let received = [];
+    let inboxError = '';
+    try {
+      received = await receiveInbox(data.inbox ?? [], inboxDone);
+    } catch (e) {
+      inboxError = e.message;
+    }
+    await update('workersSync', (s) => ({
+      ...s,
+      since: Math.max(-1, data.now - OVERLAP_MS),
+      at: Date.now(),
+      error: inboxError,
+      inboxDone: [...(s.inboxDone ?? []).filter((id) => !inboxDone.includes(id)), ...received],
+    }));
   });
 }
 
