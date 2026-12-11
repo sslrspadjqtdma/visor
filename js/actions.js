@@ -32,6 +32,7 @@ import { sendPageLink } from './send-phone.js';
 import { shopLinks } from './phone-button.js';
 import { lastResult, sendToPhone } from './telegram.js';
 import { hideResponse, showResponse } from './response.js';
+import { download, group, history, quota, read, reopen, split } from './browser-cmd.js';
 import { el, normalizeUrl } from './utils.js';
 
 // 오전·오후를 짐작해 넣은 일정: "오후 2시로 넣었어요 [오전으로 바꾸기]"
@@ -569,6 +570,14 @@ const ACTIONS = {
   plan: routine('plan'),
   close: routine('close'),
   weekly: routine('weekly'),
+  // 브라우저 명령(js/browser-cmd.js)
+  history,
+  reopen,
+  download,
+  read,
+  split,
+  group,
+  quota, // "AI 한도 얼마나 남았어"는 search.js가 라우터 없이 바로 부른다(AI 0회)
 };
 
 // 정해진 스킬을 실행한다. 어떤 스킬인지 onSkill로 알린다.
