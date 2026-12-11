@@ -1,8 +1,10 @@
-// 새 탭 맨 위 얇은 줄 오른쪽의 구글 바(카드 밖, 넘기는 동안 고정): [Gmail][이미지][앱][계정] + [알림][설정]. 미니 HUD에는 넣지 않는다.
+// 새 탭 SYSTEM VITALS 톱니 다이얼 둘레의 버튼 6개: [Gmail][이미지][앱][계정][알림][설정]. 60° 간격으로 고정, 다이얼만 돈다.
+// 다이얼과 가는 빛 선(SVG)으로 잇고, 버튼에 마우스를 올리면 그 선을 따라 빛이 흐른다. 부팅 연출이 끝나면 다이얼에서 하나씩 튀어나온다.
+// 1440px 미만이면 다이얼 아래 한 줄(CSS). 앱 패널·계정 카드·알림함은 SYSTEM VITALS 오른쪽에 펼치고 하나만 열린다. 미니 HUD에는 넣지 않는다.
 // 앱 패널: 위는 '내 즐겨찾기'(설정 googleApps, 백업 포함), 아래는 나머지 구글 앱. 아이콘은 크롬 _favicon(로고 파일을 넣지 않는다).
 // 연필을 누르면 빼기·더하기·끌어서 순서 바꾸기·직접 주소 추가. 계정 카드: 사진·이름은 설정에서(사진은 이 PC에만, accountPhoto),
 // 이메일은 chrome.identity.getProfileUserInfo(OAuth 없음). 링크는 설정 '사이트 여는 위치'(openIn)를 따른다.
-// 바깥을 누르거나 Esc면 닫고, 앱 패널과 계정 카드는 하나만 열린다.
+// 바깥을 누르거나 Esc면 닫는다.
 import { get, onChange, update } from './storage.js';
 import { el, faviconUrl, normalizeUrl } from './utils.js';
 
@@ -40,6 +42,12 @@ const POLICY_LINKS = [
 const MAX_FAVORITES = 30;
 
 const bar = document.querySelector('#google-bar');
+const orbit = document.querySelector('.vital-orbit');
+const ORBIT_R = 40; // 버튼 가운데까지의 반지름(궤도 너비의 %). css/hud.css .orbit-item과 같다
+const DIAL_R = 22; // 빛 선이 시작하는 다이얼 가장자리(%)
+const BUTTON_PX = 22; // 버튼 반지름. 빛 선은 버튼 테두리에서 멈춘다
+const PANEL_GAP = 12;
+const PANEL_WIDTH = 360;
 
 // 설정 '사이트 여는 위치'대로 연다.
 async function openLink(url) {
@@ -51,21 +59,41 @@ async function openLink(url) {
 const favoritesOf = (settings) => (Array.isArray(settings.googleApps) ? settings.googleApps : defaultFavorites());
 const saveFavorites = (list) => update('settings', (s) => ({ ...s, googleApps: list.slice(0, MAX_FAVORITES) }));
 
-// ── 펼치기·닫기 ── 앱 패널과 계정 카드 중 하나만 연다.
-const popups = new Map(); // 버튼 → 패널
+// ── 펼치기·닫기 ── 앱 패널·계정 카드·알림함 중 하나만 연다.
+const popups = new Map(); // 버튼 → { panel, show(on) }
+
+// SYSTEM VITALS 오른쪽, 누른 버튼 높이에 둔다. 다른 패널 위에 뜨고 HUD 밖으로 나가지 않게 줄인다.
+function place(panel, button) {
+  const hud = panel.offsetParent;
+  if (!hud || panel.hidden) return;
+  const box = hud.getBoundingClientRect();
+  const vitals = document.querySelector('.vitals').getBoundingClientRect();
+  const left = vitals.right - box.left + PANEL_GAP;
+  panel.style.left = `${left}px`;
+  panel.style.width = `${Math.max(240, Math.min(PANEL_WIDTH, box.width - left - PANEL_GAP))}px`;
+  panel.style.maxHeight = `${box.height - PANEL_GAP * 2}px`;
+  const want = button.getBoundingClientRect().top - box.top - 20;
+  panel.style.top = `${Math.max(PANEL_GAP, Math.min(want, box.height - panel.offsetHeight - PANEL_GAP))}px`;
+}
+
 function setOpen(button, open) {
-  for (const [b, panel] of popups) {
+  for (const [b, { panel, show }] of popups) {
     const on = open && b === button;
-    panel.hidden = !on;
+    if (panel.hidden === on) show(on);
     b.setAttribute('aria-expanded', String(on));
     if (on) {
+      place(panel, b);
       panel.classList.remove('scan-in');
       void panel.offsetWidth; // 열 때마다 스캔선 연출을 다시
       panel.classList.add('scan-in');
     }
   }
 }
-const isOpen = (button) => !popups.get(button).hidden;
+const isOpen = (button) => !popups.get(button).panel.hidden;
+function addPopup(button, panel, show = (on) => (panel.hidden = !on)) {
+  popups.set(button, { panel, show });
+  button.addEventListener('click', () => setOpen(button, !isOpen(button)));
+}
 
 // ── 앱 패널 ──
 
@@ -93,8 +121,8 @@ function appTile(app, { editing, favorite, index, onRemove, onAdd }) {
 }
 
 function initApps() {
-  const button = bar.querySelector('#gbar-apps');
-  const panel = bar.querySelector('#gbar-apps-panel');
+  const button = document.querySelector('#gbar-apps');
+  const panel = document.querySelector('#gbar-apps-panel');
   const favList = panel.querySelector('.gapp-favorites');
   const restList = panel.querySelector('.gapp-rest');
   const pencil = panel.querySelector('.gapp-pencil');
@@ -163,8 +191,7 @@ function initApps() {
     note.hidden = true;
     render();
   });
-  button.addEventListener('click', () => setOpen(button, !isOpen(button)));
-  popups.set(button, panel);
+  addPopup(button, panel);
 
   const take = (settings) => {
     favorites = favoritesOf(settings);
@@ -177,8 +204,8 @@ function initApps() {
 // ── 계정 카드 ──
 
 function initAccount() {
-  const button = bar.querySelector('#gbar-account');
-  const panel = bar.querySelector('#gbar-account-panel');
+  const button = document.querySelector('#gbar-account');
+  const panel = document.querySelector('#gbar-account-panel');
   const avatars = [button.querySelector('.gbar-avatar'), panel.querySelector('.gbar-avatar')];
   const nameNode = panel.querySelector('.gbar-name');
   const emailNode = panel.querySelector('.gbar-email');
@@ -206,36 +233,101 @@ function initAccount() {
     email = info?.email ?? '';
     render();
   });
-  button.addEventListener('click', () => setOpen(button, !isOpen(button)));
-  popups.set(button, panel);
+  addPopup(button, panel);
   onChange('settings', render);
   onChange('accountPhoto', render);
   render();
 }
 
-export function initGoogleBar() {
+// ── 빛 선 ── 다이얼 가장자리에서 버튼 테두리까지. 궤도 크기가 바뀌면 다시 긋는다.
+function drawLines() {
+  const svg = orbit.querySelector('.orbit-lines');
+  const size = orbit.clientWidth;
+  if (!size) return;
+  const end = ORBIT_R - (BUTTON_PX / size) * 100;
+  const NS = 'http://www.w3.org/2000/svg';
+  svg.replaceChildren(
+    ...[...bar.querySelectorAll('.orbit-item')].map((item, i) => {
+      const a = ((i * 60 - 90) * Math.PI) / 180;
+      const g = document.createElementNS(NS, 'g');
+      g.dataset.i = String(i);
+      for (const name of ['orbit-line', 'orbit-flow']) {
+        const line = document.createElementNS(NS, 'line');
+        line.setAttribute('class', name);
+        line.setAttribute('pathLength', '100');
+        for (const [k, r] of [['1', DIAL_R], ['2', end]]) {
+          line.setAttribute(`x${k}`, (50 + r * Math.cos(a)).toFixed(2));
+          line.setAttribute(`y${k}`, (50 + r * Math.sin(a)).toFixed(2));
+        }
+        g.append(line);
+      }
+      return g;
+    }),
+  );
+}
+
+function initOrbit() {
+  drawLines();
+  new ResizeObserver(drawLines).observe(orbit);
+  const items = [...bar.querySelectorAll('.orbit-item')];
+  items.forEach((item, i) => {
+    const flow = (on) => orbit.querySelector(`.orbit-lines g[data-i="${i}"]`)?.classList.toggle('flow', on);
+    item.addEventListener('pointerenter', () => flow(true));
+    item.addEventListener('pointerleave', () => flow(false));
+    item.addEventListener('focusin', () => flow(true));
+    item.addEventListener('focusout', () => flow(false));
+  });
+  // 부팅 연출(<html data-boot>, js/holo.js)이 끝나면 하나씩 튀어나온다. 움직임 줄이기면 CSS가 바로 보여 준다.
+  const root = document.documentElement;
+  const ready = () => orbit.classList.add('ready');
+  if (!root.dataset.boot) return ready();
+  const watch = new MutationObserver(() => {
+    if (root.dataset.boot) return;
+    watch.disconnect();
+    ready();
+  });
+  watch.observe(root, { attributes: true, attributeFilter: ['data-boot'] });
+}
+
+// alerts: js/alert-inbox.js가 돌려준 { toggle }. 알림함도 같은 자리에 하나만 열린다.
+export function initGoogleBar(alerts) {
   if (!bar) return;
   initApps();
   initAccount();
+  if (alerts) {
+    const panel = document.querySelector('#alert-panel');
+    addPopup(document.querySelector('#alert-button'), panel, (on) => alerts.toggle(on));
+  }
+  // 열린 패널의 크기가 바뀌면(알림 목록이 늦게 그려짐 등) 자리를 다시 맞춘다.
+  const fit = new ResizeObserver(() => {
+    for (const [b, { panel }] of popups) if (!panel.hidden) place(panel, b);
+  });
+  for (const { panel } of popups.values()) fit.observe(panel);
+  addEventListener('resize', () => setOpen(null, false));
+  initOrbit();
   for (const [link, url] of [
     ['#gbar-gmail', 'https://mail.google.com/'],
     ['#gbar-images', 'https://images.google.com/'],
   ]) {
-    bar.querySelector(link).addEventListener('click', (e) => {
+    const node = bar.querySelector(link);
+    node.querySelector('img').src = faviconUrl(url);
+    node.addEventListener('click', (e) => {
       if (e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
       e.preventDefault();
       openLink(url);
     });
   }
-  // 바깥을 누르거나 Esc면 닫는다.
+  // 바깥을 누르거나 Esc면 닫는다. popups의 값은 { panel, show }이다.
+  const anyOpen = () => [...popups.values()].some(({ panel }) => !panel.hidden);
   document.addEventListener('click', (e) => {
-    if ([...popups].some(([b, p]) => !p.hidden && !e.composedPath().some((n) => n === b || n === p))) setOpen(null, false);
+    const path = e.composedPath();
+    if ([...popups].some(([b, { panel }]) => !panel.hidden && !path.includes(b) && !path.includes(panel))) setOpen(null, false);
   });
   // INBOX(js/inbox-face.js)·카드 넘김의 Esc보다 먼저 받도록 window 캡처로, initInboxFace보다 먼저 건다.
   addEventListener(
     'keydown',
     (e) => {
-      if (e.key !== 'Escape' || ![...popups.values()].some((p) => !p.hidden)) return;
+      if (e.key !== 'Escape' || !anyOpen()) return;
       e.preventDefault(); // 카드 넘김·INBOX·다른 Esc 처리보다 먼저 닫기만 한다
       e.stopImmediatePropagation();
       setOpen(null, false);

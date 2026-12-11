@@ -25,7 +25,6 @@
   --fringe-warm-rgb: 255 64 129; /* 색수차 오른쪽 */
   --fringe-cool-rgb: 64 128 255; /* 색수차 왼쪽 */
   --cyan: rgb(var(--cyan-rgb));
-  --gbar-space: 52px; /* 새 탭 맨 위 구글 바 줄(버튼 36px + 위아래 여백). 패널은 이 아래부터 */
   --red: rgb(var(--red-rgb));
   --red-soft: #fca5a5;
   --green: #4ade80;
@@ -298,7 +297,7 @@ h2,
     'bar bar bar' auto / clamp(220px, 19vw, 380px) minmax(0, 1fr) clamp(340px, 26vw, 460px);
   gap: 20px;
   height: 100vh;
-  padding: var(--gbar-space) 20px 20px; /* 맨 위는 구글 바 줄 */
+  padding: 20px;
   overflow: hidden;
 }
 
@@ -947,7 +946,7 @@ h2,
   .hud {
     grid-template-columns: clamp(200px, 17vw, 300px) minmax(0, 1fr) 430px;
     gap: 14px;
-    padding: var(--gbar-space) 14px 14px;
+    padding: 14px;
   }
 
   .hud > .panel {
@@ -2362,93 +2361,202 @@ dialog form {
   color: var(--cyan);
 }
 
-/* ── 새 탭 오른쪽 위 구글 바(js/google-bar.js): 홀로그램 유리 버튼, 하늘색 빛 ── */
-/* 화면 맨 위 얇은 가로줄. 카드 밖(fixed)이라 넘기는 동안·INBOX에서도 그 자리에 있다 */
-.gbar {
-  position: fixed;
-  top: 8px;
-  right: 20px;
-  z-index: 13;
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  height: 36px;
+/* ── SYSTEM VITALS 다이얼 둘레의 버튼 6개(js/google-bar.js): 지름 44px 원형 유리, 하늘색 테두리, 아래 작은 이름 ── */
+/* 궤도: 버튼은 60° 간격으로 고정(다이얼 .gear만 돈다). 1cqw = 궤도 너비의 1% */
+.vital-orbit {
+  position: relative;
+  flex: none;
+  box-sizing: content-box;
+  width: min(100%, 300px);
+  aspect-ratio: 1;
+  margin: auto;
+  padding-bottom: 18px; /* 맨 아래 버튼의 이름 자리 */
+  container-type: inline-size;
 }
-.gbar-button,
-.gbar .alert-button {
-  display: inline-flex;
-  align-items: center;
-  height: 36px;
-  padding: 0 14px;
-  border: 1px solid var(--frame);
-  border-radius: 999px;
+.vital-orbit .dial,
+.orbit-lines,
+.orbit-buttons {
+  position: absolute;
+  inset: 0 0 18px;
+}
+.vital-orbit .dial svg {
+  width: 42cqw;
+}
+.orbit-lines {
+  width: 100%;
+  height: calc(100% - 18px);
+  overflow: visible;
+  pointer-events: none;
+}
+.orbit-line {
+  stroke: rgb(var(--cyan-rgb) / 35%);
+  stroke-width: 0.4;
+}
+.orbit-flow {
+  stroke: var(--cyan);
+  stroke-width: 0.8;
+  stroke-linecap: round;
+  stroke-dasharray: 18 82;
+  stroke-dashoffset: 100;
+  opacity: 0;
+  filter: drop-shadow(0 0 1.5px var(--cyan));
+}
+.orbit-lines .flow .orbit-flow {
+  opacity: 1;
+}
+.orbit-buttons {
+  pointer-events: none;
+}
+.orbit-item {
+  --a: calc(var(--i) * 60deg - 90deg);
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  justify-items: center;
+  width: 44px;
+  margin: -22px 0 0 -22px; /* 버튼 가운데가 자리에 오게 */
+  translate: calc(cos(var(--a)) * 40cqw) calc(sin(var(--a)) * 40cqw);
+  pointer-events: auto;
+}
+.orbit-button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid rgb(var(--cyan-rgb) / 60%);
+  border-radius: 50%;
   background: var(--glass);
   backdrop-filter: var(--glass-blur);
-  color: var(--text);
-  font-size: 12px;
-  line-height: 1.4;
-  text-decoration: none;
-  text-shadow: var(--holo-text-small);
-  box-shadow: inset 0 0 12px rgb(var(--cyan-rgb) / 8%);
+  color: var(--cyan);
+  box-shadow: inset 0 0 12px rgb(var(--cyan-rgb) / 12%);
   cursor: pointer;
   transition: border-color 0.15s, box-shadow 0.15s;
 }
-.gbar-button:hover,
-.gbar-button[aria-expanded='true'],
-.gbar .alert-button:hover {
+.orbit-button:hover,
+.orbit-button:focus-visible,
+.orbit-button[aria-expanded='true'] {
   border-color: var(--cyan);
   box-shadow: var(--glow);
 }
-.gbar .alert-wrap {
-  margin-left: 0;
+.orbit-button > svg {
+  width: 20px;
+  height: 20px;
 }
-.gbar-pop {
-  position: relative;
+.orbit-favicon {
+  filter: drop-shadow(0 0 4px rgb(var(--cyan-rgb) / 45%));
 }
-.gbar-avatar-button {
+.orbit-name {
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.2;
+  white-space: nowrap;
+  pointer-events: none;
+}
+/* 알림: 안 읽은 수를 빨간 점으로 */
+.orbit-button .alert-badge {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  min-width: 16px;
+  box-shadow: 0 0 8px rgb(var(--red-rgb) / 70%);
+}
+.gbar-avatar {
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  border: 1px solid var(--frame);
-  border-radius: 50%;
-  background: none;
-  cursor: pointer;
-}
-.gbar-avatar-button:hover,
-.gbar-avatar-button[aria-expanded='true'] {
-  border-color: var(--cyan);
-  box-shadow: var(--glow);
-}
-.gbar-avatar,
-.account-photo-view {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
+  width: 38px;
+  height: 38px;
   border-radius: 50%;
   background: rgb(var(--cyan-rgb) / 18%) center / cover no-repeat;
   color: var(--text);
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 700;
 }
 .gbar-avatar.big,
 .account-photo-view {
+  display: grid;
+  place-items: center;
   width: 64px;
   height: 64px;
+  border-radius: 50%;
+  background: rgb(var(--cyan-rgb) / 18%) center / cover no-repeat;
+  color: var(--text);
   font-size: 26px;
+  font-weight: 700;
 }
 .account-photo-view {
   flex: none;
   border: 1px solid var(--frame);
 }
-.gbar-panel {
+
+/* 1440px 미만: 다이얼 아래 한 줄 버튼. 다이얼과 빛 선은 원래 크기·모양 그대로 */
+@media (max-width: 1439.98px) {
+  .vital-orbit {
+    display: grid;
+    gap: 8px;
+    width: 100%;
+    aspect-ratio: auto;
+    margin: auto;
+    padding-bottom: 0;
+    container-type: normal;
+  }
+  .vital-orbit .dial {
+    position: static;
+  }
+  .vital-orbit .dial svg {
+    width: clamp(84px, 17vh, 170px);
+  }
+  .orbit-lines {
+    display: none;
+  }
+  .orbit-buttons {
+    position: static;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px 4px;
+  }
+  .orbit-item {
+    position: static;
+    margin: 0;
+    translate: none;
+  }
+}
+
+/* 부팅 연출이 끝날 때까지 숨겼다가, 다이얼 가운데에서 하나씩(60ms 간격) 튀어나와 제자리로 */
+.vital-orbit:not(.ready) .orbit-item {
+  visibility: hidden;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-holo='off']) .vital-orbit.ready .orbit-item {
+    animation: orbit-pop 0.42s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+    animation-delay: calc(var(--i) * 60ms);
+  }
+  :root:not([data-holo='off']) .orbit-lines .flow .orbit-flow {
+    animation: orbit-flow 0.9s linear infinite;
+  }
+}
+@keyframes orbit-pop {
+  from {
+    translate: 0 0;
+    scale: 0.2;
+    opacity: 0;
+  }
+}
+@keyframes orbit-flow {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* 궤도 버튼이 여는 패널: SYSTEM VITALS 오른쪽, 다른 패널 위. 자리·크기는 js/google-bar.js place()가 정한다 */
+.orbit-panel {
   position: absolute;
-  top: calc(100% + 4px); /* 버튼 바로 아래 */
-  right: 0;
-  width: min(340px, 90vw);
-  max-height: 72vh;
+  z-index: 30;
+  width: 360px;
   padding: 12px 14px;
   overflow-y: auto;
   border: 1px solid var(--cyan);
@@ -2457,6 +2565,10 @@ dialog form {
   backdrop-filter: var(--glass-blur);
   box-shadow: var(--glow), 0 10px 30px rgb(var(--black-rgb) / 50%);
 }
+.orbit-panel[hidden] {
+  display: none;
+}
+
 .gapp-head {
   display: flex;
   justify-content: space-between;
@@ -2573,10 +2685,10 @@ a.gapp:hover {
 
 /* 펼칠 때 스캔선이 위에서 아래로 훑으며 드러낸다. 움직임 줄이기·홀로그램 끔이면 바로 보인다 */
 @media (prefers-reduced-motion: no-preference) {
-  :root:not([data-holo='off']) .gbar-panel.scan-in {
+  :root:not([data-holo='off']) .orbit-panel.scan-in {
     animation: gbar-reveal 0.32s ease-out;
   }
-  :root:not([data-holo='off']) .gbar-panel.scan-in::after {
+  :root:not([data-holo='off']) .orbit-panel.scan-in::after {
     content: '';
     position: absolute;
     left: 0;

@@ -54,8 +54,8 @@ initSendPhone(document.querySelector('section.vault')); // PC→폰 보내기
 initDeck();
 initLinkDrop();
 initMailCard();
-initAlerts(document.querySelector('#settings-button')); // [알림] 알림함
-initGoogleBar(); // 오른쪽 위 구글 바(새 탭만)
+// SYSTEM VITALS 다이얼 둘레의 버튼 6개(새 탭만). [알림] 알림함은 그 자리의 버튼과 목록을 쓴다
+initGoogleBar(initAlerts(null, { button: document.querySelector('#alert-button'), panel: document.querySelector('#alert-panel') }));
 initKeyHelp(); // ? 단축키 안내
 showWhatsNew((card) => showCardHere(card)).catch((e) => console.warn('새로 생긴 것:', e.message)); // 버전이 바뀐 뒤 첫 새 탭
 initCardFlip();
