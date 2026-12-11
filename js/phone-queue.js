@@ -7,7 +7,8 @@ import { getShops } from './shops.js';
 import { isKnownSite } from './site-list.js';
 import { listSessions } from './session-folder.js';
 import { closeChosen, restoreTabs, tabsToClose } from './tab-tidy.js';
-import { frontTab, isVisorPage, previousWebTab, runPcCommand } from './pc-run.js';
+import { frontTab, isVisorPage, listedTab, previousWebTab, runPcCommand } from './pc-run.js';
+import { sendLink } from './send-phone.js';
 import { sendToPhone, sendToPhoneButtons } from './telegram.js';
 
 const MAX_BOOKMARKS = 200;
@@ -176,6 +177,15 @@ const TAB_JOBS = {
     return finishClose(job, tab ? { tabs: [tab] } : { tabs: [], why: '그사이 그 탭이 닫혔어요.' });
   },
   restore: (item) => undoClose(item.payload?.job),
+  // "PC 탭 목록"의 [n 닫기]([되돌리기]와 함께)·[n 폰으로](제목·링크)
+  async tabAct(item) {
+    const { job, n, act } = item.payload ?? {};
+    const tab = await listedTab(job, n);
+    if (!tab) return tellPhone(`${n}번 탭은 이미 닫혔거나 목록이 오래됐어요. "PC 탭 목록"을 다시 보내 주세요.`);
+    if (act === 'close') return finishClose(item.id, { tabs: [tab] });
+    if (!isWebUrl(tab.url)) return tellPhone('이 탭 주소는 폰에서 열 수 없어요.');
+    return sendLink(`${tab.title || tab.url}\n${tab.url}`).catch((e) => tellPhone(e.message));
+  },
   // 폰→PC 명령. 중복·오래된 탭 정리는 바로 닫고 [되돌리기]를 보낸다.
   async cmd(item) {
     const result = await runPcCommand(item);

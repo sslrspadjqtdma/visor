@@ -10,7 +10,7 @@ import { readClose } from '../../js/tab-tidy.js';
 import { seoulIso } from '../../js/utils.js';
 import { generate } from './gemini.js';
 import { livePcs, signalPcs } from './live.js';
-import { PC_COMMANDS, readPcCommand } from '../../js/pc-cmd.js';
+import { PC_COMMANDS, pcPhrase, readPcCommand } from '../../js/pc-cmd.js';
 import { sendTelegram } from './telegram.js';
 
 const KEEP_MS = 7 * 24 * 60 * 60 * 1000;
@@ -281,21 +281,37 @@ export async function closeFromText(env, message) {
 export async function cmdFromText(env, message) {
   const kind = readPcCommand(message);
   if (!kind) return null;
-  const { phrase, instant } = PC_COMMANDS[kind];
+  const { instant } = PC_COMMANDS[kind];
+  const phrase = pcPhrase(kind, message);
   const live = (await livePcs(env)) > 0;
-  if (!live && instant) return 'PC가 켜져 있을 때만 할 수 있어요. PC에서 크롬을 켠 뒤 다시 보내 주세요.';
   const pcs = await listPcs(env);
-  const { target, name } = pickTarget(pcs, message);
+  const { target, name, pc } = pickTarget(pcs, message);
+  // "PC 상태": 꺼져 있으면 Workers가 아는 것(마지막 동기화)만 바로 답한다
+  if (!live && kind === 'status') return pcStatusOff(pcs);
+  if (!live && instant) return 'PC가 켜져 있을 때만 할 수 있어요. PC에서 크롬을 켠 뒤 다시 보내 주세요.';
   const said = withoutPc(pcs, message).rest || message; // "PC에서 지금 페이지 가격 비교"의 'PC에서'는 명령이 아니다
-  await insertJob(env, 'cmd', { text: said.slice(0, 500), kind, title: message.slice(0, 60) }, target);
+  const extra = kind === 'status' ? { lastSync: pc?.last_sync ?? 0, name } : {};
+  await insertJob(env, 'cmd', { text: said.slice(0, 500), kind, title: message.slice(0, 60), ...extra }, target);
   return live ? `${name}에서 ${phrase}.` : `${subject(name)} 켜지면 ${phrase}.`;
 }
 
-// 폰 답장의 버튼: [되돌리기](restore)·새 탭을 보던 중 직전 탭을 닫을지 [닫기]·[취소](closeAnswer). 그 작업을 처리한 PC에 다시 보낸다.
-export async function followUp(env, type, job, ok = true) {
+const seoulTimeLabel = (at) => new Date(at).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+
+function pcStatusOff(pcs) {
+  if (!pcs.length) return '연결된 PC가 없어요. PC의 VISOR 설정에서 Workers 연동을 켜 주세요.';
+  return [
+    '지금 실시간으로 연결된 PC가 없어요(꺼져 있거나 크롬이 닫혀 있어요).',
+    ...pcs.map((p) => `- ${p.name || 'PC'}: 마지막 동기화 ${p.last_sync ? seoulTimeLabel(p.last_sync) : '없음'}`),
+  ].join('\n');
+}
+
+// 폰 답장의 버튼: [되돌리기](restore)·새 탭을 보던 중 직전 탭을 닫을지 [닫기]·[취소](closeAnswer)·탭 목록의 [닫기]·[폰으로](tabAct {n, act}).
+// 그 작업을 처리한 PC에 다시 보낸다.
+const FOLLOW_TITLES = { restore: '닫은 탭 되돌리기', closeAnswer: '직전 탭 닫기 확인', tabAct: '탭 목록 버튼' };
+export async function followUp(env, type, job, ok = true, extra = {}) {
   const row = await env.DB.prepare('SELECT locked_by FROM queue WHERE id = ?').bind(job).first();
   if (!row?.locked_by) return false;
-  await insertJob(env, type, { job, ok, title: type === 'restore' ? '닫은 탭 되돌리기' : '직전 탭 닫기 확인' }, row.locked_by);
+  await insertJob(env, type, { job, ok, title: FOLLOW_TITLES[type] ?? type, ...extra }, row.locked_by);
   return true;
 }
 

@@ -12,12 +12,14 @@ import { shopLinks } from './phone-button.js';
 import { showCard } from './hud-alert.js';
 import { muteTabs, readMute } from './mute.js';
 import { addTabs } from './session-folder.js';
-import { timeLabel } from './sessions.js';
 import { duplicateTabs, findTabs, goToTab, idleTabs, minutesLabel, readTabArgs, tabsToClose, readClose } from './tab-tidy.js';
 import { recentTabs } from './tab-history.js';
 import { runSkill } from './router.js';
 import { sendFile, sendLink } from './send-phone.js';
-import { sendToPhone } from './telegram.js';
+import { sendToPhone, sendToPhoneButtons } from './telegram.js';
+import { listSessions, openSession, sameName, timeLabel } from './sessions.js';
+import { watchDownloads } from './download-watch.js';
+import { sessionName } from './pc-cmd.js';
 
 const MAX_TEXT = 15000; // 요약할 본문(background.js와 같은 한도)
 const MAX_LIST = 10;
@@ -255,7 +257,132 @@ async function tabs(text, place) {
   await sendToPhone([`PC에서 '${query}' 탭으로 이동했어요.`, found[0].title || found[0].url, ...(more.length ? ['', `같은 이름의 탭 ${found.length - 1}개 더:`, ...more] : [])].join('\n'));
 }
 
-const RUN = { capture, scan, pdf, qr, summary, price, session, mute, tabs };
+// ── 봇 명령: 보던 페이지·음악·탭 목록·세션 열기·PC 상태·다운로드 알림 ──
+
+// "PC에서 보던 거 보내줘": 맨 앞 창의 지금 탭(VISOR 페이지면 직전 탭) 제목과 링크
+async function page(text, place) {
+  const tab = needTab(place);
+  await sendLink(`${tab.title || tab.url}\n${tab.url}`);
+}
+
+// "PC 음악 멈춰줘"·"다시 틀어줘": 소리 나는 탭의 video·audio를 멈추고(멈춘 탭을 기억), 다시 틀 때는 그 탭들(없으면 지금 탭)을 이어 재생한다.
+const PAUSED = 'mediaPaused'; // [탭 id] (storage.session)
+
+function mediaControl(play) {
+  const list = [...document.querySelectorAll('video, audio')];
+  const targets = play ? list.filter((m) => m.paused && m.currentTime > 0 && !m.ended) : list.filter((m) => !m.paused);
+  for (const m of targets) {
+    if (play) m.play().catch(() => {});
+    else m.pause();
+  }
+  return targets.length;
+}
+
+async function controlTabs(tabs, play) {
+  const hit = [];
+  for (const tab of tabs) {
+    const results = await chrome.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, func: mediaControl, args: [play] }).catch(() => []);
+    if (results.some((r) => r.result > 0)) hit.push(tab);
+  }
+  return hit;
+}
+
+async function media(text, place) {
+  const play = !/멈춰|멈추|멈춤|정지|스톱/.test(text);
+  if (!play) {
+    const audible = (await chrome.tabs.query({ audible: true })).filter((t) => isWebUrl(t.url));
+    if (!audible.length) return void (await sendToPhone('PC에서 소리 나는 탭이 없어요.'));
+    const hit = await controlTabs(audible, false);
+    await chrome.storage.session.set({ [PAUSED]: hit.map((t) => t.id) });
+    const lines = hit.length ? [`PC에서 탭 ${hit.length}개를 멈췄어요. "다시 틀어줘"라고 하면 이어서 재생해요.`, ...hit.map((t) => `- ${t.title || t.url}`)] : ['소리 나는 탭을 멈추지 못했어요. 그 사이트가 막았을 수 있어요. "PC 소리 꺼줘"(음소거)를 써 보세요.'];
+    return void (await sendToPhone(lines.join('\n')));
+  }
+  const { [PAUSED]: ids = [] } = await chrome.storage.session.get(PAUSED);
+  const saved = (await Promise.all(ids.map((id) => chrome.tabs.get(id).catch(() => null)))).filter(Boolean);
+  const tabs = saved.length ? saved : place.tab ? [place.tab] : [];
+  if (!tabs.length) return void (await sendToPhone('다시 틀 탭이 없어요. 멈춘 탭이 닫혔거나 PC에서 보는 웹페이지가 없어요.'));
+  const hit = await controlTabs(tabs, true);
+  await chrome.storage.session.remove(PAUSED);
+  await sendToPhone(hit.length ? [`PC에서 탭 ${hit.length}개를 다시 틀었어요.`, ...hit.map((t) => `- ${t.title || t.url}`)].join('\n') : '다시 틀 영상·음악을 찾지 못했어요. 사이트가 자동 재생을 막았을 수 있어요.');
+}
+
+// "PC 탭 목록": 번호 붙인 목록과 줄마다 [n 닫기][n 폰으로]. 버튼은 Workers를 거쳐 tabAct 작업으로 온다(phone-queue.js).
+const LISTS = 'tabLists'; // { 작업 id: [탭 id] } 최근 5개 (storage.session)
+const MAX_TAB_LIST = 15;
+
+async function tablist(text, place, signal, job) {
+  const wins = await chrome.windows.getAll({ populate: true, windowTypes: ['normal'] });
+  const all = wins.flatMap((w) => w.tabs).filter((t) => isWebUrl(t.url));
+  if (!all.length) return void (await sendToPhone('PC에 열린 웹페이지 탭이 없어요.'));
+  const shown = all.slice(0, MAX_TAB_LIST);
+  const lists = (await chrome.storage.session.get(LISTS))[LISTS] ?? {};
+  const kept = Object.entries({ ...lists, [job.id]: shown.map((t) => t.id) }).slice(-5);
+  await chrome.storage.session.set({ [LISTS]: Object.fromEntries(kept) });
+  const host = (url) => new URL(url).hostname.replace(/^www\./, '');
+  const lines = [
+    `PC 탭 ${all.length}개 (창 ${wins.length}개)${all.length > shown.length ? `, 앞 ${shown.length}개` : ''}`,
+    ...shown.map((t, i) => `${i + 1}. ${(t.title || t.url).slice(0, 60)}${t.active ? ' (보는 중)' : ''}${t.audible ? ' (소리)' : ''} · ${host(t.url)}`),
+  ];
+  const rows = shown.map((t, i) => [
+    { text: `${i + 1} 닫기`, callback_data: `tc:${job.id}:${i + 1}` },
+    { text: `${i + 1} 폰으로`, callback_data: `tp:${job.id}:${i + 1}` },
+  ]);
+  await sendToPhoneButtons(lines.join('\n'), rows);
+}
+
+// 탭 목록 버튼이 가리키는 탭. 이미 닫혔거나 목록이 지났으면 null
+export async function listedTab(job, n) {
+  const id = ((await chrome.storage.session.get(LISTS))[LISTS] ?? {})[job]?.[n - 1];
+  return id === undefined ? null : chrome.tabs.get(id).catch(() => null);
+}
+
+// "과제 세션 PC에서 열어줘": 이름이 같은(없으면 이름이 든) 세션을 새 창·탭 그룹으로 연다.
+async function sessionOpen(text) {
+  const name = sessionName(text);
+  const sessions = await listSessions();
+  if (!sessions.length) return void (await sendToPhone('PC에 저장한 세션이 없어요.'));
+  const picked = name && (sessions.find((s) => sameName(s.name, name)) ?? sessions.find((s) => s.name.replace(/\s+/g, '').includes(name)));
+  if (!picked) {
+    const names = sessions.slice(0, 10).map((s) => `- ${s.name}`);
+    return void (await sendToPhone([name ? `'${name}' 세션을 찾지 못했어요. 저장한 세션:` : '어떤 세션을 열지 이름을 함께 보내 주세요. 저장한 세션:', ...names].join('\n')));
+  }
+  if (!picked.tabs.length) return void (await sendToPhone(`'${picked.name}' 세션에 저장한 사이트가 없어요.`));
+  await openSession(picked);
+  await sendToPhone(`'${picked.name}' 세션의 탭 ${picked.tabs.length}개를 PC 새 창에서 열었어요.`);
+}
+
+// "PC 상태": 실시간 연결(이 명령이 왔으면 연결됨)·마지막 동기화(Workers가 넣어 줌)·창·탭 수·다운로드
+async function status(text, place, signal, job) {
+  const { lastSync = 0, name = 'PC' } = job.payload ?? {};
+  const [wins, going, today] = await Promise.all([
+    chrome.windows.getAll({ populate: true, windowTypes: ['normal'] }),
+    chrome.downloads.search({ state: 'in_progress' }),
+    chrome.downloads.search({ startedAfter: new Date(new Date().setHours(0, 0, 0, 0)).toISOString(), state: 'complete' }),
+  ]);
+  const tabs = wins.flatMap((w) => w.tabs);
+  const label = (at) => new Date(at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  const lines = [
+    `${name} 상태`,
+    '- 실시간 연결: 켜짐',
+    `- 마지막 동기화: ${lastSync ? label(lastSync) : '없음'}`,
+    `- 창 ${wins.length}개, 탭 ${tabs.length}개${tabs.some((t) => t.audible) ? `, 소리 나는 탭 ${tabs.filter((t) => t.audible).length}개` : ''}`,
+    `- 보고 있는 탭: ${place.tab?.title || place.tab?.url || '(웹페이지 아님)'}`,
+    `- 다운로드: 받는 중 ${going.length}개, 오늘 받은 것 ${today.length}개`,
+  ];
+  await sendToPhone(lines.join('\n'));
+}
+
+// "다운로드 끝나면 알려줘": 1회 구독(js/download-watch.js)
+async function dlwatch() {
+  const going = await watchDownloads();
+  await sendToPhone(
+    going.length
+      ? [`받는 중인 파일 ${going.length}개가 끝나면 알려 드릴게요.`, ...going.slice(0, 5).map((n) => `- ${n}`)].join('\n')
+      : '지금 받는 파일이 없어요. 다음 다운로드가 끝나면 한 번 알려 드릴게요(24시간 안).',
+  );
+}
+
+const RUN = { capture, scan, pdf, qr, summary, price, session, mute, tabs, page, media, tablist, sessionOpen, status, dlwatch };
 
 // job: { id, payload: { text, kind } } → 닫을 탭이 있으면 { close: { tabs, why } }. 실패하면 이유를 폰에 보낸다.
 export async function runPcCommand(job) {
@@ -265,7 +392,7 @@ export async function runPcCommand(job) {
   const stop = new AbortController();
   const timer = setTimeout(() => stop.abort(), 90000);
   try {
-    return (await run(String(text), await targetTab(), stop.signal)) ?? null;
+    return (await run(String(text), await targetTab(), stop.signal, job)) ?? null;
   } catch (e) {
     console.warn('폰→PC 명령:', kind, e.message);
     await sendToPhone(e.kind ? e.message : 'PC에서 명령을 처리하지 못했어요. 다시 보내 주세요.').catch(() => {});
