@@ -28,7 +28,7 @@ const DECK = [
   {
     name: 'AI 명령',
     en: 'COMMAND',
-    skills: 'ask schedule open wiki remind recall memo fx weather feed price scan calc translate summarize',
+    skills: 'ask schedule open wiki remind recall memo fx weather feed price scan calc translate summarize history download read quota',
     run: () => focusCommand(),
     menu: [
       ['질문하기', () => focusCommand('ask')],
@@ -58,7 +58,7 @@ const DECK = [
   {
     name: '탭',
     en: 'TABS',
-    skills: 'tab mute',
+    skills: 'tab mute reopen split group',
     menu: [
       ['탭 찾기', () => focusCommand('tab')],
       ['중복 탭 닫기', () => runDeckAction('tab', '', { action: 'dedupe' })],

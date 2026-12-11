@@ -16,6 +16,6 @@
     { "matches": ["<all_urls>"], "js": ["js/voice.js", "content/ai-guard.js", "content/popup.js", "content/price-read.js", "content/select-tools.js", "content/quick-translate.js", "content/select-summary.js", "content/clip-paste.js"], "run_at": "document_start", "all_frames": true, "match_about_blank": true, "match_origin_as_fallback": true },
     { "matches": ["https://mail.google.com/mail/*"], "js": ["content/gmail-watch.js"], "run_at": "document_idle" }
   ],
-  "permissions": ["storage", "unlimitedStorage", "favicon", "search", "alarms", "sidePanel", "scripting", "notifications", "offscreen", "downloads", "downloads.open", "debugger", "contextMenus", "bookmarks", "tabGroups", "sessions", "identity", "identity.email", "idle"],
+  "permissions": ["storage", "unlimitedStorage", "favicon", "search", "alarms", "sidePanel", "scripting", "notifications", "offscreen", "downloads", "downloads.open", "debugger", "contextMenus", "bookmarks", "tabGroups", "sessions", "identity", "identity.email", "history"],
   "host_permissions": ["https://generativelanguage.googleapis.com/*", "<all_urls>"]
 }

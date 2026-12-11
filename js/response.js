@@ -42,7 +42,7 @@ function cancelClose() {
 }
 
 // 읽을 글이 있고 한국어 목소리도 있으면 읽기 버튼을 보여 준다.
-async function setSpeech(speech, key, autoRead, autoClose) {
+async function setSpeech(speech, key, autoRead, autoClose, alwaysRead = false) {
   cancelClose();
   if (isReading(speechKey)) stopReading();
   read.hidden = true;
@@ -54,7 +54,7 @@ async function setSpeech(speech, key, autoRead, autoClose) {
   const [settings, voice] = await Promise.all([get('settings'), findVoice()]);
   if (!voice || speechText !== plain || card.hidden || !read.hidden) return; // 그사이 다른 내용으로 바뀌었다
   read.hidden = false;
-  if (!autoRead || !settings.autoRead) return;
+  if (!autoRead || (!settings.autoRead && !alwaysRead)) return;
   startReading(key, plain, (error) => {
     if (error || !autoClose) return;
     closing = true;
@@ -78,6 +78,7 @@ export function showResponse(
     speechKey: key = 'card', // 저장한 문서면 파일 이름. Vault 피드의 ▶와 함께 움직인다
     autoRead = false, // 설정이 켜져 있으면 바로 읽는다
     autoClose = false, // 자동으로 다 읽으면 저절로 닫는다
+    alwaysRead = false, // 설정 '자동 읽기'가 꺼져 있어도 읽는다("이 페이지 읽어줘")
     phone = null, // 폰으로 보낼 글(또는 글을 돌려주는 함수). 있으면 본문 아래에 "폰으로 보낼까요?"를 묻는다
   } = {},
 ) {
@@ -92,7 +93,7 @@ export function showResponse(
   onAction = onClick;
   onClosed = onClose;
   card.hidden = false;
-  setSpeech(speech, key, autoRead, autoClose);
+  setSpeech(speech, key, autoRead, autoClose, alwaysRead);
 }
 
 export function hideResponse() {

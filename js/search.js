@@ -120,7 +120,10 @@ function showLatest(skill, query, { message, doc, title, file }, options) {
 }
 
 // 설정 '자동 읽기'를 켜도 바로 읽지 않는 스킬. [읽기]를 눌렀을 때만 읽는다.
-const NO_AUTO_READ = new Set(['scan', 'price', 'send']);
+const NO_AUTO_READ = new Set(['scan', 'price', 'send', 'history', 'download']);
+
+// "AI 한도 얼마나 남았어", "오늘 AI 몇 번 썼어": 라우터 없이 quota(AI 0회)
+const isQuota = (text) => /(?:ai|에이아이|제미나이|gemini).*(?:한도|사용량|몇\s*번|남았|남은)|(?:남은|무료)\s*한도/i.test(text);
 
 // 결과 카드 아래에 "폰으로 보낼까요?"를 묻는 스킬
 const PHONE_SKILLS = new Set(['ask', 'wiki', 'scan', 'price']);
@@ -304,7 +307,7 @@ async function submit(e) {
 
   // F46 "이 탭 닫아줘"·"유튜브 탭 닫아줘"는 tab, "유튜브에서 쫀득 검색해줘"·"쫀득 검색해줘"는 open으로 라우터 없이(AI 0회).
   // 사이트가 내장 목록·쇼핑몰·즐겨찾기에 없으면("회사에서 쓸 노트북 찾아줘") 라우터에 맡긴다.
-  const quick = !chosen ? (readClose(query) ? 'tab' : (await canSearchSite(query)) ? 'open' : '') : '';
+  const quick = !chosen ? (isQuota(query) ? 'quota' : readClose(query) ? 'tab' : (await canSearchSite(query)) ? 'open' : '') : '';
   if (quick) {
     input.select();
     unchoose();
