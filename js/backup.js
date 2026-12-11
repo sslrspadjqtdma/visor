@@ -31,6 +31,8 @@ const SETTINGS = {
   city: isText,
   lastMode: oneOf('GOOGLE', 'AI'),
   openIn: oneOf('current', 'new'),
+  googleApps: (v) => v === null || (Array.isArray(v) && v.every((a) => [a?.id, a?.name, a?.url].every(isText) && Boolean(normalizeUrl(a.url)))),
+  accountName: isText,
   blockedSites: isTexts,
   quickOffSites: isTexts,
   trustedSites: isTexts,

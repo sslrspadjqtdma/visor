@@ -21,10 +21,44 @@
     <div id="stage">
     <!-- 앞면 -->
     <div class="face hud" data-at="0">
+    <!-- 오른쪽 위 구글 바(js/google-bar.js). [알림]은 initAlerts가 [설정] 앞에 넣는다 -->
+    <nav id="google-bar" class="gbar" aria-label="구글 바">
+      <a id="gbar-gmail" class="gbar-button" href="https://mail.google.com/">Gmail</a>
+      <a id="gbar-images" class="gbar-button" href="https://images.google.com/">이미지</a>
+      <div class="gbar-pop">
+        <button id="gbar-apps" type="button" class="gbar-button" aria-haspopup="true" aria-expanded="false" aria-controls="gbar-apps-panel">앱</button>
+        <div id="gbar-apps-panel" class="gbar-panel gapp-panel" role="dialog" aria-label="구글 앱" hidden>
+          <div class="gapp-head">
+            <strong>내 즐겨찾기</strong>
+            <button type="button" class="gapp-pencil icon-button" aria-pressed="false" title="빼기·더하기·끌어서 순서 바꾸기">편집</button>
+          </div>
+          <ul class="gapp-grid gapp-favorites"></ul>
+          <form class="gapp-form" autocomplete="off" hidden>
+            <input name="name" maxlength="40" placeholder="이름" aria-label="추가할 이름" />
+            <input name="url" spellcheck="false" placeholder="https://" aria-label="추가할 주소" />
+            <button type="submit">추가</button>
+          </form>
+          <p class="gapp-note error-text" role="status" hidden></p>
+          <div class="gapp-head"><strong>구글 앱 더 보기</strong></div>
+          <ul class="gapp-grid gapp-rest"></ul>
+        </div>
+      </div>
+      <div class="gbar-pop">
+        <button id="gbar-account" type="button" class="gbar-avatar-button" aria-haspopup="true" aria-expanded="false" aria-controls="gbar-account-panel" aria-label="Google 계정"><span class="gbar-avatar"></span></button>
+        <div id="gbar-account-panel" class="gbar-panel gbar-card" role="dialog" aria-label="Google 계정" hidden>
+          <span class="gbar-avatar big"></span>
+          <strong class="gbar-name"></strong>
+          <span class="gbar-email"></span>
+          <div class="gbar-links"></div>
+          <p class="hint">사진과 이름은 설정 &gt; 기본 &gt; 구글 계정 카드에서 바꿉니다.</p>
+          <div class="gbar-policy"></div>
+        </div>
+      </div>
+      <button id="settings-button" type="button" class="gbar-button" aria-label="설정" title="설정">설정</button>
+    </nav>
     <section class="panel vitals" aria-labelledby="vitals-title">
       <div class="panel-head">
         <h2 id="vitals-title">SYSTEM VITALS</h2>
-        <button id="settings-button" type="button" class="icon-button glow" aria-label="설정" title="설정">설정</button>
       </div>
       <div class="vitals-body">
         <div class="vital">
