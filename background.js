@@ -34,6 +34,7 @@ import { CLIP_HANDLERS } from './js/clip-history.js';
 import { keepLive } from './js/live.js';
 import { initSendMenu } from './js/send-phone-menu.js';
 import { PDF_HANDLERS } from './js/pdf.js';
+import { useBanCheck } from './js/pc-run.js';
 
 const MAX_TEXT = 15000;
 
@@ -75,6 +76,7 @@ async function aiBanReason(url) {
   if (listed) return listed;
   return guard.isReserved(await guardRules(origin), url) ? '③ tdmrep.json' : '';
 }
+useBanCheck(aiBanReason); // F46 폰→PC 명령(스캔·요약·가격)도 같은 차단 규칙
 
 // V 버튼을 띄워도 되는 사이트인지, AI를 막는 이유가 있는지 확인하고, 버튼·팝업 스타일을 준다.
 async function prepare({ hosts, url }) {

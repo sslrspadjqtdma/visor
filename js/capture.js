@@ -11,7 +11,7 @@ export const isOwnPage = (sender) => Boolean(sender.url?.startsWith(chrome.runti
 const fail = (message) => Object.assign(new Error(message), { kind: 'other' });
 
 // 크롬이 찍게 해 주지 않는 페이지: chrome://, 다른 확장프로그램, 웹스토어
-function canCapture(url = '') {
+export function canCapture(url = '') {
   if (url.startsWith(chrome.runtime.getURL(''))) return true;
   if (!/^(https?|file):/.test(url)) return false;
   const { hostname, pathname } = new URL(url);
@@ -55,7 +55,7 @@ function dHash(bitmap) {
 }
 
 // 스캔용으로 줄인 JPEG → { data(base64), mimeType, hash }
-async function toJpeg(image) {
+export async function toJpeg(image) {
   const bitmap = await createImageBitmap(await (await fetch(image)).blob());
   const hash = dHash(bitmap);
   const scale = Math.min(1, SCAN_SIZE / Math.max(bitmap.width, bitmap.height));
@@ -69,7 +69,7 @@ async function toJpeg(image) {
 }
 
 // "방금 찍은 거 스캔"용 사본: { at, data, mimeType, hash, url, title, tabId }. 실패해도 캡처는 그대로 둔다.
-async function keepForScan(image, { url = '', title = '', id: tabId }) {
+export async function keepForScan(image, { url = '', title = '', id: tabId }) {
   try {
     await chrome.storage.session.set({ [SCAN_KEY]: { at: Date.now(), ...(await toJpeg(image)), url, title, tabId } });
   } catch (e) {

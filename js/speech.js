@@ -7,8 +7,8 @@ async function openOffscreen() {
   if ((await chrome.runtime.getContexts({ contextTypes: ['OFFSCREEN_DOCUMENT'] })).length) return;
   await chrome.offscreen.createDocument({
     url: 'offscreen.html',
-    reasons: ['AUDIO_PLAYBACK'],
-    justification: '요약과 AI 응답, 리마인더, 새 메일을 음성으로 읽습니다.',
+    reasons: ['AUDIO_PLAYBACK', 'BLOBS'],
+    justification: '요약과 AI 응답, 리마인더, 새 메일을 음성으로 읽고, 폰에서 부른 QR 코드를 그립니다.',
   });
 }
 
@@ -65,4 +65,14 @@ export const speak = (text, voiceName, options = {}) =>
     await openOffscreen();
     const error = await ask({ type: 'offscreen-speak', text, voiceName, speech: await speechSettings(), ...options });
     if (error) console.warn('음성:', error.error ?? error);
+  });
+
+// F46 폰→PC 명령 "QR": offscreen에서 그린 PNG data URL. 읽는 중이 아니면 다 그린 뒤 닫는다.
+export const drawQrOffscreen = (text) =>
+  lock(async () => {
+    await openOffscreen();
+    const res = await ask({ type: 'offscreen-qr', text });
+    if (!(await ask({ type: 'offscreen-now' }).catch(() => null))) await chrome.offscreen.closeDocument().catch(() => {});
+    if (!res?.png) throw Object.assign(new Error('주소가 너무 길어 QR로 만들 수 없어요.'), { kind: 'other' });
+    return res.png;
   });
