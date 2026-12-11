@@ -1,9 +1,10 @@
-/* F32 3D 회전 화면 (js/cube.js). 멈춰 있을 때는 변형이 없다. */
+/* F32 3D 카드 넘김(커버플로우)과 HUD 아래 INBOX 카드 (js/card-flip.js, js/inbox-face.js). 카드 넘김 CSS는 이 파일 하나에만 둔다.
+   정육면체 회전은 없앴다(v4.1). 멈춰 있을 때는 변형이 없다. */
 html {
   overscroll-behavior-x: none; /* 가로 스와이프로 뒤로 가지 않게 */
 }
 
-.cube-page {
+.card-page {
   height: 100vh;
   overflow: hidden;
 }
@@ -38,9 +39,11 @@ html {
     inset 0 0 90px rgb(var(--cyan-rgb) / 35%);
 }
 
-.dragging-cube,
-.dragging-cube * {
+/* 빈 배경을 왼쪽 버튼으로 끄는 동안: 글자 선택을 막고 잡은 손 모양 */
+.dragging-cards,
+.dragging-cards * {
   cursor: grabbing !important;
+  user-select: none !important;
 }
 
 /* 가장자리 손잡이와 아래쪽 점: 화면 여백(14px) 안에 둔다 */
@@ -110,13 +113,13 @@ html {
   box-shadow: 0 0 8px var(--cyan);
 }
 
-:root[data-boot] :is(.turn, #face-dots) {
+:root[data-boot] :is(.turn, #face-dots, .gbar) {
   visibility: hidden;
 }
 
 /* 메모장·단어장 면 */
 .side {
-  padding: 28px 32px;
+  padding: calc(var(--gbar-space) + 8px) 32px 28px; /* 맨 위 구글 바 줄 아래부터 */
 }
 
 .side > .panel {
@@ -306,7 +309,7 @@ html {
   position: fixed;
   inset: 0;
   z-index: 11;
-  padding: 28px 32px;
+  padding: calc(var(--gbar-space) + 8px) 32px 28px;
   overflow-y: auto;
   outline: none;
   background: rgb(var(--bg-rgb));

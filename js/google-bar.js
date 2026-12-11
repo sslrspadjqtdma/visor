@@ -1,4 +1,4 @@
-// 새 탭 HUD 오른쪽 위 구글 바: [Gmail][이미지][앱][계정] + [알림][설정]. 미니 HUD에는 넣지 않는다.
+// 새 탭 맨 위 얇은 줄 오른쪽의 구글 바(카드 밖, 넘기는 동안 고정): [Gmail][이미지][앱][계정] + [알림][설정]. 미니 HUD에는 넣지 않는다.
 // 앱 패널: 위는 '내 즐겨찾기'(설정 googleApps, 백업 포함), 아래는 나머지 구글 앱. 아이콘은 크롬 _favicon(로고 파일을 넣지 않는다).
 // 연필을 누르면 빼기·더하기·끌어서 순서 바꾸기·직접 주소 추가. 계정 카드: 사진·이름은 설정에서(사진은 이 PC에만, accountPhoto),
 // 이메일은 chrome.identity.getProfileUserInfo(OAuth 없음). 링크는 설정 '사이트 여는 위치'(openIn)를 따른다.
@@ -231,12 +231,13 @@ export function initGoogleBar() {
   document.addEventListener('click', (e) => {
     if ([...popups].some(([b, p]) => !p.hidden && !e.composedPath().some((n) => n === b || n === p))) setOpen(null, false);
   });
-  document.addEventListener(
+  // INBOX(js/inbox-face.js)·카드 넘김의 Esc보다 먼저 받도록 window 캡처로, initInboxFace보다 먼저 건다.
+  addEventListener(
     'keydown',
     (e) => {
       if (e.key !== 'Escape' || ![...popups.values()].some((p) => !p.hidden)) return;
-      e.preventDefault(); // 3D 화면·다른 Esc 처리보다 먼저 닫기만 한다
-      e.stopPropagation();
+      e.preventDefault(); // 카드 넘김·INBOX·다른 Esc 처리보다 먼저 닫기만 한다
+      e.stopImmediatePropagation();
       setOpen(null, false);
     },
     true,

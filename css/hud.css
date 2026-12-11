@@ -25,6 +25,7 @@
   --fringe-warm-rgb: 255 64 129; /* 색수차 오른쪽 */
   --fringe-cool-rgb: 64 128 255; /* 색수차 왼쪽 */
   --cyan: rgb(var(--cyan-rgb));
+  --gbar-space: 52px; /* 새 탭 맨 위 구글 바 줄(버튼 36px + 위아래 여백). 패널은 이 아래부터 */
   --red: rgb(var(--red-rgb));
   --red-soft: #fca5a5;
   --green: #4ade80;
@@ -292,13 +293,12 @@ h2,
 .hud {
   display: grid;
   grid-template:
-    'gbar gbar gbar' auto
     'vitals core feed' minmax(0, 1fr)
     'deck vault shortcuts' auto
     'bar bar bar' auto / clamp(220px, 19vw, 380px) minmax(0, 1fr) clamp(340px, 26vw, 460px);
   gap: 20px;
   height: 100vh;
-  padding: 20px;
+  padding: var(--gbar-space) 20px 20px; /* 맨 위는 구글 바 줄 */
   overflow: hidden;
 }
 
@@ -947,7 +947,7 @@ h2,
   .hud {
     grid-template-columns: clamp(200px, 17vw, 300px) minmax(0, 1fr) 430px;
     gap: 14px;
-    padding: 14px;
+    padding: var(--gbar-space) 14px 14px;
   }
 
   .hud > .panel {
@@ -2363,19 +2363,23 @@ dialog form {
 }
 
 /* ── 새 탭 오른쪽 위 구글 바(js/google-bar.js): 홀로그램 유리 버튼, 하늘색 빛 ── */
+/* 화면 맨 위 얇은 가로줄. 카드 밖(fixed)이라 넘기는 동안·INBOX에서도 그 자리에 있다 */
 .gbar {
-  grid-area: gbar;
-  position: relative;
-  z-index: 40;
+  position: fixed;
+  top: 8px;
+  right: 20px;
+  z-index: 13;
   display: flex;
-  justify-self: end;
   gap: 8px;
   align-items: center;
-  margin-bottom: -8px;
+  height: 36px;
 }
 .gbar-button,
 .gbar .alert-button {
-  padding: 4px 12px;
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 14px;
   border: 1px solid var(--frame);
   border-radius: 999px;
   background: var(--glass);
@@ -2402,6 +2406,10 @@ dialog form {
   position: relative;
 }
 .gbar-avatar-button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
   padding: 0;
   border: 1px solid var(--frame);
   border-radius: 50%;
@@ -2417,8 +2425,8 @@ dialog form {
 .account-photo-view {
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   border-radius: 50%;
   background: rgb(var(--cyan-rgb) / 18%) center / cover no-repeat;
   color: var(--text);
@@ -2437,7 +2445,7 @@ dialog form {
 }
 .gbar-panel {
   position: absolute;
-  top: calc(100% + 8px);
+  top: calc(100% + 4px); /* 버튼 바로 아래 */
   right: 0;
   width: min(340px, 90vw);
   max-height: 72vh;

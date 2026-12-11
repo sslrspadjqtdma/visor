@@ -1,4 +1,5 @@
-// F32 3D 카드 넘김(커버플로우): [메모장][HUD][단어장][세션]이 고리처럼 이어진 카드를 좌우로 넘겨 본다. 모양은 css/cube.css에 있다.
+// F32 3D 카드 넘김(커버플로우): [메모장][HUD][단어장][세션]이 고리처럼 이어진 카드를 좌우로 넘겨 본다. 모양은 css/card-flip.css 한 파일에 있다.
+// 정육면체 회전은 v4.1에서 없앴다. 빈 배경을 왼쪽 버튼으로 10px 넘게 가로로 끌면 넘기고, 세로로 끌면 INBOX(js/inbox-face.js)를 열고 닫는다.
 // 지금 카드는 정면(translateZ 0), 양옆 카드는 rotateY ±35°·translateZ -200px·opacity 0.45로 비스듬히 뒤에, 나머지는 숨긴다.
 // 멈춰 있을 때는 변형을 모두 떼어 지금 카드만 평평하게 보여 주고(화면을 꽉 채우는 카드라 양옆은 가려진다), 넘기는 동안에만 카드를 늘어놓는다.
 // 움직임 줄이기·홀로그램 끔이면 페이드. 세로의 INBOX 페이지는 js/inbox-face.js.
@@ -7,6 +8,7 @@ import { initGroupSave } from './group-save.js';
 import { initRecentClosed } from './recent-closed.js';
 import { initSessionCards } from './session-cards.js';
 import { initWordFace } from './word-face.js';
+import { closeInbox, openInbox } from './inbox-face.js';
 
 const TURN_MS = 450;
 const FADE_MS = 450;
@@ -14,14 +16,16 @@ const SIDE_ANGLE = 35; // 양옆 카드의 기울기(도)
 const SIDE_DEPTH = 200; // 양옆 카드가 물러나는 깊이(px)
 const SIDE_OPACITY = 0.45;
 const SIDE_SHIFT = 0.62; // 양옆 카드의 가운데가 화면 너비의 이만큼 옆에
-const DRAG_PX = 5; // 이보다 덜 움직이고 떼면 크롬 기본 메뉴를 띄운다
-const DRAG_WIDTH = 0.6; // 화면 너비의 이만큼 끌면 한 면이 돈다
+const DRAG_PX = 10; // 빈 배경에서 이보다 더 끌어야 넘기기 시작한다. 덜 움직이면 보통 클릭
+const DRAG_WIDTH = 0.6; // 화면 너비의 이만큼 끌면 한 장 넘어간다
+const PAGE_PX = 60; // 세로로 이만큼 끌고 떼면 INBOX를 열고(위로) 닫는다(아래로)
 const SWIPE_PX = 60;
 const SWIPE_REST_MS = 200; // 스와이프의 관성이 이만큼 멎어야 다음 스와이프로 본다
 const NAMES = ['HUD', '단어장', '세션', '메모장']; // 오른쪽으로 도는 순서. newtab.html의 data-at과 같다
 
-// 이 위에서는 크롬 기본 메뉴를 그대로 쓴다. 글자는 onText가 따로 본다.
-const KEEP_MENU = 'a, input, textarea, select, img, [contenteditable], dialog';
+// 빈 배경이 아닌 곳. 여기서 누르면 끌어도 넘기지 않는다(클릭·글자 선택 그대로). 글자는 onText가 따로 본다.
+const NOT_BACKGROUND =
+  '.panel, .bar, .gbar, button, a, input, textarea, select, label, img, video, [contenteditable], [draggable="true"], dialog, [role="dialog"]';
 
 const root = document.documentElement;
 const stage = document.querySelector('#stage');
@@ -33,14 +37,17 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 let pos = 0; // 지금 각도. 오른쪽으로 한 면 돌 때마다 1씩 커지고, 한 바퀴를 넘어도 이어진다
 let target = 0; // 도착할 각도(정수)
 let frame = 0;
-let drag = null; // 오른쪽 버튼 끌기 { id, x, y, from, moved }
-let blockMenu = false;
+let drag = null; // 왼쪽 버튼 끌기 { id, x, y, from, mode: null | 'turn' | 'page' | 'none' }
+let blockClick = false;
 
 const faceAt = (n) => ((n % 4) + 4) % 4; // 그 각도에서 보이는 면
 const distance = (at, from) => faceAt(at - from + 2) - 2; // 가까운 쪽으로 잰 거리. -2 이상 2 미만
 const isFlat = () => reduced.matches || root.dataset.holo === 'off';
 // 대화 상자나 INBOX 페이지(js/inbox-face.js)가 떠 있으면 돌리지 않는다(키·끌기·스와이프 모두).
-const hasDialog = () => Boolean(document.querySelector('dialog[open]')) || root.classList.contains('inbox-open');
+const dialogOpen = () => Boolean(document.querySelector('dialog[open]'));
+const inboxOpen = () => root.classList.contains('inbox-open');
+const hasDialog = () => dialogOpen() || inboxOpen();
+const inboxFace = document.querySelector('#inbox-face');
 
 // ── 그리기 ──
 
@@ -127,7 +134,7 @@ function go(to) {
 // 그 면까지 가까운 쪽으로 돈다.
 const goFace = (at) => go(target + distance(at, target));
 
-// ── 오른쪽 버튼 끌기 ──
+// ── 왼쪽 버튼 끌기 ── 빈 배경에서만. 가로면 카드를 넘기고, 세로면 INBOX를 열고 닫는다. 오른쪽 클릭은 크롬 기본 메뉴
 
 // 글자가 실제로 그려진 자리인지
 function onText(node, x, y) {
@@ -139,48 +146,65 @@ function onText(node, x, y) {
   });
 }
 
-function isEmpty({ target: node, clientX, clientY }) {
-  if (!(node instanceof Element) || node.closest(KEEP_MENU)) return false;
-  return (node === root || node === document.body || stage.contains(node)) && !onText(node, clientX, clientY);
+function isBackground({ target: node, clientX, clientY }) {
+  if (!(node instanceof Element) || node.closest(NOT_BACKGROUND)) return false;
+  const inside = node === root || node === document.body || stage.contains(node) || inboxFace?.contains(node);
+  return inside && !onText(node, clientX, clientY);
 }
 
 function onDown(e) {
-  blockMenu = false;
-  if (drag || e.button !== 2 || e.pointerType !== 'mouse' || e.shiftKey || hasDialog() || !isEmpty(e)) return;
-  drag = { id: e.pointerId, x: e.clientX, y: e.clientY, from: 0, moved: false };
+  if (drag || e.button !== 0 || e.pointerType !== 'mouse' || dialogOpen() || !isBackground(e)) return;
+  drag = { id: e.pointerId, x: e.clientX, y: e.clientY, from: 0, mode: null };
+}
+
+// 10px를 넘으면 더 많이 움직인 쪽으로 정한다. 할 수 없는 쪽이면 그냥 둔다(보통 마우스 동작 그대로).
+function pickMode(dx, dy) {
+  if (Math.abs(dx) >= Math.abs(dy)) return inboxOpen() ? 'none' : 'turn';
+  return inboxOpen() || (faceAt(target) === 0 && !root.classList.contains('turning')) ? 'page' : 'none';
 }
 
 function onMove(e) {
   if (!drag || e.pointerId !== drag.id) return;
-  if (!(e.buttons & 2)) return drop();
-  if (!drag.moved) {
-    if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < DRAG_PX) return;
-    drag.moved = true;
-    drag.from = pos;
-    drag.x = e.clientX; // 여기서부터 돌려 툭 튀지 않게 한다
-    startTurn();
-    root.classList.add('dragging-cube');
+  if (!(e.buttons & 1)) return drop();
+  if (!drag.mode) {
+    const dx = e.clientX - drag.x;
+    const dy = e.clientY - drag.y;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) <= DRAG_PX) return;
+    drag.mode = pickMode(dx, dy);
+    if (drag.mode === 'none') return;
+    getSelection()?.removeAllRanges();
+    root.classList.add('dragging-cards');
     root.setPointerCapture(e.pointerId); // 창 밖에서 떼도 안다
+    if (drag.mode === 'turn') {
+      drag.from = pos;
+      drag.x = e.clientX; // 여기서부터 넘겨 툭 튀지 않게 한다
+      startTurn();
+    }
   }
+  if (drag.mode !== 'turn') return;
   pos = drag.from - (e.clientX - drag.x) / (stage.clientWidth * DRAG_WIDTH);
   draw();
 }
 
-function drop() {
+function drop(e) {
   if (!drag) return;
-  const { moved } = drag;
+  const { mode, y } = drag;
   drag = null;
-  if (!moved) return;
-  blockMenu = true; // 바로 뒤에 올 contextmenu를 막는다
-  setTimeout(() => (blockMenu = false), 300);
-  root.classList.remove('dragging-cube');
-  go(Math.round(pos));
+  if (!mode || mode === 'none') return;
+  root.classList.remove('dragging-cards');
+  blockClick = true; // 끌고 뗀 뒤에 오는 click은 버린다
+  setTimeout(() => (blockClick = false));
+  if (mode === 'turn') return go(Math.round(pos));
+  const dy = Number.isFinite(e?.clientY) ? e.clientY - y : 0;
+  if (!inboxOpen() && dy <= -PAGE_PX) openInbox();
+  else if (inboxOpen() && dy >= PAGE_PX) closeInbox();
 }
 
-function onMenu(e) {
-  if ((!blockMenu && !drag?.moved) || e.shiftKey) return;
+function onClick(e) {
+  if (!blockClick) return;
   e.preventDefault();
-  blockMenu = false;
+  e.stopPropagation();
+  blockClick = false;
 }
 
 // ── 가로 스와이프 ──
@@ -197,7 +221,7 @@ function scrollsSideways(node) {
 }
 
 function onWheel(e) {
-  if (e.ctrlKey || e.shiftKey || drag?.moved || hasDialog()) return;
+  if (e.ctrlKey || e.shiftKey || drag?.mode === 'turn' || hasDialog()) return;
   if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) * 1.5 || scrollsSideways(e.target)) return;
   e.preventDefault(); // 크롬의 뒤로 가기 스와이프
   clearTimeout(swipeTimer);
@@ -247,7 +271,7 @@ function sessionFace() {
   return () => (ready ??= init());
 }
 
-export function initCube() {
+export function initCardFlip() {
   const prepare = [null, initWordFace(), sessionFace(), initMemoFace()];
   for (const face of faces) face.prepare = prepare[face.at];
   select(0);
@@ -255,10 +279,10 @@ export function initCube() {
 
   addEventListener('pointerdown', onDown);
   addEventListener('pointermove', onMove);
-  addEventListener('pointerup', (e) => e.pointerId === drag?.id && drop());
-  addEventListener('pointercancel', drop);
-  addEventListener('blur', drop);
-  addEventListener('contextmenu', onMenu, true);
+  addEventListener('pointerup', (e) => e.pointerId === drag?.id && drop(e));
+  addEventListener('pointercancel', () => drop());
+  addEventListener('blur', () => drop());
+  addEventListener('click', onClick, true);
   addEventListener('wheel', onWheel, { passive: false });
   addEventListener('keydown', onKey);
   addEventListener('keydown', onDeckKey, true);

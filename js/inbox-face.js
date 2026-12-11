@@ -31,7 +31,7 @@ const count = face.querySelector('h2 small');
 
 const hasDialog = () => Boolean(document.querySelector('dialog[open]'));
 const onlyAlt = (e) => e.altKey && !e.ctrlKey && !e.shiftKey && !e.metaKey;
-// 3D 화면(cube.js)이 앞면(HUD)에 멈춰 있을 때만 연다. 보이는 면은 inert가 아닌 면이다.
+// 카드 넘김(card-flip.js)이 앞면(HUD)에 멈춰 있을 때만 연다. 보이는 면은 inert가 아닌 면이다.
 const onFront = () => !root.classList.contains('turning') && [...stage.children].find((n) => !n.inert)?.dataset.at === '0';
 
 function say(message, error = false) {
@@ -40,7 +40,7 @@ function say(message, error = false) {
   note.hidden = !message;
 }
 
-// ── 페이지 넘기기 ── 위치는 css/cube.css의 클래스(inbox-open·inbox-moving·inbox-fade)가 정한다.
+// ── 페이지 넘기기 ── 위치는 css/card-flip.css의 클래스(inbox-open·inbox-moving·inbox-fade)가 정한다.
 function move(open) {
   if (open === opened) return;
   opened = open;
@@ -197,7 +197,7 @@ function pickKind(next) {
   render();
 }
 
-// ── 키보드 ── 3D 화면(cube.js)보다 먼저 받는다.
+// ── 키보드 ── 카드 넘김(card-flip.js)보다 먼저 받는다.
 function onKey(e) {
   if (e.isComposing || hasDialog()) return;
   if (onlyAlt(e) && e.key === 'ArrowDown' && !opened) {
