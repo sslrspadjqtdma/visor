@@ -1,6 +1,6 @@
 // INBOX 페이지: 새 탭 HUD 아래에 붙은 세로 페이지. 폰과 주고받은 것(받은 것·보낸 것, 최근 30일)을 보고 골라서 이 PC에 저장한다.
-// Alt+↓·오른쪽 세로 점으로 열면 HUD 전체가 위로 밀려 나가고 INBOX가 아래에서 올라온다(translateY 0.45초, 전환 중 스캔선 1회).
-// Alt+↑·Esc·[HUD로 돌아가기]로 돌아온다. 움직임 줄이기면 페이드. 좌우 면(단어장·세션·메모장)을 보고 있거나 도는 중에는 Alt+↓를 무시한다.
+// Alt+↓·오른쪽 세로 점으로 열면 HUD가 rotateX(25°)로 뒤로 누우며 물러나고 INBOX가 아래에서 rotateX(-25°) → 0으로 일어선다(0.45초, 전환 중 스캔선 1회).
+// Alt+↑·Esc·[HUD로 돌아가기]로 돌아온다. 움직임 줄이기·홀로그램 끔이면 페이드(3D 카드 넘김과 같은 규칙). 좌우 면(단어장·세션·메모장)을 보고 있거나 도는 중에는 Alt+↓를 무시한다.
 // 자료는 js/phone-box.js(Workers /box·텔레그램 getFile). 미리보기 그림은 이 화면의 메모리에만 둔다.
 import { hideBox, listBox, pcId, saveItems, thumbUrl } from './phone-box.js';
 import { el } from './utils.js';
@@ -48,7 +48,7 @@ function move(open) {
   face.inert = !open;
   face.hidden = false;
   clearTimeout(timer);
-  root.classList.toggle('inbox-fade', reduced.matches);
+  root.classList.toggle('inbox-fade', reduced.matches || root.dataset.holo === 'off');
   root.classList.add('inbox-moving'); // 전환 중 스캔선 1회
   void face.offsetHeight; // 숨김을 푼 자리에서 움직이기 시작하게
   root.classList.toggle('inbox-open', open);

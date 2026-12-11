@@ -290,9 +290,13 @@ html {
   }
 }
 
-/* ── HUD 아래 페이지: INBOX (js/inbox-face.js) ── 세로 페이지 전환. 열면 HUD 전체가 위로 밀려 나가고 INBOX가 아래에서 올라와 화면을 채운다 */
+/* ── HUD 아래 카드: INBOX (js/inbox-face.js) ── 세로 카드 넘김.
+   열면 HUD가 rotateX(25°)로 뒤로 누우며 물러나 사라지고, INBOX가 아래에서 rotateX(-25°) → 0으로 일어서며 정면에 온다.
+   두 카드 모두 화면 아래 가운데를 축으로, 같은 원근(perspective 1400px)으로 그려 서로 어긋나지 않는다. INBOX 바탕은 불투명해 HUD와 겹쳐 보이지 않는다 */
 #stage,
 .inbox-face {
+  transform-origin: 50% 100%;
+  backface-visibility: hidden;
   transition:
     transform 0.45s cubic-bezier(0.22, 0.61, 0.36, 1),
     opacity 0.45s ease;
@@ -305,7 +309,9 @@ html {
   padding: 28px 32px;
   overflow-y: auto;
   outline: none;
-  transform: translateY(100%);
+  background: rgb(var(--bg-rgb));
+  transform: perspective(1400px) translateY(70%) rotateX(-25deg);
+  opacity: 0;
 }
 
 .inbox-face[hidden] {
@@ -313,11 +319,20 @@ html {
 }
 
 .inbox-open #stage {
-  transform: translateY(-100%);
+  transform: perspective(1400px) translateY(-30%) translateZ(-200px) rotateX(25deg);
+  opacity: 0;
 }
 
 .inbox-open .inbox-face {
-  transform: none;
+  transform: perspective(1400px) translateY(0) rotateX(0deg);
+  opacity: 1;
+}
+
+/* 넘기는 동안 카드 가장자리의 홀로그램 빛 */
+.inbox-moving:not([data-holo='off']) :is(#stage, .inbox-face) {
+  box-shadow:
+    inset 0 0 0 2px rgb(var(--cyan-rgb) / 70%),
+    inset 0 0 90px rgb(var(--cyan-rgb) / 35%);
 }
 
 .inbox-moving :is(#stage, .inbox-face) {

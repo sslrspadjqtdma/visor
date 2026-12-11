@@ -1,13 +1,19 @@
-// F32 3D 회전 화면: 앞(HUD) → 오른쪽(단어장) → 뒤(세션) → 왼쪽(메모장) → 앞으로 이어지는 네 면을 돌려 본다. 모양은 css/cube.css에 있다.
-// 멈춰 있을 때는 변형을 모두 떼어 지금 면만 평평하게 보여 주고, 도는 동안에만 정육면체를 만든다.
+// F32 3D 카드 넘김(커버플로우): [메모장][HUD][단어장][세션]이 고리처럼 이어진 카드를 좌우로 넘겨 본다. 모양은 css/cube.css에 있다.
+// 지금 카드는 정면(translateZ 0), 양옆 카드는 rotateY ±35°·translateZ -200px·opacity 0.45로 비스듬히 뒤에, 나머지는 숨긴다.
+// 멈춰 있을 때는 변형을 모두 떼어 지금 카드만 평평하게 보여 주고(화면을 꽉 채우는 카드라 양옆은 가려진다), 넘기는 동안에만 카드를 늘어놓는다.
+// 움직임 줄이기·홀로그램 끔이면 페이드. 세로의 INBOX 페이지는 js/inbox-face.js.
 import { initMemoFace } from './memo-face.js';
 import { initGroupSave } from './group-save.js';
 import { initRecentClosed } from './recent-closed.js';
 import { initSessionCards } from './session-cards.js';
 import { initWordFace } from './word-face.js';
 
-const TURN_MS = 550;
-const SLIDE_MS = 260;
+const TURN_MS = 450;
+const FADE_MS = 450;
+const SIDE_ANGLE = 35; // 양옆 카드의 기울기(도)
+const SIDE_DEPTH = 200; // 양옆 카드가 물러나는 깊이(px)
+const SIDE_OPACITY = 0.45;
+const SIDE_SHIFT = 0.62; // 양옆 카드의 가운데가 화면 너비의 이만큼 옆에
 const DRAG_PX = 5; // 이보다 덜 움직이고 떼면 크롬 기본 메뉴를 띄운다
 const DRAG_WIDTH = 0.6; // 화면 너비의 이만큼 끌면 한 면이 돈다
 const SWIPE_PX = 60;
@@ -38,16 +44,26 @@ const hasDialog = () => Boolean(document.querySelector('dialog[open]')) || root.
 
 // ── 그리기 ──
 
+// away: 지금 위치에서 그 카드까지(-2 이상 2 미만). 0이면 정면, ±1이면 양옆, 그 너머는 옆으로 빠지며 사라진다.
 function draw() {
   const width = stage.clientWidth;
   const flat = isFlat();
-  const back = width / 2 + width * 0.18 * Math.abs(Math.sin(pos * Math.PI)); // 모서리가 화면 밖으로 튀어나오지 않게 물러난다
-  stage.style.perspective = flat ? '' : `${Math.round(width * 1.4)}px`;
+  stage.style.perspective = flat ? '' : `${Math.round(width * 1.2)}px`;
   for (const { node, at } of faces) {
     const away = distance(at, pos);
-    node.style.visibility = Math.abs(away) < 1 || at === faceAt(target) ? 'visible' : 'hidden'; // 도착할 면을 숨기면 초점을 잃는다
-    node.style.transform = flat ? `translateX(${away * 100}%)` : `translateZ(${-back}px) rotateY(${away * 90}deg) translateZ(${width / 2}px)`;
-    node.style.opacity = flat ? '' : String(0.25 + 0.75 * Math.cos((Math.min(1, Math.abs(away)) * Math.PI) / 2));
+    const near = Math.min(1, Math.abs(away)); // 정면 0 → 옆 1
+    const beyond = Math.max(0, Math.abs(away) - 1); // 옆 0 → 뒤 1
+    const arriving = at === faceAt(target); // 도착할 카드를 숨기면 초점을 잃는다
+    if (flat) {
+      node.style.transform = '';
+      node.style.opacity = String(Math.max(0, 1 - Math.abs(away)));
+      node.style.visibility = Math.abs(away) < 1 || arriving ? 'visible' : 'hidden';
+      continue;
+    }
+    node.style.transform = `translateX(${away * width * SIDE_SHIFT}px) translateZ(${-SIDE_DEPTH * near}px) rotateY(${-Math.sign(away) * SIDE_ANGLE * near}deg)`;
+    node.style.opacity = String(beyond ? SIDE_OPACITY * (1 - beyond) : 1 - (1 - SIDE_OPACITY) * near);
+    node.style.visibility = beyond < 0.95 || arriving ? 'visible' : 'hidden';
+    node.style.zIndex = String(10 - Math.round(Math.abs(away) * 3)); // 앞의 카드가 언제나 위에. 겹쳐도 뒤 카드가 앞을 덮지 않게
   }
 }
 
@@ -63,7 +79,7 @@ function endTurn() {
   root.classList.remove('turning', 'turning-3d');
   stage.style.perspective = '';
   for (const { node, at } of faces) {
-    node.style.transform = node.style.opacity = '';
+    node.style.transform = node.style.opacity = node.style.zIndex = '';
     node.style.visibility = at === faceAt(pos) ? 'visible' : 'hidden';
   }
 }
@@ -89,7 +105,7 @@ function go(to) {
   if (pos !== to || root.classList.contains('turning')) {
     startTurn();
     const from = pos;
-    const time = isFlat() ? SLIDE_MS : TURN_MS;
+    const time = isFlat() ? FADE_MS : TURN_MS;
     let start;
     const step = (now) => {
       start ??= now;
