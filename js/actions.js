@@ -32,6 +32,7 @@ import { sendPageLink } from './send-phone.js';
 import { shopLinks } from './phone-button.js';
 import { lastResult, sendToPhone } from './telegram.js';
 import { hideResponse, showResponse } from './response.js';
+import { runDailyHud } from './daily-hud.js';
 import { el, normalizeUrl } from './utils.js';
 
 // 오전·오후를 짐작해 넣은 일정: "오후 2시로 넣었어요 [오전으로 바꾸기]"
@@ -569,6 +570,7 @@ const ACTIONS = {
   plan: routine('plan'),
   close: routine('close'),
   weekly: routine('weekly'),
+  daily: (text) => runDailyHud(text), // 일상 명령(js/daily.js). search.js가 라우터 없이 바로 부른다(AI 0회)
 };
 
 // 정해진 스킬을 실행한다. 어떤 스킬인지 onSkill로 알린다.
