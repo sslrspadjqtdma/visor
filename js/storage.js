@@ -5,6 +5,7 @@ const DEFAULTS = {
   rhythmRuns: {}, // 하루 리듬을 마지막으로 실행한 시각(ms) { brief, plan, close }
   scheduleAlerts: { pending: [], missed: [] }, // 일정 알림(F9): 울릴 것 [{ id, kind, at, start }]과 놓친 것 [{ id, start }]
   reminders: [], // 맞춘 알림 [{ id, title, at: 울릴 시각(ms) }]
+  expenses: [], // 지출 [{ id, title, amount(원), date(YYYY-MM-DD) }]. Workers 연동 중이면 D1 expenses와 주고받는다(js/daily.js)
   shortcuts: [],
   vault: [],
   changelog: [], // 변경 로그. 덧붙이기만 한다

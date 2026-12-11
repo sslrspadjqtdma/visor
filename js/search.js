@@ -3,6 +3,7 @@ import { get, updateSettings } from './storage.js';
 import { showResponse, hideResponse } from './response.js';
 import { canSearchSite, runCommand, runAction } from './actions.js';
 import { readClose } from './tab-tidy.js';
+import { isDaily } from './daily-hud.js';
 import { searchWeb } from './sites.js';
 import { isMemo } from './memo.js';
 import { isScan } from './scan.js';
@@ -167,9 +168,10 @@ async function runAi(task, { clicked = false, query = '' } = {}) {
     const plain = !error && typeof message === 'string' ? message : '';
     let onSaved = () => {};
     const save = saveButton(result, (savedFile) => onSaved(savedFile));
-    const options = { error, speech: speech ?? plain, speechKey: file, phone: phoneOf(skill, query, result), ...save, ...result.action };
-    if (!error) onSaved = showLatest(skill, query, result, options);
-    showResponse(message, { ...options, autoRead: !error && !NO_AUTO_READ.has(skill), autoClose: clicked && !result.keepOpen, alwaysRead: Boolean(result.alwaysRead) }); // 알림 목록은 저절로 닫지 않는다
+    // private(비밀번호·글자 수): Vault 피드·폰으로 보내기·자동 읽기에 넣지 않는다
+    const options = { error, speech: speech ?? plain, speechKey: file, phone: result.private ? null : phoneOf(skill, query, result), ...save, ...result.action };
+    if (!error && !result.private) onSaved = showLatest(skill, query, result, options);
+    showResponse(message, { ...options, autoRead: !error && !result.private && !NO_AUTO_READ.has(skill), autoClose: clicked && !result.keepOpen }); // 알림 목록은 저절로 닫지 않는다
     if (error) flashError();
     else pulse();
   } catch (e) {
@@ -273,6 +275,13 @@ async function submit(e) {
   if (!query) return;
 
   if (mode === 'GOOGLE') return searchWeb(query);
+
+  // 일상 명령(지출·D-day·공휴일·택배·타이머·비밀번호·글자 수, js/daily.js): 라우터·Gemini 없이 코드로 먼저 고른다. 키가 없어도 된다.
+  if ((!chosen || chosen === 'ask') && isDaily(query)) {
+    input.select();
+    unchoose();
+    return runAi((signal, onSkill) => runAction('daily', query, signal, onSkill), { query });
+  }
 
   // F38 "QR"·"큐알"이 들어가면 라우터·Gemini 없이 지금 탭 주소를 QR로 보여 준다. 키가 없어도 된다.
   if (isQr(query)) {
