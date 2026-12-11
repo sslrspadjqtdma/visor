@@ -27,6 +27,11 @@ export class LiveHub extends DurableObject {
       }
       return Response.json({ sent });
     }
+    // F46 폰→PC 명령: 인증된 연결(켜져 있는 PC) 수
+    if (pathname === '/count') {
+      const count = this.ctx.getWebSockets().filter((ws) => ws.deserializeAttachment()?.authed).length;
+      return Response.json({ count });
+    }
     if (request.headers.get('Upgrade') !== 'websocket') return new Response('websocket only', { status: 426 });
     // 너무 많으면 오래된 것부터 닫는다(PC 몇 대만 쓴다).
     const open = this.ctx.getWebSockets();
@@ -92,5 +97,16 @@ export async function signalPcs(env) {
     await hub(env)?.fetch('https://live/notify', { method: 'POST' });
   } catch (e) {
     console.warn('live 신호 실패:', e.message);
+  }
+}
+
+// /live로 연결돼 있는 PC 수. 허브가 없거나 실패하면 0(연결 안 됨으로 본다).
+export async function livePcs(env) {
+  try {
+    const res = await hub(env)?.fetch('https://live/count');
+    return Number((await res?.json())?.count) || 0;
+  } catch (e) {
+    console.warn('live 연결 확인 실패:', e.message);
+    return 0;
   }
 }
