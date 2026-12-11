@@ -10,6 +10,7 @@ import { isMemo, runMemo } from './memo.js';
 import { muteTabs, readMute } from './mute.js';
 import { docText } from './telegram.js';
 import { ROUTINES } from './routines.js';
+import { quota } from './browser-cmd.js';
 
 const MAX_DOCS = 10;
 
@@ -70,6 +71,14 @@ const SKILLS = {
   session: async () => '폰에서는 탭 세션을 쓸 수 없어요. PC에서 실행해 주세요.',
   price: async () => '폰에서는 가격 비교를 쓸 수 없어요. PC에서 실행해 주세요.',
   tab: async () => '폰에서는 탭 찾기·정리를 쓸 수 없어요. PC에서 실행해 주세요.',
+  history: async () => '폰에서는 방문 기록을 찾을 수 없어요. PC에서 실행해 주세요.',
+  reopen: async () => '폰에서는 닫은 탭을 되살릴 수 없어요. PC에서 실행해 주세요.',
+  download: async () => '폰에서는 다운로드를 찾을 수 없어요. PC에서 실행해 주세요.',
+  read: async () => '폰에서는 페이지 읽기를 쓸 수 없어요. PC에서 실행해 주세요.',
+  split: async () => '폰에서는 탭을 나란히 놓을 수 없어요. PC에서 실행해 주세요.',
+  group: async () => '폰에서는 탭 그룹을 쓸 수 없어요. PC에서 실행해 주세요.',
+  quota: async () => (await quota()).message,
+  send: async () => '폰에서는 보내기를 쓸 수 없어요. PC에서 실행해 주세요.',
   scan: async () => '폰에서는 화면 스캔을 쓸 수 없어요. PC에서 실행해 주세요.',
   open: async () => '폰에서는 사이트 열기를 쓸 수 없어요. PC에서 실행해 주세요.',
   brief: routine('brief'),
