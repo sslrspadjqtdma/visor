@@ -57,5 +57,5 @@ initAlerts(document.querySelector('#settings-button')); // [알림] 알림함
 initKeyHelp(); // ? 단축키 안내
 showWhatsNew((card) => showCardHere(card)).catch((e) => console.warn('새로 생긴 것:', e.message)); // 버전이 바뀐 뒤 첫 새 탭
 initCube();
-initInboxFace(); // 아래 면 INBOX: 폰과 주고받은 것
+initInboxFace(); // HUD 아래 INBOX 페이지: 폰과 주고받은 것
 initGuide();

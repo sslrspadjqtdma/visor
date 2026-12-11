@@ -290,38 +290,132 @@ html {
   }
 }
 
-/* ── 아래 면: INBOX (js/inbox-face.js) ── 열 때 지금 면이 위로 넘어가고 이 면이 아래에서 올라온다 */
+/* ── HUD 아래 페이지: INBOX (js/inbox-face.js) ── 세로 페이지 전환. 열면 HUD 전체가 위로 밀려 나가고 INBOX가 아래에서 올라와 화면을 채운다 */
 #stage,
 .inbox-face {
-  backface-visibility: hidden;
-  transform-origin: 50% 50%;
-}
-
-.inbox-turning :is(#stage, .inbox-face) {
-  pointer-events: none;
-  will-change: transform;
+  transition:
+    transform 0.45s cubic-bezier(0.22, 0.61, 0.36, 1),
+    opacity 0.45s ease;
 }
 
 .inbox-face {
-  position: absolute;
+  position: fixed;
   inset: 0;
   z-index: 11;
   padding: 28px 32px;
   overflow-y: auto;
   outline: none;
+  transform: translateY(100%);
 }
 
 .inbox-face[hidden] {
   display: none;
 }
 
-.inbox-turning:not([data-holo='off']) .inbox-face > .panel {
-  box-shadow:
-    inset 0 0 0 2px rgb(var(--cyan-rgb) / 70%),
-    inset 0 0 90px rgb(var(--cyan-rgb) / 35%);
+.inbox-open #stage {
+  transform: translateY(-100%);
 }
 
-.inbox-open :is(.turn, #face-dots, #inbox-open) {
+.inbox-open .inbox-face {
+  transform: none;
+}
+
+.inbox-moving :is(#stage, .inbox-face) {
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+/* 움직임 줄이기: 밀지 않고 겹쳐 페이드 */
+.inbox-fade :is(#stage, .inbox-face) {
+  transform: none;
+}
+
+.inbox-fade .inbox-face {
+  opacity: 0;
+}
+
+.inbox-fade.inbox-open .inbox-face {
+  opacity: 1;
+}
+
+.inbox-fade.inbox-open #stage {
+  opacity: 0;
+}
+
+/* 전환 중 스캔선 1회: 화면 위에서 아래로 한 번 지나간다 */
+.inbox-moving body::after {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 20;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+  box-shadow: 0 0 14px var(--cyan);
+  content: '';
+  pointer-events: none;
+  animation: inbox-scan 0.45s linear 1 forwards;
+}
+
+.inbox-fade.inbox-moving body::after {
+  display: none;
+}
+
+@keyframes inbox-scan {
+  from {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  to {
+    transform: translateY(100vh);
+    opacity: 0;
+  }
+}
+
+/* INBOX를 보는 동안 좌우 회전 손잡이와 아래 점은 숨긴다 */
+.inbox-open :is(.turn, #face-dots) {
+  visibility: hidden;
+}
+
+/* 오른쪽 가장자리 세로 점 2개: HUD·INBOX (회전 손잡이 #turn-right 아래) */
+#page-dots {
+  position: fixed;
+  top: calc(50% + 70px);
+  right: 0;
+  z-index: 12;
+  display: flex;
+  flex-direction: column;
+}
+
+#page-dots button {
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+#page-dots button::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--line);
+}
+
+#page-dots button:hover::before,
+#page-dots [aria-current='true']::before {
+  background: var(--cyan);
+  box-shadow: 0 0 8px var(--cyan);
+}
+
+/* INBOX에서는 회전 손잡이가 숨으므로 가운데로 */
+.inbox-open #page-dots {
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+:root[data-boot] #page-dots {
   visibility: hidden;
 }
 
@@ -428,30 +522,4 @@ html {
 .inbox-extra {
   font-size: 13px;
   opacity: 0.8;
-}
-
-/* 아래쪽 점 위의 [INBOX] 손잡이 */
-.turn-down {
-  position: fixed;
-  bottom: 16px;
-  left: 50%;
-  z-index: 12;
-  padding: 1px 10px;
-  transform: translateX(-50%);
-  border-color: var(--frame);
-  background: rgb(var(--panel-rgb) / 60%);
-  color: var(--cyan);
-  font-size: 11px;
-  letter-spacing: 0.1em;
-  opacity: 0.6;
-}
-
-.turn-down:hover,
-.turn-down:focus-visible {
-  box-shadow: var(--glow);
-  opacity: 1;
-}
-
-:root[data-boot] .turn-down {
-  visibility: hidden;
 }
