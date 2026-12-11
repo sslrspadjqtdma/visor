@@ -13,12 +13,13 @@ import { initHud } from './hud.js';
 import { initAlerts, initMailCard, showCardHere } from './mail-view.js';
 import { initKeyHelp } from './key-help.js';
 import { showWhatsNew } from './whats-new.js';
-import { initCube } from './cube.js';
+import { initCardFlip } from './card-flip.js';
 import { initInboxFace } from './inbox-face.js';
 import { initGuide } from './guide.js';
 import { initVitals } from './vitals.js';
 import { el } from './utils.js';
 import { initSendPhone } from './send-phone-ui.js';
+import { initGoogleBar } from './google-bar.js';
 
 const timeZone = 'Asia/Seoul';
 
@@ -54,8 +55,9 @@ initDeck();
 initLinkDrop();
 initMailCard();
 initAlerts(document.querySelector('#settings-button')); // [알림] 알림함
+initGoogleBar(); // 오른쪽 위 구글 바(새 탭만)
 initKeyHelp(); // ? 단축키 안내
 showWhatsNew((card) => showCardHere(card)).catch((e) => console.warn('새로 생긴 것:', e.message)); // 버전이 바뀐 뒤 첫 새 탭
-initCube();
-initInboxFace(); // 아래 면 INBOX: 폰과 주고받은 것
+initCardFlip();
+initInboxFace(); // HUD 아래 INBOX 페이지: 폰과 주고받은 것
 initGuide();

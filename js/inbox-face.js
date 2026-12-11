@@ -1,22 +1,21 @@
-// INBOX 면: 새 탭 3D 화면의 아래 면. 폰과 주고받은 것(받은 것·보낸 것, 최근 30일)을 보고 골라서 이 PC에 저장한다.
-// Alt+↓로 열고 Alt+↑·Esc로 닫는다. 지금 보는 면이 위로 넘어가고 아래 면이 올라온다(rotateX). 움직임 줄이기·홀로그램 끔이면 미끄러진다.
+// INBOX 페이지: 새 탭 HUD 아래에 붙은 세로 페이지. 폰과 주고받은 것(받은 것·보낸 것, 최근 30일)을 보고 골라서 이 PC에 저장한다.
+// Alt+↓·오른쪽 세로 점으로 열면 HUD가 rotateX(25°)로 뒤로 누우며 물러나고 INBOX가 아래에서 rotateX(-25°) → 0으로 일어선다(0.45초, 전환 중 스캔선 1회).
+// Alt+↑·Esc·[HUD로 돌아가기]로 돌아온다. 움직임 줄이기·홀로그램 끔이면 페이드(3D 카드 넘김과 같은 규칙). 좌우 면(단어장·세션·메모장)을 보고 있거나 도는 중에는 Alt+↓를 무시한다.
 // 자료는 js/phone-box.js(Workers /box·텔레그램 getFile). 미리보기 그림은 이 화면의 메모리에만 둔다.
 import { hideBox, listBox, pcId, saveItems, thumbUrl } from './phone-box.js';
 import { el } from './utils.js';
 
-const TURN_MS = 550;
-const SLIDE_MS = 260;
+const PAGE_MS = 450;
 const KIND_LABELS = { file: '파일', image: '이미지', summary: '요약본', link: '링크' };
 
 const root = document.documentElement;
 const stage = document.querySelector('#stage');
 const face = document.querySelector('#inbox-face');
-const opener = document.querySelector('#inbox-open');
+const pageDots = [...document.querySelectorAll('#page-dots button')];
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 
-let shown = 0; // 0 닫힘 ~ 1 열림
 let opened = false;
-let frame = 0;
+let timer = 0;
 let box = 'in';
 let kind = '';
 let items = [];
@@ -30,9 +29,10 @@ const saveButton = face.querySelector('.inbox-save');
 const hideButton = face.querySelector('.inbox-hide');
 const count = face.querySelector('h2 small');
 
-const isFlat = () => reduced.matches || root.dataset.holo === 'off';
 const hasDialog = () => Boolean(document.querySelector('dialog[open]'));
 const onlyAlt = (e) => e.altKey && !e.ctrlKey && !e.shiftKey && !e.metaKey;
+// 카드 넘김(card-flip.js)이 앞면(HUD)에 멈춰 있을 때만 연다. 보이는 면은 inert가 아닌 면이다.
+const onFront = () => !root.classList.contains('turning') && [...stage.children].find((n) => !n.inert)?.dataset.at === '0';
 
 function say(message, error = false) {
   note.textContent = message;
@@ -40,61 +40,30 @@ function say(message, error = false) {
   note.hidden = !message;
 }
 
-// ── 그리기 ──
-
-function apply(t) {
-  if (isFlat()) {
-    stage.style.transform = `translateY(${-t * 100}%)`;
-    face.style.transform = `translateY(${(1 - t) * 100}%)`;
-    return;
-  }
-  const half = window.innerHeight / 2;
-  const depth = Math.round(window.innerHeight * 1.4);
-  const back = half + half * 0.36 * Math.sin(t * Math.PI); // 모서리가 화면 밖으로 튀어나오지 않게 물러난다
-  stage.style.transform = `perspective(${depth}px) translateZ(${-back}px) rotateX(${t * 90}deg) translateZ(${half}px)`;
-  face.style.transform = `perspective(${depth}px) translateZ(${-back}px) rotateX(${t * 90 - 90}deg) translateZ(${half}px)`;
-}
-
-function settle() {
-  stage.style.transform = face.style.transform = '';
-  stage.style.visibility = opened ? 'hidden' : '';
-  face.hidden = !opened;
-  root.classList.remove('inbox-turning');
-}
-
+// ── 페이지 넘기기 ── 위치는 css/card-flip.css의 클래스(inbox-open·inbox-moving·inbox-fade)가 정한다.
 function move(open) {
-  if (open === opened && !frame) return;
+  if (open === opened) return;
   opened = open;
   stage.inert = open;
   face.inert = !open;
-  root.classList.toggle('inbox-open', open);
-  root.classList.add('inbox-turning');
   face.hidden = false;
-  stage.style.visibility = '';
-  cancelAnimationFrame(frame);
-  const from = shown;
-  const to = open ? 1 : 0;
-  const time = (isFlat() ? SLIDE_MS : TURN_MS) * Math.abs(to - from);
-  let start;
-  const step = (now) => {
-    start ??= now;
-    const t = time ? Math.min(1, (now - start) / time) : 1;
-    shown = from + (to - from) * (1 - (1 - t) ** 3);
-    apply(shown);
-    if (t < 1) frame = requestAnimationFrame(step);
-    else {
-      frame = 0;
-      settle();
-    }
-  };
-  frame = requestAnimationFrame(step);
+  clearTimeout(timer);
+  root.classList.toggle('inbox-fade', reduced.matches || root.dataset.holo === 'off');
+  root.classList.add('inbox-moving'); // 전환 중 스캔선 1회
+  void face.offsetHeight; // 숨김을 푼 자리에서 움직이기 시작하게
+  root.classList.toggle('inbox-open', open);
+  for (const dot of pageDots) dot.setAttribute('aria-current', String((dot.dataset.page === 'inbox') === open));
+  timer = setTimeout(() => {
+    root.classList.remove('inbox-moving');
+    face.hidden = !opened;
+  }, PAGE_MS);
   if (open) {
     face.focus({ preventScroll: true });
     load();
   } else document.querySelector('#search-input')?.focus({ preventScroll: true });
 }
 
-export const openInbox = () => move(true);
+export const openInbox = () => onFront() && move(true);
 export const closeInbox = () => move(false);
 
 // ── 목록 ──
@@ -228,10 +197,11 @@ function pickKind(next) {
   render();
 }
 
-// ── 키보드 ── 3D 화면(cube.js)보다 먼저 받는다.
+// ── 키보드 ── 카드 넘김(card-flip.js)보다 먼저 받는다.
 function onKey(e) {
   if (e.isComposing || hasDialog()) return;
   if (onlyAlt(e) && e.key === 'ArrowDown' && !opened) {
+    if (!onFront()) return; // 단어장·세션·메모장에서는 3D 화면이 받는다
     e.preventDefault();
     e.stopImmediatePropagation();
     if (!e.repeat) openInbox();
@@ -248,8 +218,7 @@ function onKey(e) {
 export function initInboxFace() {
   face.inert = true;
   addEventListener('keydown', onKey, true);
-  addEventListener('resize', () => frame && apply(shown));
-  opener?.addEventListener('click', openInbox);
+  for (const dot of pageDots) dot.addEventListener('click', () => (dot.dataset.page === 'inbox' ? openInbox() : closeInbox()));
   face.querySelector('.inbox-close').addEventListener('click', closeInbox);
   for (const tab of face.querySelectorAll('[data-box]')) tab.addEventListener('click', () => pickTab(tab.dataset.box));
   for (const b of face.querySelectorAll('[data-kind]')) b.addEventListener('click', () => pickKind(b.dataset.kind));

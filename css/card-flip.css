@@ -1,9 +1,10 @@
-/* F32 3D 회전 화면 (js/cube.js). 멈춰 있을 때는 변형이 없다. */
+/* F32 3D 카드 넘김(커버플로우)과 HUD 아래 INBOX 카드 (js/card-flip.js, js/inbox-face.js). 카드 넘김 CSS는 이 파일 하나에만 둔다.
+   정육면체 회전은 없앴다(v4.1). 멈춰 있을 때는 변형이 없다. */
 html {
   overscroll-behavior-x: none; /* 가로 스와이프로 뒤로 가지 않게 */
 }
 
-.cube-page {
+.card-page {
   height: 100vh;
   overflow: hidden;
 }
@@ -38,9 +39,11 @@ html {
     inset 0 0 90px rgb(var(--cyan-rgb) / 35%);
 }
 
-.dragging-cube,
-.dragging-cube * {
+/* 빈 배경을 왼쪽 버튼으로 끄는 동안: 글자 선택을 막고 잡은 손 모양 */
+.dragging-cards,
+.dragging-cards * {
   cursor: grabbing !important;
+  user-select: none !important;
 }
 
 /* 가장자리 손잡이와 아래쪽 점: 화면 여백(14px) 안에 둔다 */
@@ -110,13 +113,13 @@ html {
   box-shadow: 0 0 8px var(--cyan);
 }
 
-:root[data-boot] :is(.turn, #face-dots) {
+:root[data-boot] :is(.turn, #face-dots, .gbar) {
   visibility: hidden;
 }
 
 /* 메모장·단어장 면 */
 .side {
-  padding: 28px 32px;
+  padding: calc(var(--gbar-space) + 8px) 32px 28px; /* 맨 위 구글 바 줄 아래부터 */
 }
 
 .side > .panel {
@@ -290,38 +293,147 @@ html {
   }
 }
 
-/* ── 아래 면: INBOX (js/inbox-face.js) ── 열 때 지금 면이 위로 넘어가고 이 면이 아래에서 올라온다 */
+/* ── HUD 아래 카드: INBOX (js/inbox-face.js) ── 세로 카드 넘김.
+   열면 HUD가 rotateX(25°)로 뒤로 누우며 물러나 사라지고, INBOX가 아래에서 rotateX(-25°) → 0으로 일어서며 정면에 온다.
+   두 카드 모두 화면 아래 가운데를 축으로, 같은 원근(perspective 1400px)으로 그려 서로 어긋나지 않는다. INBOX 바탕은 불투명해 HUD와 겹쳐 보이지 않는다 */
 #stage,
 .inbox-face {
+  transform-origin: 50% 100%;
   backface-visibility: hidden;
-  transform-origin: 50% 50%;
-}
-
-.inbox-turning :is(#stage, .inbox-face) {
-  pointer-events: none;
-  will-change: transform;
+  transition:
+    transform 0.45s cubic-bezier(0.22, 0.61, 0.36, 1),
+    opacity 0.45s ease;
 }
 
 .inbox-face {
-  position: absolute;
+  position: fixed;
   inset: 0;
   z-index: 11;
-  padding: 28px 32px;
+  padding: calc(var(--gbar-space) + 8px) 32px 28px;
   overflow-y: auto;
   outline: none;
+  background: rgb(var(--bg-rgb));
+  transform: perspective(1400px) translateY(70%) rotateX(-25deg);
+  opacity: 0;
 }
 
 .inbox-face[hidden] {
   display: none;
 }
 
-.inbox-turning:not([data-holo='off']) .inbox-face > .panel {
+.inbox-open #stage {
+  transform: perspective(1400px) translateY(-30%) translateZ(-200px) rotateX(25deg);
+  opacity: 0;
+}
+
+.inbox-open .inbox-face {
+  transform: perspective(1400px) translateY(0) rotateX(0deg);
+  opacity: 1;
+}
+
+/* 넘기는 동안 카드 가장자리의 홀로그램 빛 */
+.inbox-moving:not([data-holo='off']) :is(#stage, .inbox-face) {
   box-shadow:
     inset 0 0 0 2px rgb(var(--cyan-rgb) / 70%),
     inset 0 0 90px rgb(var(--cyan-rgb) / 35%);
 }
 
-.inbox-open :is(.turn, #face-dots, #inbox-open) {
+.inbox-moving :is(#stage, .inbox-face) {
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+/* 움직임 줄이기: 밀지 않고 겹쳐 페이드 */
+.inbox-fade :is(#stage, .inbox-face) {
+  transform: none;
+}
+
+.inbox-fade .inbox-face {
+  opacity: 0;
+}
+
+.inbox-fade.inbox-open .inbox-face {
+  opacity: 1;
+}
+
+.inbox-fade.inbox-open #stage {
+  opacity: 0;
+}
+
+/* 전환 중 스캔선 1회: 화면 위에서 아래로 한 번 지나간다 */
+.inbox-moving body::after {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 20;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+  box-shadow: 0 0 14px var(--cyan);
+  content: '';
+  pointer-events: none;
+  animation: inbox-scan 0.45s linear 1 forwards;
+}
+
+.inbox-fade.inbox-moving body::after {
+  display: none;
+}
+
+@keyframes inbox-scan {
+  from {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  to {
+    transform: translateY(100vh);
+    opacity: 0;
+  }
+}
+
+/* INBOX를 보는 동안 좌우 회전 손잡이와 아래 점은 숨긴다 */
+.inbox-open :is(.turn, #face-dots) {
+  visibility: hidden;
+}
+
+/* 오른쪽 가장자리 세로 점 2개: HUD·INBOX (회전 손잡이 #turn-right 아래) */
+#page-dots {
+  position: fixed;
+  top: calc(50% + 70px);
+  right: 0;
+  z-index: 12;
+  display: flex;
+  flex-direction: column;
+}
+
+#page-dots button {
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+#page-dots button::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--line);
+}
+
+#page-dots button:hover::before,
+#page-dots [aria-current='true']::before {
+  background: var(--cyan);
+  box-shadow: 0 0 8px var(--cyan);
+}
+
+/* INBOX에서는 회전 손잡이가 숨으므로 가운데로 */
+.inbox-open #page-dots {
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+:root[data-boot] #page-dots {
   visibility: hidden;
 }
 
@@ -428,30 +540,4 @@ html {
 .inbox-extra {
   font-size: 13px;
   opacity: 0.8;
-}
-
-/* 아래쪽 점 위의 [INBOX] 손잡이 */
-.turn-down {
-  position: fixed;
-  bottom: 16px;
-  left: 50%;
-  z-index: 12;
-  padding: 1px 10px;
-  transform: translateX(-50%);
-  border-color: var(--frame);
-  background: rgb(var(--panel-rgb) / 60%);
-  color: var(--cyan);
-  font-size: 11px;
-  letter-spacing: 0.1em;
-  opacity: 0.6;
-}
-
-.turn-down:hover,
-.turn-down:focus-visible {
-  box-shadow: var(--glow);
-  opacity: 1;
-}
-
-:root[data-boot] .turn-down {
-  visibility: hidden;
 }

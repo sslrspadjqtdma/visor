@@ -8,8 +8,8 @@ const KEYS = [
   ['Alt+1 ~ Alt+7', 'COMMAND DECK 스킬 실행', 'hud'],
   ['Tab', '검색 ↔ AI CMD 전환', 'hud'],
   ['Esc', '카드·팝업·VISOR 창 닫기'],
-  ['Alt+← / Alt+→', '3D 화면 돌리기', 'hud'],
-  ['Alt+↓ / Alt+↑', 'INBOX 면 열기·닫기 (폰과 주고받은 것, Esc로도 닫기)', 'hud'],
+  ['Alt+← / Alt+→', '카드 넘기기 (메모장·HUD·단어장·세션)', 'hud'],
+  ['Alt+↓ / Alt+↑', 'HUD ↔ INBOX 페이지 (폰과 주고받은 것, Esc로도 돌아오기, 좌우 면에서는 안 됨)', 'hud'],
   ['?', '이 안내 열기·닫기 (입력칸 밖에서)'],
 ];
 

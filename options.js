@@ -444,6 +444,40 @@ for (const radio of document.querySelectorAll('[name=openIn]')) {
   radio.addEventListener('change', () => save({ openIn: radio.value }));
 }
 
+// ── 구글 계정 카드: 이름은 설정(백업), 사진은 accountPhoto(이 PC에만) ──
+const accountName = $('#account-name');
+accountName.addEventListener('change', () => save({ accountName: accountName.value.trim().slice(0, 40) }));
+const photoView = $('#account-photo-view');
+const photoStatus = $('#account-photo-status');
+const showPhoto = (photo) => (photoView.style.backgroundImage = photo ? `url("${photo}")` : '');
+$('#account-photo').addEventListener('change', async (e) => {
+  const file = e.target.files?.[0];
+  e.target.value = '';
+  photoStatus.hidden = true;
+  if (!file) return;
+  try {
+    // 가운데를 정사각형으로 잘라 128px로 줄여 저장한다.
+    const bitmap = await createImageBitmap(file);
+    const side = Math.min(bitmap.width, bitmap.height);
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 128;
+    canvas.getContext('2d').drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, 128, 128);
+    bitmap.close();
+    await update('accountPhoto', () => canvas.toDataURL('image/jpeg', 0.85));
+    flashSaved();
+  } catch {
+    photoStatus.textContent = '그림 파일을 읽지 못했어요.';
+    photoStatus.hidden = false;
+  }
+});
+$('#account-photo-clear').addEventListener('click', async () => {
+  await update('accountPhoto', () => '');
+  flashSaved();
+});
+get('accountPhoto').then(showPhoto);
+onChange('accountPhoto', showPhoto);
+
+
 // ── V 버튼을 끄는 사이트 ──
 blocked.addEventListener('change', () => {
   const lines = blocked.value.split('\n').map((l) => l.trim()).filter(Boolean);
@@ -560,6 +594,7 @@ function fillForm(s) {
     else input.value = value;
   }
   $(`[name=openIn][value=${s.openIn}]`).checked = true;
+  if (document.activeElement !== accountName) accountName.value = s.accountName;
   blocked.value = s.blockedSites.join('\n');
   $('#quick-off').value = s.quickOffSites.join('\n');
   renderFeeds(s.feeds);

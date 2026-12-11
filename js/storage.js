@@ -29,6 +29,7 @@ const DEFAULTS = {
   weather: null, // 최근에 받은 날씨 { city, at, data }
   seenVersion: '', // 새로 생긴 것 카드(js/whats-new.js)를 보여 준 manifest 버전
   alertInbox: [], // 알림함: 최근 알림 카드 30개 [{ id: 카드 key, at, read, card }]. 백업하지 않는다
+  accountPhoto: '', // 구글 바 계정 카드 사진(data URL, 128px). 이 PC에만 두고 백업하지 않는다
   clipHistory: [], // VISOR [복사]·결과 카드 복사 최근 5개 [{ text, at }]. 같은 글은 맨 위로. 백업하지 않는다
   // F41 Workers 동기화. since: 마지막으로 받은 Workers 시각(ms, 처음 -1). known: 올렸거나 받은 항목의 모양 { 's:id'|'m:id': JSON }.
   // pending: 아직 올리지 못한 변경 { 키: { id, ..., deleted, updatedAt } }. 백업하지 않는다
@@ -46,6 +47,8 @@ const DEFAULTS = {
     lastMode: 'GOOGLE', // 'GOOGLE' | 'AI'
     videoMinutes: 0, // 이보다 긴(분) 유튜브 영상은 요약하기 전에 물어본다(F31). 0이면 30분
     openIn: 'current', // 'current' | 'new'
+    googleApps: null, // 구글 바 앱 패널 '내 즐겨찾기' [{ id, name, url }]. null이면 기본 목록(google-bar.js)
+    accountName: '', // 구글 바 계정 카드에 보일 이름. 사진은 accountPhoto(이 PC에만, 백업 안 함)
     blockedSites: [], // V 버튼을 끄는 사이트(호스트 이름)
     clipPaste: true, // 복사 기록·붙여넣기 칩·Alt+Shift+V 목록
     quickOffSites: [], // 바로 번역을 끈 사이트(호스트 이름). 카드의 [이 사이트에서 끄기]로 넣고 설정에서 지운다
