@@ -19,6 +19,7 @@ import { initGuide } from './guide.js';
 import { initVitals } from './vitals.js';
 import { el } from './utils.js';
 import { initSendPhone } from './send-phone-ui.js';
+import { initGoogleBar } from './google-bar.js';
 
 const timeZone = 'Asia/Seoul';
 
@@ -54,6 +55,7 @@ initDeck();
 initLinkDrop();
 initMailCard();
 initAlerts(document.querySelector('#settings-button')); // [알림] 알림함
+initGoogleBar(); // 오른쪽 위 구글 바(새 탭만)
 initKeyHelp(); // ? 단축키 안내
 showWhatsNew((card) => showCardHere(card)).catch((e) => console.warn('새로 생긴 것:', e.message)); // 버전이 바뀐 뒤 첫 새 탭
 initCube();

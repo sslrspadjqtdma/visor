@@ -276,6 +276,21 @@
         <h2>사이트 여는 위치</h2>
         <label><input type="radio" name="openIn" value="current" /> 지금 탭</label>
         <label><input type="radio" name="openIn" value="new" /> 새 탭</label>
+        <p class="hint">새 탭 구글 바의 Gmail·이미지·앱·계정 링크도 이 설정을 따릅니다.</p>
+      </section>
+
+      <section class="panel" data-tab="basic">
+        <h2>구글 계정 카드</h2>
+        <p class="hint">새 탭 오른쪽 위 계정 원형을 누르면 나오는 카드입니다. 이메일은 크롬에 로그인한 계정에서 읽고, 사진은 이 PC에만 저장합니다(백업에 넣지 않음).</p>
+        <div class="form-row">
+          <input id="account-name" class="grow" maxlength="40" placeholder="보일 이름" aria-label="계정 카드에 보일 이름" />
+        </div>
+        <div class="form-row">
+          <span id="account-photo-view" class="account-photo-view" aria-hidden="true"></span>
+          <input id="account-photo" type="file" accept="image/*" aria-label="계정 사진 파일" />
+          <button id="account-photo-clear" type="button">사진 지우기</button>
+        </div>
+        <p id="account-photo-status" class="error-text" role="status" hidden></p>
       </section>
 
       <section class="panel" data-tab="ai">
