@@ -133,6 +133,7 @@ function go(to) {
 
 // 그 면까지 가까운 쪽으로 돈다.
 const goFace = (at) => go(target + distance(at, target));
+export const showFace = (at) => goFace(at); // 커맨드 덱 [세션 > 세션 카드로]
 
 // ── 왼쪽 버튼 끌기 ── 빈 배경에서만. 가로면 카드를 넘기고, 세로면 INBOX를 열고 닫는다. 오른쪽 클릭은 크롬 기본 메뉴
 
@@ -250,7 +251,7 @@ function onKey(e) {
 
 // 커맨드 덱 단축키(js/deck.js)의 결과는 앞면에 나오므로 먼저 돌아온다.
 function onDeckKey(e) {
-  if (faceAt(target) && onlyAlt(e) && /^Digit[1-7]$/.test(e.code) && !hasDialog()) goFace(0);
+  if (faceAt(target) && onlyAlt(e) && /^Digit[1-9]$/.test(e.code) && !hasDialog()) goFace(0);
 }
 
 // 처음 돌릴 때 한 번만 읽는다.

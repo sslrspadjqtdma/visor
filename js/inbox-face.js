@@ -212,7 +212,7 @@ function onKey(e) {
   } else if (opened && onlyAlt(e) && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
     e.preventDefault(); // 열려 있는 동안 뒤의 면을 돌리지 않는다
     e.stopImmediatePropagation();
-  } else if (opened && onlyAlt(e) && /^Digit[1-7]$/.test(e.code)) closeInbox(); // 커맨드 덱 결과는 앞면에 나온다
+  } else if (opened && onlyAlt(e) && /^Digit[1-9]$/.test(e.code) && e.code !== 'Digit4') closeInbox(); // 커맨드 덱 결과는 앞면에 나온다(Alt+4는 INBOX)
 }
 
 export function initInboxFace() {

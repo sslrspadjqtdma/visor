@@ -7,6 +7,16 @@ import { el } from './utils.js';
 
 const show = (card) => showCardHere(card);
 
+// 커맨드 덱 [폰으로 > 파일 고르기]: 파일 선택 창을 열고 고른 파일을 바로 보낸다.
+export function pickAndSend() {
+  const input = el('input', { type: 'file', multiple: true });
+  input.addEventListener('change', async () => {
+    const files = [...input.files].map((f) => ({ blob: f, name: f.name }));
+    if (files.length) await sendFiles(files, show);
+  });
+  input.click();
+}
+
 // getFiles: () => [{ blob, name } | { name, load }] (비동기도 된다)
 export function sendPhoneButton(getFiles, { label = '폰으로 보내기', className = 'search-more' } = {}) {
   const button = el('button', { type: 'button', className, textContent: label });

@@ -22,10 +22,11 @@ function renderRunning() {
   }
 }
 
-// 커맨드 덱에서 실행한 스킬의 버튼을 1.5초 빛낸다. 덱에 없는 스킬(wiki·remind 등)은 ask가 빛난다. ''이면 모두 끈다.
+// 커맨드 덱에서 그 스킬을 맡은 버튼(data-skills)을 1.5초 빛낸다. 맡은 버튼이 없으면 [AI 명령]이 빛난다. ''이면 모두 끈다.
 export function lightSkill(name) {
-  const buttons = [...document.querySelectorAll('#deck button')];
-  const target = name && (buttons.find((b) => b.dataset.skill === name) ?? buttons.find((b) => b.dataset.skill === 'ask'));
+  const buttons = [...document.querySelectorAll('#deck .deck-main')];
+  const has = (b, skill) => b.dataset.skills.split(' ').includes(skill);
+  const target = name && (buttons.find((b) => has(b, name)) ?? buttons.find((b) => has(b, 'ask')));
   clearTimeout(litTimer);
   for (const button of buttons) button.classList.toggle('lit', button === target);
   if (target) litTimer = setTimeout(() => target.classList.remove('lit'), LIT_MS);
