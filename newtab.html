@@ -189,7 +189,7 @@
     </section>
     </div>
 
-    <!-- 아래 면: INBOX (폰과 주고받은 것). Alt+↓로 열고 Alt+↑·Esc로 닫는다 (js/inbox-face.js) -->
+    <!-- HUD 아래 페이지: INBOX (폰과 주고받은 것). Alt+↓로 열고 Alt+↑·Esc·[HUD로 돌아가기]로 돌아온다 (js/inbox-face.js) -->
     <section id="inbox-face" class="inbox-face" tabindex="-1" aria-labelledby="inbox-title" hidden>
       <div class="panel">
         <div class="panel-head">
@@ -198,7 +198,7 @@
             <button type="button" role="tab" data-box="in" aria-selected="true">받은 것</button>
             <button type="button" role="tab" data-box="out" aria-selected="false">보낸 것</button>
           </div>
-          <button type="button" class="inbox-close" title="닫기 (Alt+↑·Esc)">닫기</button>
+          <button type="button" class="inbox-close" title="HUD로 돌아가기 (Alt+↑·Esc)">HUD로 돌아가기</button>
         </div>
         <div class="inbox-filters" role="group" aria-label="종류">
           <button type="button" data-kind="" aria-pressed="true">전체</button>
@@ -217,7 +217,10 @@
       </div>
     </section>
 
-    <button id="inbox-open" type="button" class="turn-down" title="INBOX (Alt+↓)" aria-label="INBOX 열기">INBOX</button>
+    <nav id="page-dots" aria-label="세로 페이지">
+      <button type="button" data-page="hud" aria-label="HUD" title="HUD (Alt+↑)" aria-current="true"></button>
+      <button type="button" data-page="inbox" aria-label="INBOX" title="INBOX (Alt+↓)" aria-current="false"></button>
+    </nav>
     <button id="turn-left" type="button" class="turn">‹</button>
     <button id="turn-right" type="button" class="turn">›</button>
     <nav id="face-dots" aria-label="화면 면">

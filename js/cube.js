@@ -33,7 +33,8 @@ let blockMenu = false;
 const faceAt = (n) => ((n % 4) + 4) % 4; // 그 각도에서 보이는 면
 const distance = (at, from) => faceAt(at - from + 2) - 2; // 가까운 쪽으로 잰 거리. -2 이상 2 미만
 const isFlat = () => reduced.matches || root.dataset.holo === 'off';
-const hasDialog = () => Boolean(document.querySelector('dialog[open]'));
+// 대화 상자나 INBOX 페이지(js/inbox-face.js)가 떠 있으면 돌리지 않는다(키·끌기·스와이프 모두).
+const hasDialog = () => Boolean(document.querySelector('dialog[open]')) || root.classList.contains('inbox-open');
 
 // ── 그리기 ──
 
