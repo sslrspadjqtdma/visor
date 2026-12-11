@@ -5,7 +5,7 @@ import { el } from './utils.js';
 const KEYS = [
   ['Alt+V', '떠 있는 VISOR 창 열기·닫기 (창을 넣을 수 없는 페이지에서는 사이드 패널)', 'action'],
   ['Alt+Shift+V', '입력칸에서 복사 기록 최근 5개 목록 (↑↓·Enter로 넣기)'],
-  ['Alt+1 ~ Alt+7', 'COMMAND DECK 스킬 실행', 'hud'],
+  ['Alt+1 ~ Alt+9', 'COMMAND DECK 실행 (1 AI 명령 · 2 브리핑 · 3 Vault · 4 INBOX · 5 폰으로 · 6 탭 · 7 세션 · 8 PDF·QR · 9 주간 리포트, 메뉴 칸은 메뉴 열기)', 'hud'],
   ['Tab', '검색 ↔ AI CMD 전환', 'hud'],
   ['Esc', '카드·팝업·VISOR 창 닫기'],
   ['Alt+← / Alt+→', '카드 넘기기 (메모장·HUD·단어장·세션)', 'hud'],

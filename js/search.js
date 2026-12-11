@@ -29,6 +29,7 @@ const HINTS = {
   schedule: '일정이나 할 일을 입력하세요 · 예: 내일 3시 팀 회의',
   open: '열 사이트를 입력하세요 · 예: 유튜브',
   vault: '찾을 문서를 입력하세요 · 예: 지난주 계획',
+  tab: '찾을 탭 이름을 입력하세요 · 예: 유튜브',
 };
 
 let mode = 'GOOGLE';
@@ -45,8 +46,8 @@ function renderMode() {
   }
   const hint = ai ? 'AI에게 명령하거나 질문하기' : '검색어 입력';
   input.placeholder = HINTS[chosen] ?? (aiOnly ? hint : `${hint} · Tab으로 전환`);
-  for (const button of document.querySelectorAll('#deck button')) {
-    button.classList.toggle('chosen', button.dataset.skill === chosen);
+  for (const button of document.querySelectorAll('#deck .deck-main')) {
+    button.classList.toggle('chosen', Boolean(chosen) && button.dataset.skills.split(' ').includes(chosen));
   }
 }
 
@@ -73,12 +74,16 @@ function unchoose() {
   renderMode();
 }
 
-// 커맨드 덱: AI CMD 입력창으로 커서를 옮긴다. 같은 버튼을 또 누르면 고르기를 취소한다.
-export function focusSkill(skill) {
-  chosen = chosen === skill ? '' : skill;
+// 커맨드 덱 [AI 명령]: AI CMD 입력창으로 커서를 옮기고, skill을 주면 그 명령 칩을 고른다(다음 입력은 라우터 없이 그 스킬로).
+export function focusCommand(skill = '') {
+  chosen = skill;
   setMode('AI');
   input.select();
 }
+
+// 커맨드 덱: 라우터·Gemini 없이 정해진 스킬(args 포함)이나 일(task(signal) → 결과)을 실행해 결과 카드로 보여 준다.
+export const runDeckAction = (skill, text, args) => runAi((signal, onSkill) => runAction(skill, text, signal, onSkill, args), { clicked: true });
+export const runDeckTask = (skill, task) => runAi((signal, onSkill) => (onSkill(skill), task(signal)), { clicked: true });
 
 function showKeyNotice(message = '설정에서 Gemini API 키를 입력하세요.', error = false) {
   showResponse(message, {
@@ -215,7 +220,8 @@ async function capture() {
 // F40 "PDF"가 들어가면 AI 없이 지금 보는 탭 전체를 PDF로 저장한다. 새 탭 HUD면 그 전에 보던 탭.
 const isPdf = (text) => /pdf/i.test(text);
 
-async function savePdf() {
+// F40 지금 탭(새 탭 HUD는 직전 탭)을 PDF로 저장한다. 커맨드 덱 [PDF·QR]도 부른다.
+export async function savePdf() {
   hideResponse();
   const endRun = startRun();
   try {

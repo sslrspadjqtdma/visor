@@ -19,7 +19,7 @@ VISOR(바이저)는 크롬 새 탭을 홀로그램 HUD로 꾸민 개인용 대�
 - **통합 검색 바:** 구글 검색과 AI 명령(AI CMD)을 Tab으로 전환
 - **SYSTEM VITALS:** Gemini 연결 상태, 오늘 AI 호출 수, Vault 문서 수, 할 일 완료율, 안 읽은 메일 수
 - **PRIORITY FEED:** 오늘 일정과 할 일, Morning Brief · Plan Today · Close the Day 배지
-- **COMMAND DECK · VAULT FEED · SHORTCUTS:** 자주 쓰는 스킬, AI 결과물 저장소, 즐겨찾기 12개
+- **COMMAND DECK · VAULT FEED · SHORTCUTS:** 3×3 바로 실행(AI 명령·브리핑·Vault·INBOX·폰으로·탭·세션·PDF·QR·주간 리포트), AI 결과물 저장소, 즐겨찾기 12개
 - **INBOX 페이지:** 새 탭 HUD에서 `Alt+↓`(또는 오른쪽 세로 점)를 누르면 아래에서 올라옵니다. 폰과 주고받은 파일·이미지·요약본·링크(30일)를 보고 골라서 이 PC에 저장합니다. 폰에서 온 것은 자동으로 저장하지 않고 알림 카드 [INBOX에서 보기]로 알립니다
 
 ### 다른 사이트에서
@@ -132,7 +132,7 @@ AI CMD에 문장을 입력하면 라우터가 아래 스킬 중 하나를 골라
 |---|---|
 | `Alt+V` | 떠 있는 VISOR 창 열기·닫기 (창을 넣을 수 없는 페이지에서는 사이드 패널) |
 | `Alt+Shift+V` | 입력칸에서 복사 기록 최근 5개 목록 (↑↓·Enter로 넣기) |
-| `Alt+1` ~ `Alt+7` | COMMAND DECK 스킬 실행 |
+| `Alt+1` ~ `Alt+9` | COMMAND DECK 실행 (메뉴 칸은 메뉴 열기) |
 | `Alt+←` / `Alt+→` | 새 탭 카드 넘기기 (메모장·HUD·단어장·세션) |
 | `Alt+↓` / `Alt+↑` | 새 탭 HUD ↔ INBOX 페이지 (Esc로도 돌아오기, HUD 앞면에서만) |
 | 빈 배경 왼쪽 버튼 끌기 | 새 탭 가로로 10px 넘게 끌면 카드 넘기기, 세로로 끌면 HUD ↔ INBOX (패널·글자 위에서는 보통 클릭·선택, 오른쪽 클릭은 크롬 기본 메뉴) |

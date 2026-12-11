@@ -316,6 +316,11 @@ h2,
   grid-area: deck;
 }
 
+/* 메뉴를 펼친 동안 아래 검색 바·옆 패널 위에 그린다 */
+.hud > .deck:has(.deck-menu:not([hidden])) {
+  z-index: 26;
+}
+
 .vault {
   grid-area: vault;
   font-family: var(--font-term);
@@ -353,37 +358,123 @@ h2,
   margin-top: 10px;
 }
 
-#deck button {
+/* 칸 하나: 큰 버튼(번호·한글 이름·작은 영어) + ▾ + 아래로 펼치는 작은 메뉴 */
+.deck-cell {
   position: relative;
-  min-height: 40px;
-  padding: 8px 0 2px;
-  font: 12px var(--font-hud);
+  display: flex;
 }
 
-#deck small {
+.deck-main {
+  position: relative;
+  display: grid;
+  flex: 1;
+  align-content: center;
+  justify-items: center;
+  min-height: 44px;
+  padding: 10px 4px 4px;
+  line-height: 1.2;
+}
+
+.deck-no {
   position: absolute;
   top: 2px;
   left: 5px;
   color: var(--muted);
+  font: 10px var(--font-hud);
+}
+
+.deck-name {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.deck-en {
+  color: var(--muted);
+  font: 9px var(--font-hud);
+  letter-spacing: 0.06em;
+}
+
+.deck-now {
+  margin-top: 2px;
+  color: var(--cyan);
   font-size: 10px;
 }
 
+.deck-more {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  width: 20px;
+  height: 18px;
+  padding: 0;
+  border-color: transparent;
+  background: none;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1;
+}
+
+.deck-more:hover,
+.deck-more[aria-expanded='true'] {
+  color: var(--cyan);
+}
+
+.deck-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 25;
+  display: grid;
+  min-width: 100%;
+  padding: 4px;
+  border: 1px solid var(--cyan);
+  border-radius: 6px;
+  background: var(--glass-solid);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glow), 0 8px 24px rgb(var(--black-rgb) / 50%);
+}
+
+.deck-menu[hidden] {
+  display: none;
+}
+
+.deck-menu button {
+  padding: 6px 10px;
+  border-color: transparent;
+  background: none;
+  font-size: 12px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.deck-menu button:hover,
+.deck-menu button:focus-visible {
+  border-color: var(--frame);
+  background: rgb(var(--cyan-rgb) / 10%);
+}
+
 /* 고른 스킬: 다음 입력을 이 스킬로 실행한다 */
-#deck button.chosen {
+#deck .deck-main.chosen {
   border-color: var(--cyan);
   color: var(--cyan);
 }
 
-/* 실행 중인 스킬 */
-#deck button.lit {
+/* 실행 중(.busy)·방금 실행한 스킬(.lit): 빛난다 */
+#deck .deck-main.lit,
+#deck .busy > .deck-main {
   border-color: var(--cyan);
   background: var(--cyan);
   box-shadow: 0 0 16px rgb(var(--cyan-rgb) / 70%);
   color: var(--bg);
 }
 
-#deck button.lit small {
+#deck .deck-main.lit :is(.deck-no, .deck-en, .deck-now),
+#deck .busy > .deck-main :is(.deck-no, .deck-en, .deck-now) {
   color: inherit;
+}
+
+#deck .busy > .deck-more {
+  color: var(--bg);
 }
 
 /* Vault 피드: 글이 많아도 아래 칸이 커지지 않게 안에서 스크롤한다 */
