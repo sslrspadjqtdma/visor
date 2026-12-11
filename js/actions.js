@@ -15,7 +15,9 @@ import { makeCalc } from './calc.js';
 import { session } from './session-view.js';
 import { viewedTab } from './sessions.js';
 import { muteTabs, readMute } from './mute.js';
-import { closeTabs, duplicateTabs, findTabs, goToTab, idleLabel, idleTabs, minutesLabel, readTabArgs, restoreTabs } from './tab-tidy.js';
+import { closeChosen, closeTabs, duplicateTabs, findTabs, goToTab, idleLabel, idleTabs, minutesLabel, readClose, readTabArgs, restoreTabs, tabsToClose } from './tab-tidy.js';
+import { siteColonSearch, siteSearch, splitSiteSearch } from './site-list.js';
+import { getShops } from './shops.js';
 import { isSameProduct, pageCard, queryCard, readQuery, readTab, tabCard } from './price.js';
 import { showCardHere } from './mail-view.js';
 import { fillForm } from './schedule.js';
@@ -104,6 +106,26 @@ async function tab(text, signal, args) {
     const heading = `'${query}' 탭 ${found.length}개. 누르면 그 탭으로 가요.`;
     const rows = found.map((t) => tabRow(t, () => goToTab(t).catch((e) => showResponse(`그 탭으로 가지 못했어요. 이미 닫혔을 수 있어요. (${e.message})`, { error: true }))));
     return { message: el('div', {}, el('div', { textContent: heading }), el('ul', { className: 'evidence' }, ...rows)), speech: heading, keepOpen: true };
+  }
+
+  // F46 "이 탭 닫아줘"는 지금 탭(새 탭 HUD는 직전 탭, 고정·소리 나는 탭이면 닫지 않음), "유튜브 탭 닫아줘"는 제목·주소가 맞는 탭 모두. 닫은 뒤 [되돌리기]
+  if (action === 'close') {
+    const close = readClose(text) ?? (query ? { query, host: '' } : { target: 'active' });
+    const { tabs, why } = await tabsToClose(close, await viewedTab());
+    signal.throwIfAborted();
+    if (!tabs.length) return { message: why, error: true };
+    const closed = await closeChosen(tabs);
+    const undo = async () => {
+      const count = await restoreTabs(closed.map((t) => t.url));
+      showResponse(count ? `탭 ${count}개를 다시 열었어요.` : '다시 열 탭을 찾지 못했어요. 최근 닫은 탭 목록에서 열어 주세요.', { error: !count });
+    };
+    const lines = closed.slice(0, 10).map((t) => `- ${t.title}`);
+    return {
+      message: [`탭 ${closed.length}개를 닫았어요.`, ...lines].join('\n'),
+      speech: `탭 ${closed.length}개를 닫았어요.`,
+      keepOpen: true,
+      action: { actionLabel: '되돌리기', doneLabel: '되돌렸어요', onClick: undo },
+    };
   }
 
   const current = await viewedTab();
@@ -348,11 +370,41 @@ async function recallMine(text, signal, args) {
 }
 
 // 즐겨찾기면 바로 열고, 아니면 처음 한 번 주소를 보여 주고 확인받는다.
+// 라우터 없이 바로 열 수 있는 사이트+검색어 문장인지(search.js)
+export async function canSearchSite(text) {
+  const asked = splitSiteSearch(text);
+  if (!asked?.query) return false;
+  const [shortcuts, settings] = await Promise.all([get('shortcuts'), get('settings')]);
+  return Boolean(siteSearch(asked, { shops: getShops(settings), sites: shortcuts }));
+}
+
+// F46 "유튜브에서 쫀득 검색해줘" → 그 사이트의 검색 결과. 내장 목록·F30 쇼핑몰·즐겨찾기면 AI 없이 바로 연다(search.js가 라우터 없이 부른다).
+async function openSearch(asked, signal) {
+  const [shortcuts, settings] = await Promise.all([get('shortcuts'), get('settings')]);
+  const found = siteSearch(asked, { shops: getShops(settings), sites: shortcuts });
+  if (!found) return null;
+  signal.throwIfAborted();
+  return { message: await openSite(found.label ? found.label.replace(/을$/, '') : found.title, found.url) };
+}
+
 async function open(text, signal) {
+  const asked = splitSiteSearch(text);
+  if (asked?.query) {
+    const done = await openSearch(asked, signal);
+    if (done) return done;
+  }
   const shortcuts = await get('shortcuts');
   const names = shortcuts.map((s) => `- ${s.name}`).join('\n') || '(없음)';
   const data = await runSkill('open', text, { signal, json: true, context: `## 즐겨찾기\n${names}` });
   signal.throwIfAborted(); // 그사이 카드를 닫았으면 열지 않는다
+  // 검색어(query): 내장 목록 밖 사이트면 AI가 찾은 공식 주소로 구글 site: 검색. 문장을 통째로 검색어로 쓰지 않는다.
+  const query = typeof data?.query === 'string' && text.includes(data.query.trim()) && !/(?:검색|찾아|틀어|열어)/.test(data.query) ? data.query.trim() : '';
+  if (query) {
+    const done = await openSearch({ site: data?.shortcut || data?.name || '', query }, signal);
+    if (done) return done;
+    const home = normalizeUrl(typeof data?.url === 'string' ? data.url : '');
+    if (home) return { message: await openSite(`${data.name || new URL(home).hostname}에서 '${query}' 검색`, siteColonSearch(home, query)) };
+  }
 
   const key = (value) => (typeof value === 'string' ? value.toLowerCase().replace(/\s+/g, '') : '');
   const shortcut = shortcuts.find((s) => key(s.name) === key(data?.shortcut));

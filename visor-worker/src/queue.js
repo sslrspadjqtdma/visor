@@ -1,9 +1,11 @@
 // F46 PC 작업 대기열(텔레그램 입구): "PC에 ~ 띄워놔/열어줘", 링크+"PC에서 열어줘", 스캔 답장의 [PC로 보내기]를
 // D1 queue {type: 'open', payload: {url, title, confirm}, target, status}에 넣고, 확장프로그램이 /sync로 잠가 가져가 처리한다.
+// 탭 닫기는 close {target: 'active'} | {query, host}, 폰 버튼의 후속 작업은 restore {job}·closeAnswer {job, ok}.
 // open은 PC의 즐겨찾기(SHORTCUTS)·trustedSites·F30 쇼핑몰 검색 주소면 바로 열고, 아니면 PC에서 확인(confirm)한 뒤 연다.
 // PC는 /sync 때 {id, name, sites, trusted}로 등록된다. 대상이 없으면 마지막으로 /sync한 PC. 7일 안에 처리되지 않으면 지우고 폰에 알린다.
 import { getShops } from '../../js/shops.js';
-import { findSite, isKnownSite } from '../../js/site-list.js';
+import { findSite, googleSearch, isKnownSite, siteColonSearch, siteSearch, splitSiteSearch } from '../../js/site-list.js';
+import { readClose } from '../../js/tab-tidy.js';
 import { seoulIso } from '../../js/utils.js';
 import { generate } from './gemini.js';
 import { signalPcs } from './live.js';
@@ -184,35 +186,100 @@ const LINK_ONLY_RE = /^\s*https?:\/\/\S+\s*$/i; // 링크만 보낸 것
 const SEARCH_RE = /검색/; // "PC에서 날씨 검색해줘"처럼 검색이라고 할 때만 검색 결과 페이지를 연다
 const PC_WORDS = ['pc', '컴퓨터', '데스크톱', '데스크탑', '노트북'];
 
-// "PC에 유튜브 띄워놔", "노트북에서 https://… 열어줘", "https://… PC에서 열어줘" → 넣고 답장. 해당하지 않으면 null.
-// 폰에서는 사이트를 열 수 없으므로 "PC"라는 말이 없어도 "~ 열어줘/띄워줘/켜줘/틀어줘"와 링크만 보낸 것은 PC 대기열로 보낸다.
-// force: 라우터가 open 스킬을 골랐을 때. 아니면(빠른 길) 주소를 끝내 못 찾고 PC도 말하지 않았으면 null을 돌려 라우터에 넘긴다("불 켜줘" 같은 말).
-export async function openFromText(env, message, { force = false } = {}) {
-  const onlyLink = LINK_ONLY_RE.test(message);
-  if (!onlyLink && !force && !OPEN_RE.test(message)) return null;
-  const pcs = await listPcs(env);
+// PC 이름(또는 'PC'·'노트북' 같은 말)과 그 뒤 조사를 뺀 문장 → { said, rest }
+function withoutPc(pcs, message) {
   const names = [...pcs.map((p) => p.name).filter(Boolean), ...PC_WORDS];
   const plain = message.replace(new RegExp(URL_RE.source, 'gi'), ' ').toLowerCase(); // 주소 안의 'pc' 글자는 보지 않는다
   const said = names.find((n) => plain.includes(n.toLowerCase())) ?? '';
+  if (!said) return { said, rest: message.trim() };
+  const escaped = said.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return { said, rest: message.replace(new RegExp(`${escaped}\\s*(?:에서|에다가?|으로|로|에)?`, 'i'), ' ').replace(/\s+/g, ' ').trim() };
+}
+
+// 라우터가 읽은 open args { site, query }. 검색어는 문장 안의 말이어야 하고, 문장을 통째로(동사까지) 검색어로 쓰지 않는다.
+function readArgs(args, message) {
+  const site = text(args?.site, 40);
+  const query = text(args?.query, 100);
+  const good = query && message.includes(query) && !/(?:검색|찾아|틀어|열어|띄워)/.test(query);
+  return good ? { site, query } : null;
+}
+
+// "PC에 유튜브 띄워놔", "노트북에서 https://… 열어줘", "https://… PC에서 열어줘" → 넣고 답장. 해당하지 않으면 null.
+// 폰에서는 사이트를 열 수 없으므로 "PC"라는 말이 없어도 "~ 열어줘/띄워줘/켜줘/틀어줘"와 링크만 보낸 것은 PC 대기열로 보낸다.
+// "○○에서/들어가서 △△ 검색해줘/찾아줘/틀어줘"는 사이트+검색어로 나눠 그 사이트의 검색 결과를 연다(js/site-list.js). 사이트 없이 "검색해줘"면 구글.
+// force: 라우터가 open 스킬을 골랐을 때(args: 라우터가 읽은 { site, query }). 아니면(빠른 길) 주소를 끝내 못 찾고 PC도 말하지 않았으면 null을 돌려 라우터에 넘긴다("불 켜줘" 같은 말).
+export async function openFromText(env, message, { force = false, args = null } = {}) {
+  const onlyLink = LINK_ONLY_RE.test(message);
+  if (!onlyLink && !force && !OPEN_RE.test(message) && !splitSiteSearch(message)) return null;
+  const pcs = await listPcs(env);
+  let { said, rest } = withoutPc(pcs, message);
+  // "회사에서 쓸 노트북 찾아줘": 검색어 안의 '노트북'은 PC를 말한 것이 아니다
+  const whole = splitSiteSearch(message);
+  if (said && whole?.query?.toLowerCase().includes(said.toLowerCase())) ({ said, rest } = { said: '', rest: message.trim() });
   const link = message.match(URL_RE)?.[0]?.replace(/[)\]}>.,!?'"]+$/, '');
   if (link) return enqueueOpen(env, { url: link, said: message });
+  const sure = Boolean(said) || force; // PC를 말했거나 라우터가 open으로 골랐다
+  const { pc } = pickTarget(pcs, message);
 
-  // 주소 없이 이름만: 즐겨찾기 → 세션 북마크 → 내장 사이트 목록 → Gemini 추정. 검색 결과 페이지는 "검색해줘"일 때만.
-  const escaped = said.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const what = (said ? message.replace(new RegExp(`${escaped}\\s*(?:에서|에다가?|으로|로|에)?`, 'i'), ' ') : message)
+  // 사이트+검색어: 내장 목록·F30 쇼핑몰·즐겨찾기면 바로. 모르는 사이트는 라우터가 open으로 골랐을 때만 공식 주소를 찾아 구글 site: 검색.
+  const asked = splitSiteSearch(rest) ?? (force ? readArgs(args, message) : null);
+  if (asked?.query) {
+    const sites = (pc ? [pc] : pcs).flatMap((p) => p.allow.sites ?? []);
+    const found = siteSearch(asked, { shops: getShops({ shops: null }), sites });
+    if (found) return enqueueOpen(env, { url: found.url, title: found.title, said: message, label: found.label });
+    if (!sure) return null; // "회사에서 쓸 노트북 찾아줘"처럼 사이트가 아닌 말이면 라우터에 넘긴다
+    const home = await findUrl(env, pcs, pc, asked.site, { ai: true });
+    if (home) {
+      const label = `${asked.site}에서 '${asked.query}' 검색을`;
+      return enqueueOpen(env, { url: siteColonSearch(home.url, asked.query), title: `${home.title} ${asked.query} 검색`, said: message, label });
+    }
+    return `'${asked.site}' 주소를 찾지 못했어요. 구글에서 찾으려면 "${asked.query} 검색해줘"라고 해 주세요.`;
+  }
+
+  // 주소 없이 이름만: 즐겨찾기 → 세션 북마크 → 내장 사이트 목록 → Gemini 추정. 사이트 첫 화면을 연다.
+  const what = rest
     .replace(OPEN_RE, '')
     .replace(/\s*(?:을|를)?\s*(?:좀|바로|지금)?\s*$/, '')
     .replace(/\s*(?:을|를)?\s*검색(?:해서|하고)?\s*$/, '')
     .trim();
-  const sure = Boolean(said) || force; // PC를 말했거나 라우터가 open으로 골랐다
   if (!what) return sure ? 'PC에서 무엇을 열지 같이 보내 주세요. 예: 유튜브 열어줘' : null;
   if (SEARCH_RE.test(message)) {
-    return enqueueOpen(env, { url: `https://www.google.com/search?q=${encodeURIComponent(what)}`, title: `${what} 검색`, said: message, label: `'${what}' 검색 결과를` });
+    return enqueueOpen(env, { url: googleSearch(what), title: `${what} 검색`, said: message, label: `구글에서 '${what}' 검색을` });
   }
-  const { pc } = pickTarget(pcs, message);
   const found = await findUrl(env, pcs, pc, what, { ai: sure });
   if (found) return enqueueOpen(env, { ...found, said: message });
   return sure ? `'${what}' 주소를 찾지 못했어요. 주소를 같이 보내 주세요. 검색 결과를 열려면 "${what} 검색해줘"라고 해 주세요.` : null;
+}
+
+// ── 탭 닫기 ── "지금 보고 있는/이 탭 닫아줘" → close {target: 'active'}, "유튜브 탭 닫아줘" → close {query, host}. PC가 닫고 폰에 [되돌리기]를 보낸다.
+
+async function insertJob(env, type, payload, target) {
+  const iso = seoulIso();
+  const row = await env.DB.prepare('INSERT INTO queue (type, payload, target, status, created, updated, created_at) VALUES (?, ?, ?, \'pending\', ?, ?, ?) RETURNING id')
+    .bind(type, JSON.stringify(payload), target, iso, iso, Date.now())
+    .first();
+  await signalPcs(env); // 켜져 있으면 바로 가져간다
+  return row?.id;
+}
+
+export async function closeFromText(env, message) {
+  if (!/닫/.test(message) || !/탭|페이지/.test(message)) return null;
+  const pcs = await listPcs(env);
+  const close = readClose(withoutPc(pcs, message).rest);
+  if (!close) return null;
+  const { target, name, pc } = pickTarget(pcs, message);
+  const what = close.target === 'active' ? '지금 보고 있는 탭' : `'${close.query}' 탭`;
+  await insertJob(env, 'close', { ...close, title: `${what} 닫기` }, target);
+  const online = Boolean(pc) && Date.now() - pc.last_sync < ONLINE_MS;
+  return online ? `${what}을 ${name}에서 닫을게요.` : `${subject(name)} 켜지면 ${what}을 닫을게요.`;
+}
+
+// 폰 답장의 버튼: [되돌리기](restore)·새 탭을 보던 중 직전 탭을 닫을지 [닫기]·[취소](closeAnswer). 그 작업을 처리한 PC에 다시 보낸다.
+export async function followUp(env, type, job, ok = true) {
+  const row = await env.DB.prepare('SELECT locked_by FROM queue WHERE id = ?').bind(job).first();
+  if (!row?.locked_by) return false;
+  await insertJob(env, type, { job, ok, title: type === 'restore' ? '닫은 탭 되돌리기' : '직전 탭 닫기 확인' }, row.locked_by);
+  return true;
 }
 
 // ── 7일 지난 작업 ── Cron에서 부른다. 처리되지 않은 것은 지우고 폰에 알린다. 끝난 것은 조용히 지운다.

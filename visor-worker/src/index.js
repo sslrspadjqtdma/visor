@@ -4,7 +4,7 @@ import { addDays, spokenTime } from '../../js/when.js';
 import { dateKey, seoulTime } from '../../js/utils.js';
 import { dueCandidates, markNotified } from './db.js';
 import { openLive, signalPcs } from './live.js';
-import { enqueueOpen, expireQueue, openFromText } from './queue.js';
+import { closeFromText, enqueueOpen, expireQueue, followUp, openFromText } from './queue.js';
 import { inboxScan, receiveDocument, receivePhoto, scanLink } from './inbox.js';
 import { runCommand } from './skills.js';
 import { sync } from './sync.js';
@@ -66,8 +66,8 @@ async function telegram(request, env, ctx) {
       if (!text) return sendTelegram(env, '글 명령, 사진, 파일(20MB까지)을 받을 수 있어요.');
       if (text === '/start') return sendTelegram(env, '연결됐어요. 일정·메모·질문을 글로 보내 주세요.');
       try {
-        // F46 "PC에 ~ 띄워놔", 링크+"PC에서 열어줘": 라우터 없이 PC 작업 대기열로
-        const queued = await openFromText(env, text.slice(0, MAX_TEXT));
+        // F46 "PC에 ~ 띄워놔", 링크+"PC에서 열어줘", "유튜브에서 쫀득 검색해줘", "이 탭 닫아줘": 라우터 없이 PC 작업 대기열로
+        const queued = (await closeFromText(env, text.slice(0, MAX_TEXT))) ?? (await openFromText(env, text.slice(0, MAX_TEXT)));
         if (queued) return await sendTelegram(env, queued);
         const result = await runCommand(env, text.slice(0, MAX_TEXT));
         ctx.waitUntil(signalPcs(env)); // 일정·메모가 생겼을 수 있으니 PC가 바로 /sync하게 한다
@@ -82,9 +82,24 @@ async function telegram(request, env, ctx) {
   return new Response('ok');
 }
 
-// F46 스캔 답장의 [PC로 보내기](callback_data 'pc:<inbox id>'). 내 chat의 버튼만 받는다.
+// F46 스캔 답장의 [PC로 보내기](callback_data 'pc:<inbox id>'), PC가 탭을 닫고 보낸 [되돌리기]('undo:<작업 id>'),
+// 새 탭을 보던 중 직전 탭을 닫을지 묻는 [닫기]·[취소]('cl:<작업 id>:1|0'). 내 chat의 버튼만 받는다.
 function callback(query, env, ctx) {
   if (String(query.message?.chat?.id ?? query.from?.id) !== String(env.CHAT_ID)) return new Response('ok');
+  const undo = /^undo:(\d+)$/.exec(query.data ?? '');
+  const ask = /^cl:(\d+):([01])$/.exec(query.data ?? '');
+  if (undo || ask) {
+    ctx.waitUntil(
+      (async () => {
+        const job = Number((undo ?? ask)[1]);
+        const ok = ask ? ask[2] === '1' : true;
+        const sent = await followUp(env, undo ? 'restore' : 'closeAnswer', job, ok);
+        const note = !sent ? '이미 지난 작업이에요.' : undo ? 'PC에서 되돌릴게요.' : ok ? 'PC에서 닫을게요.' : '닫지 않을게요.';
+        await answerCallback(env, query.id, note);
+      })().catch((e) => console.warn('탭 버튼 처리 실패:', e.message)),
+    );
+    return new Response('ok');
+  }
   ctx.waitUntil(
     (async () => {
       const id = Number(/^pc:(\d+)$/.exec(query.data ?? '')?.[1]);

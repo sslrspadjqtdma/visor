@@ -1,4 +1,4 @@
-// F46 PC 작업 대기열 (서비스 워커): Workers /sync로 받은 작업을 처리한다. 지금은 open(주소 열기)만.
+// F46 PC 작업 대기열 (서비스 워커): Workers /sync로 받은 작업을 처리한다. open(주소 열기)과 탭 닫기(close·closeAnswer·restore).
 // 즐겨찾기(SHORTCUTS)·trustedSites·F30 쇼핑몰 검색 주소면 바로 탭으로 열고, 아니면 HUD 카드 [열기] [무시]로 묻는다.
 // Workers가 confirm=false라고 해도 이 PC의 목록으로 다시 확인한다. 처리한 작업은 다음 /sync 때 완료로 알린다.
 import { get, update } from './storage.js';
@@ -6,6 +6,9 @@ import { clock, showCard } from './hud-alert.js';
 import { getShops } from './shops.js';
 import { isKnownSite } from './site-list.js';
 import { listSessions } from './session-folder.js';
+import { closeChosen, restoreTabs, tabsToClose } from './tab-tidy.js';
+import { recentTabs } from './tab-history.js';
+import { sendToPhone, sendToPhoneButtons } from './telegram.js';
 
 const MAX_BOOKMARKS = 200;
 
@@ -93,11 +96,114 @@ function askCard(item, url) {
   };
 }
 
+// ── 탭 닫기 ── close {target: 'active'} | {query, host}: 맨 앞 창의 지금 탭, 또는 제목·주소가 맞는 탭들.
+// 지금 탭이 VISOR 새 탭이면 직전 탭을 닫을지 폰에 [닫기][취소]로 묻는다(closeAnswer로 답이 온다).
+// 닫은 뒤 폰 답장에 탭 제목과 [되돌리기](restore), PC HUD에도 [되돌리기] 카드. 되돌리기는 chrome.sessions에서 다시 연다.
+const CLOSE_ASK = 'closeAsk'; // { 작업 id: 닫을지 묻는 탭 id } (storage.session)
+const CLOSED = 'closedJobs'; // { 작업 id: { urls, at } } 최근 20개 (storage.session: 크롬을 다시 켜면 되돌릴 수 없다)
+const MAX_CLOSED = 20;
+const MAX_TITLES = 10;
+const isWebUrl = (url) => /^https?:/i.test(url ?? '');
+const isVisorPage = (url) => /^chrome:\/\/newtab/i.test(url ?? '') || (url ?? '').startsWith(chrome.runtime.getURL(''));
+
+const sessionGet = async (key) => (await chrome.storage.session.get(key))[key] ?? {};
+const sessionSet = (key, value) => chrome.storage.session.set({ [key]: value });
+
+// 폰 답장은 실패해도 작업은 끝낸다(텔레그램을 설정하지 않았을 수 있다).
+const tellPhone = (text, buttons) => (buttons ? sendToPhoneButtons(text, buttons) : sendToPhone(text)).catch((e) => console.warn('폰 답장:', e.message));
+
+async function frontTab() {
+  const win = await chrome.windows.getLastFocused({ windowTypes: ['normal'], populate: true }).catch(() => null);
+  return { win, active: win?.tabs?.find((t) => t.active) ?? null };
+}
+
+// 그 창에서 지금 탭 바로 전에 본 웹페이지 탭
+async function previousWebTab(windowId, activeId) {
+  for (const id of await recentTabs(windowId)) {
+    if (id === activeId) continue;
+    const tab = await chrome.tabs.get(id).catch(() => null);
+    if (tab?.windowId === windowId && isWebUrl(tab.url)) return tab;
+  }
+  return null;
+}
+
+async function finishClose(job, { tabs, why }) {
+  if (!tabs.length) return tellPhone(why);
+  const closed = await closeChosen(tabs);
+  if (!closed.length) return tellPhone('그사이 탭이 이미 닫혔어요.');
+  const all = await sessionGet(CLOSED);
+  const kept = Object.entries({ ...all, [job]: { urls: closed.map((t) => t.url), at: Date.now() } }).sort((a, b) => b[1].at - a[1].at).slice(0, MAX_CLOSED);
+  await sessionSet(CLOSED, Object.fromEntries(kept));
+  const titles = closed.slice(0, MAX_TITLES).map((t) => `- ${t.title}`);
+  const more = closed.length > MAX_TITLES ? [`외 ${closed.length - MAX_TITLES}개`] : [];
+  const heading = `탭 ${closed.length}개를 닫았어요.`;
+  await tellPhone([heading, ...titles, ...more].join('\n'), [{ text: '되돌리기', callback_data: `undo:${job}` }]);
+  const card = {
+    key: `${KEY}close:${job}`,
+    title: 'PHONE CLOSE',
+    time: clock(),
+    heading,
+    lines: [...closed.slice(0, MAX_TITLES).map((t) => t.title), ...more],
+    note: '폰에서 닫으라고 한 탭이에요.',
+    buttons: [{ label: '되돌리기', type: 'queueUndo', data: { job } }],
+  };
+  await showCard(card, { id: card.key, title: 'PHONE CLOSE', message: heading });
+}
+
+// 되돌리기: 폰 [되돌리기](restore 작업) 또는 HUD 카드. → 다시 연 수
+async function undoClose(job, { tell = true } = {}) {
+  const all = await sessionGet(CLOSED);
+  const urls = all[job]?.urls;
+  if (!urls) {
+    if (tell) await tellPhone('되돌릴 탭을 찾지 못했어요. 크롬을 다시 켰거나 이미 되돌렸어요.');
+    return 0;
+  }
+  const count = await restoreTabs(urls);
+  delete all[job];
+  await sessionSet(CLOSED, all);
+  if (tell) await tellPhone(count ? `탭 ${count}개를 되돌렸어요.` : '최근 닫은 탭 목록에서 찾지 못했어요.');
+  return count;
+}
+
+const TAB_JOBS = {
+  async close(item) {
+    const { target, query = '', host = '' } = item.payload ?? {};
+    if (target !== 'active') return finishClose(item.id, await tabsToClose({ query, host }));
+    const { win, active } = await frontTab();
+    if (active && isVisorPage(active.url)) {
+      const prev = await previousWebTab(win.id, active.id);
+      if (!prev) return tellPhone('PC는 VISOR 새 탭을 보고 있고, 그 전에 보던 웹페이지 탭이 없어요.');
+      await sessionSet(CLOSE_ASK, { ...(await sessionGet(CLOSE_ASK)), [item.id]: prev.id });
+      return tellPhone(`PC는 VISOR 새 탭을 보고 있어요. 직전 탭을 닫을까요?\n${prev.title || prev.url}`, [
+        { text: '닫기', callback_data: `cl:${item.id}:1` },
+        { text: '취소', callback_data: `cl:${item.id}:0` },
+      ]);
+    }
+    return finishClose(item.id, await tabsToClose({ target: 'active' }, active && isWebUrl(active.url) ? active : null));
+  },
+  async closeAnswer(item) {
+    const { job, ok } = item.payload ?? {};
+    const all = await sessionGet(CLOSE_ASK);
+    const tabId = all[job];
+    delete all[job];
+    await sessionSet(CLOSE_ASK, all);
+    if (!ok) return tellPhone('닫지 않았어요.');
+    const tab = tabId ? await chrome.tabs.get(tabId).catch(() => null) : null;
+    return finishClose(job, tab ? { tabs: [tab] } : { tabs: [], why: '그사이 그 탭이 닫혔어요.' });
+  },
+  restore: (item) => undoClose(item.payload?.job),
+};
+
 // /sync로 받은 작업. skip: 이미 처리해 Workers에 알리는 중인 id. → 이번에 처리한 id들(묻는 중인 것은 [열기]·[무시] 때 완료)
 export async function receiveQueue(items, skip = []) {
   const waiting = await asking();
   const done = [];
   for (const item of items.filter((i) => !skip.includes(i.id) && !waiting[i.id])) {
+    if (TAB_JOBS[item.type]) {
+      await TAB_JOBS[item.type](item).catch((e) => console.warn('폰 탭 작업:', e.message));
+      done.push(item.id);
+      continue;
+    }
     const url = item.type === 'open' ? webUrl(item.payload?.url) : null;
     if (!url) {
       done.push(item.id); // 열 수 없는 작업은 버린다
@@ -120,6 +226,10 @@ export async function receiveQueue(items, skip = []) {
 }
 
 export const QUEUE_HANDLERS = {
+  // HUD 카드 [되돌리기]: 폰에서 닫으라고 한 탭을 다시 연다.
+  async queueUndo({ job }) {
+    if (!(await undoClose(job, { tell: false }))) throw fail('되돌릴 탭을 찾지 못했어요. 크롬을 다시 켰거나 이미 되돌렸어요.');
+  },
   async queueOpen({ id }) {
     const item = (await asking())[id];
     if (!item) throw fail('이미 처리한 작업이에요.');
