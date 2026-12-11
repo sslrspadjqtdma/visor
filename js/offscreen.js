@@ -121,6 +121,30 @@ const COMMANDS = {
     }),
 };
 
+// F46 폰→PC 명령 "QR": 서비스 워커는 캔버스·lib/qrcode.js를 못 쓰므로 여기서 그린다(js/qr.js와 같은 모양). → PNG data URL
+const QR_CELL = 6;
+const QR_MARGIN = 4;
+COMMANDS['offscreen-qr'] = async ({ text }) => {
+  const { qrcode } = globalThis;
+  qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8'];
+  const qr = qrcode(0, 'M');
+  qr.addData(text, 'Byte');
+  qr.make();
+  const count = qr.getModuleCount();
+  const size = (count + QR_MARGIN * 2) * QR_CELL;
+  const canvas = Object.assign(document.createElement('canvas'), { width: size, height: size });
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, size, size);
+  ctx.fillStyle = '#000';
+  for (let r = 0; r < count; r++) {
+    for (let c = 0; c < count; c++) {
+      if (qr.isDark(r, c)) ctx.fillRect((c + QR_MARGIN) * QR_CELL, (r + QR_MARGIN) * QR_CELL, QR_CELL, QR_CELL);
+    }
+  }
+  return { png: canvas.toDataURL('image/png') };
+};
+
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
   const command = COMMANDS[message.type];
   if (!command) return false;

@@ -1,4 +1,4 @@
-// F46 PC 작업 대기열 (서비스 워커): Workers /sync로 받은 작업을 처리한다. open(주소 열기)과 탭 닫기(close·closeAnswer·restore).
+// F46 PC 작업 대기열 (서비스 워커): Workers /sync로 받은 작업을 처리한다. open(주소 열기), 탭 닫기(close·closeAnswer·restore), 폰→PC 명령(cmd, js/pc-run.js).
 // 즐겨찾기(SHORTCUTS)·trustedSites·F30 쇼핑몰 검색 주소면 바로 탭으로 열고, 아니면 HUD 카드 [열기] [무시]로 묻는다.
 // Workers가 confirm=false라고 해도 이 PC의 목록으로 다시 확인한다. 처리한 작업은 다음 /sync 때 완료로 알린다.
 import { get, update } from './storage.js';
@@ -7,7 +7,7 @@ import { getShops } from './shops.js';
 import { isKnownSite } from './site-list.js';
 import { listSessions } from './session-folder.js';
 import { closeChosen, restoreTabs, tabsToClose } from './tab-tidy.js';
-import { recentTabs } from './tab-history.js';
+import { frontTab, isVisorPage, previousWebTab, runPcCommand } from './pc-run.js';
 import { sendToPhone, sendToPhoneButtons } from './telegram.js';
 
 const MAX_BOOKMARKS = 200;
@@ -104,28 +104,12 @@ const CLOSED = 'closedJobs'; // { 작업 id: { urls, at } } 최근 20개 (storag
 const MAX_CLOSED = 20;
 const MAX_TITLES = 10;
 const isWebUrl = (url) => /^https?:/i.test(url ?? '');
-const isVisorPage = (url) => /^chrome:\/\/newtab/i.test(url ?? '') || (url ?? '').startsWith(chrome.runtime.getURL(''));
 
 const sessionGet = async (key) => (await chrome.storage.session.get(key))[key] ?? {};
 const sessionSet = (key, value) => chrome.storage.session.set({ [key]: value });
 
 // 폰 답장은 실패해도 작업은 끝낸다(텔레그램을 설정하지 않았을 수 있다).
 const tellPhone = (text, buttons) => (buttons ? sendToPhoneButtons(text, buttons) : sendToPhone(text)).catch((e) => console.warn('폰 답장:', e.message));
-
-async function frontTab() {
-  const win = await chrome.windows.getLastFocused({ windowTypes: ['normal'], populate: true }).catch(() => null);
-  return { win, active: win?.tabs?.find((t) => t.active) ?? null };
-}
-
-// 그 창에서 지금 탭 바로 전에 본 웹페이지 탭
-async function previousWebTab(windowId, activeId) {
-  for (const id of await recentTabs(windowId)) {
-    if (id === activeId) continue;
-    const tab = await chrome.tabs.get(id).catch(() => null);
-    if (tab?.windowId === windowId && isWebUrl(tab.url)) return tab;
-  }
-  return null;
-}
 
 async function finishClose(job, { tabs, why }) {
   if (!tabs.length) return tellPhone(why);
@@ -192,6 +176,11 @@ const TAB_JOBS = {
     return finishClose(job, tab ? { tabs: [tab] } : { tabs: [], why: '그사이 그 탭이 닫혔어요.' });
   },
   restore: (item) => undoClose(item.payload?.job),
+  // 폰→PC 명령. 중복·오래된 탭 정리는 바로 닫고 [되돌리기]를 보낸다.
+  async cmd(item) {
+    const result = await runPcCommand(item);
+    if (result?.close) await finishClose(item.id, result.close);
+  },
 };
 
 // /sync로 받은 작업. skip: 이미 처리해 Workers에 알리는 중인 id. → 이번에 처리한 id들(묻는 중인 것은 [열기]·[무시] 때 완료)

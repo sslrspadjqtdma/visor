@@ -16,6 +16,12 @@ function canPrint(url = '') {
 async function savePdf({ tabId }, sender) {
   if (!isOwnPage(sender)) throw fail('VISOR 화면에서만 PDF로 저장할 수 있어요.');
   const tab = Number.isInteger(tabId) ? await chrome.tabs.get(tabId).catch(() => null) : null;
+  const { id, filename } = await printPdf(tab);
+  return { id, filename };
+}
+
+// 그 탭을 PDF로 만들어 VISOR/에 저장한다. 폰→PC 명령(js/pc-run.js)도 쓴다. → { id(다운로드), filename, data(base64) }
+export async function printPdf(tab) {
   if (!tab || !canPrint(tab.url)) throw fail(CANT);
   const target = { tabId: tab.id };
   let data;
@@ -42,7 +48,7 @@ async function savePdf({ tabId }, sender) {
   }
   const filename = fileName('page', 'pdf');
   const id = await chrome.downloads.download({ url: `data:application/pdf;base64,${data}`, filename, conflictAction: 'uniquify', saveAs: false });
-  return { id, filename };
+  return { id, filename, data };
 }
 
 export const PDF_HANDLERS = { savePdf };

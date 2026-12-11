@@ -1,6 +1,7 @@
 // F46 PC 작업 대기열(텔레그램 입구): "PC에 ~ 띄워놔/열어줘", 링크+"PC에서 열어줘", 스캔 답장의 [PC로 보내기]를
 // D1 queue {type: 'open', payload: {url, title, confirm}, target, status}에 넣고, 확장프로그램이 /sync로 잠가 가져가 처리한다.
 // 탭 닫기는 close {target: 'active'} | {query, host}, 폰 버튼의 후속 작업은 restore {job}·closeAnswer {job, ok}.
+// PC가 있어야 하는 명령(캡처·스캔·PDF·QR·지금 탭 요약·음소거·세션 저장·가격 비교·탭 찾기/정리)은 cmd {text, kind}(js/pc-cmd.js).
 // open은 PC의 즐겨찾기(SHORTCUTS)·trustedSites·F30 쇼핑몰 검색 주소면 바로 열고, 아니면 PC에서 확인(confirm)한 뒤 연다.
 // PC는 /sync 때 {id, name, sites, trusted}로 등록된다. 대상이 없으면 마지막으로 /sync한 PC. 7일 안에 처리되지 않으면 지우고 폰에 알린다.
 import { getShops } from '../../js/shops.js';
@@ -8,7 +9,8 @@ import { findSite, googleSearch, isKnownSite, siteColonSearch, siteSearch, split
 import { readClose } from '../../js/tab-tidy.js';
 import { seoulIso } from '../../js/utils.js';
 import { generate } from './gemini.js';
-import { signalPcs } from './live.js';
+import { livePcs, signalPcs } from './live.js';
+import { PC_COMMANDS, readPcCommand } from '../../js/pc-cmd.js';
 import { sendTelegram } from './telegram.js';
 
 const KEEP_MS = 7 * 24 * 60 * 60 * 1000;
@@ -272,6 +274,21 @@ export async function closeFromText(env, message) {
   await insertJob(env, 'close', { ...close, title: `${what} 닫기` }, target);
   const online = Boolean(pc) && Date.now() - pc.last_sync < ONLINE_MS;
   return online ? `${what}을 ${name}에서 닫을게요.` : `${subject(name)} 켜지면 ${what}을 닫을게요.`;
+}
+
+// ── 폰→PC 명령 ── cmd {text, kind}: PC가 AI CMD와 같은 처리기로 실행하고 결과(사진·PDF·글)를 폰으로 보낸다(js/pc-run.js).
+// PC가 /live로 연결돼 있지 않으면 캡처류(instant)는 넣지 않고 바로 거절, 나머지는 켜지면 처리한다(7일 만료).
+export async function cmdFromText(env, message) {
+  const kind = readPcCommand(message);
+  if (!kind) return null;
+  const { phrase, instant } = PC_COMMANDS[kind];
+  const live = (await livePcs(env)) > 0;
+  if (!live && instant) return 'PC가 켜져 있을 때만 할 수 있어요. PC에서 크롬을 켠 뒤 다시 보내 주세요.';
+  const pcs = await listPcs(env);
+  const { target, name } = pickTarget(pcs, message);
+  const said = withoutPc(pcs, message).rest || message; // "PC에서 지금 페이지 가격 비교"의 'PC에서'는 명령이 아니다
+  await insertJob(env, 'cmd', { text: said.slice(0, 500), kind, title: message.slice(0, 60) }, target);
+  return live ? `${name}에서 ${phrase}.` : `${subject(name)} 켜지면 ${phrase}.`;
 }
 
 // 폰 답장의 버튼: [되돌리기](restore)·새 탭을 보던 중 직전 탭을 닫을지 [닫기]·[취소](closeAnswer). 그 작업을 처리한 PC에 다시 보낸다.

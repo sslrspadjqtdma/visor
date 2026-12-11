@@ -4,7 +4,7 @@ import { addDays, spokenTime } from '../../js/when.js';
 import { dateKey, seoulTime } from '../../js/utils.js';
 import { dueCandidates, markNotified } from './db.js';
 import { openLive, signalPcs } from './live.js';
-import { closeFromText, enqueueOpen, expireQueue, followUp, openFromText } from './queue.js';
+import { closeFromText, cmdFromText, enqueueOpen, expireQueue, followUp, openFromText } from './queue.js';
 import { inboxScan, receiveDocument, receivePhoto, scanLink } from './inbox.js';
 import { runCommand } from './skills.js';
 import { sync } from './sync.js';
@@ -66,8 +66,10 @@ async function telegram(request, env, ctx) {
       if (!text) return sendTelegram(env, '글 명령, 사진, 파일(20MB까지)을 받을 수 있어요.');
       if (text === '/start') return sendTelegram(env, '연결됐어요. 일정·메모·질문을 글로 보내 주세요.');
       try {
-        // F46 "PC에 ~ 띄워놔", 링크+"PC에서 열어줘", "유튜브에서 쫀득 검색해줘", "이 탭 닫아줘": 라우터 없이 PC 작업 대기열로
-        const queued = (await closeFromText(env, text.slice(0, MAX_TEXT))) ?? (await openFromText(env, text.slice(0, MAX_TEXT)));
+        // F46 "PC에 ~ 띄워놔", 링크+"PC에서 열어줘", "유튜브에서 쫀득 검색해줘", "이 탭 닫아줘", "화면 캡처해줘": 라우터 없이 PC 작업 대기열로
+        const said = text.slice(0, MAX_TEXT);
+        // 폰→PC 명령(캡처·스캔·PDF·QR·지금 탭 요약·음소거·세션 저장·가격 비교·탭 찾기/정리)은 cmd 작업으로
+        const queued = (await closeFromText(env, said)) ?? (await cmdFromText(env, said)) ?? (await openFromText(env, said));
         if (queued) return await sendTelegram(env, queued);
         const result = await runCommand(env, text.slice(0, MAX_TEXT));
         ctx.waitUntil(signalPcs(env)); // 일정·메모가 생겼을 수 있으니 PC가 바로 /sync하게 한다
