@@ -96,7 +96,7 @@ export async function sendToPhoneButtons(text, buttons) {
     chat_id: chatId,
     text: text.slice(0, MAX_MESSAGE),
     link_preview_options: { is_disabled: true },
-    reply_markup: { inline_keyboard: [buttons] },
+    reply_markup: { inline_keyboard: Array.isArray(buttons[0]) ? buttons : [buttons] }, // 줄 여러 개면 [[...], [...]]
   });
 }
 

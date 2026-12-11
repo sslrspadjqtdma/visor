@@ -4,9 +4,10 @@ import brief from '../../skills/brief/SKILL.md';
 import fx from '../../skills/fx/SKILL.md';
 import memo from '../../skills/memo/SKILL.md';
 import open from '../../skills/open/SKILL.md';
+import recall from '../../skills/recall/SKILL.md';
 import remind from '../../skills/remind/SKILL.md';
 import schedule from '../../skills/schedule/SKILL.md';
 import weather from '../../skills/weather/SKILL.md';
 import wiki from '../../skills/wiki/SKILL.md';
 
-export const SKILL_FILES = { ask, brief, fx, memo, open, remind, schedule, weather, wiki };
+export const SKILL_FILES = { ask, brief, fx, memo, open, recall, remind, schedule, weather, wiki };

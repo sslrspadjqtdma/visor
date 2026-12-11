@@ -90,6 +90,18 @@ function callback(query, env, ctx) {
   if (String(query.message?.chat?.id ?? query.from?.id) !== String(env.CHAT_ID)) return new Response('ok');
   const undo = /^undo:(\d+)$/.exec(query.data ?? '');
   const ask = /^cl:(\d+):([01])$/.exec(query.data ?? '');
+  // 탭 목록의 [닫기]('tc:<작업 id>:<번호>')·[폰으로]('tp:<작업 id>:<번호>')
+  const tabAct = /^t([cp]):(\d+):(\d{1,2})$/.exec(query.data ?? '');
+  if (tabAct) {
+    ctx.waitUntil(
+      (async () => {
+        const act = tabAct[1] === 'c' ? 'close' : 'send';
+        const sent = await followUp(env, 'tabAct', Number(tabAct[2]), true, { n: Number(tabAct[3]), act });
+        await answerCallback(env, query.id, !sent ? '이미 지난 목록이에요.' : act === 'close' ? 'PC에서 닫을게요.' : '링크를 보낼게요.');
+      })().catch((e) => console.warn('탭 목록 버튼 실패:', e.message)),
+    );
+    return new Response('ok');
+  }
   if (undo || ask) {
     ctx.waitUntil(
       (async () => {

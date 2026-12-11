@@ -1,6 +1,7 @@
 // F28 다운로드 알림 (서비스 워커): 다운로드가 끝나거나 실패하면 HUD 카드로 알린다. 파일 정보는 저장하지 않는다.
 import { get } from './storage.js';
 import { clock, isQuiet, showCard } from './hud-alert.js';
+import { downloadFinished } from './download-watch.js';
 
 const PREFIX = 'download:';
 const WAIT_MS = 2000; // 이 안에 끝난 것은 한 장으로 묶는다
@@ -74,6 +75,7 @@ export const DOWNLOAD_HANDLERS = {
 export function initDownloadAlert() {
   chrome.downloads.onChanged.addListener(({ id, state }) => {
     if (!['complete', 'interrupted'].includes(state?.current)) return;
+    downloadFinished(id).catch((e) => console.warn('다운로드 구독:', e.message)); // 봇 "다운로드 끝나면 알려줘"
     if (!done.size) setTimeout(() => flush().catch((e) => console.warn('다운로드 알림:', e.message)), WAIT_MS);
     done.add(id);
   });

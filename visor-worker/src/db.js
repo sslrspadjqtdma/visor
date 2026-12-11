@@ -64,6 +64,18 @@ export async function addMemo(env, text, source = 'phone') {
   return meta.last_row_id;
 }
 
+// 폰 recall: 낱말이 하나라도 든 메모를 최근 것부터 limit개. → [{ text, url, created }]
+export async function searchMemos(env, words, limit = 5) {
+  const terms = words.filter(Boolean).slice(0, 5);
+  if (!terms.length) return [];
+  const where = terms.map(() => "text LIKE ? ESCAPE '\\'").join(' OR ');
+  const like = (w) => `%${w.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+  const { results } = await env.DB.prepare(`SELECT text, url, created FROM memos WHERE deleted = 0 AND (${where}) ORDER BY id DESC LIMIT ?`)
+    .bind(...terms.map(like), limit * 3)
+    .all();
+  return results;
+}
+
 export async function countMemos(env) {
   return (await env.DB.prepare('SELECT COUNT(*) AS n FROM memos WHERE deleted = 0').first())?.n ?? 0;
 }
