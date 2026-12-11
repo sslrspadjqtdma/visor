@@ -317,15 +317,17 @@ export function initGoogleBar(alerts) {
       openLink(url);
     });
   }
-  // 바깥을 누르거나 Esc면 닫는다.
+  // 바깥을 누르거나 Esc면 닫는다. popups의 값은 { panel, show }이다.
+  const anyOpen = () => [...popups.values()].some(({ panel }) => !panel.hidden);
   document.addEventListener('click', (e) => {
-    if ([...popups].some(([b, p]) => !p.hidden && !e.composedPath().some((n) => n === b || n === p))) setOpen(null, false);
+    const path = e.composedPath();
+    if ([...popups].some(([b, { panel }]) => !panel.hidden && !path.includes(b) && !path.includes(panel))) setOpen(null, false);
   });
   // INBOX(js/inbox-face.js)·카드 넘김의 Esc보다 먼저 받도록 window 캡처로, initInboxFace보다 먼저 건다.
   addEventListener(
     'keydown',
     (e) => {
-      if (e.key !== 'Escape' || ![...popups.values()].some((p) => !p.hidden)) return;
+      if (e.key !== 'Escape' || !anyOpen()) return;
       e.preventDefault(); // 카드 넘김·INBOX·다른 Esc 처리보다 먼저 닫기만 한다
       e.stopImmediatePropagation();
       setOpen(null, false);
