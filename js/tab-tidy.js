@@ -1,6 +1,22 @@
 // F37 탭 찾기·정리: 모든 창의 탭에서 찾아 그 탭으로 가거나, 같은 주소 탭·오래 안 본 탭을 골라 닫는다.
-// Gemini는 라우터 1번만 쓴다. 고정한 탭·소리 나는 탭·지금 탭은 닫지 않는다.
-const ACTIONS = ['find', 'dedupe', 'idle'];
+// Gemini는 라우터 1번만 쓴다. 정리(dedupe·idle)는 고정한 탭·소리 나는 탭·지금 탭을 닫지 않는다.
+// F46 닫기(close): "지금 보고 있는/이 탭 닫아줘"는 지금 탭(고정·소리 나는 탭이면 닫지 않음), "○○ 탭 닫아줘"는 제목·주소가 맞는 탭 모두(이름을 말했으니 고정·소리 나는 탭도).
+// readClose는 크롬 API를 쓰지 않아 Workers(텔레그램 → PC 대기열)도 같이 쓴다.
+import { findSite } from './site-list.js';
+
+const ACTIONS = ['find', 'dedupe', 'idle', 'close'];
+const TIDY_RE = /중복|같은\s*(?:주소|탭|페이지)|겹치는|안\s*(?:본|쓴|쓰는|보는)|오래|방치|묵은/;
+const ACTIVE_RE = /(?:^|\s)(?:지금|현재|이)\s*(?:보고\s*있는|보는|열린|켜진|열려\s*있는)?\s*(?:탭|페이지|창)|보고\s*있는\s*(?:탭|페이지)/;
+
+// "이 탭 닫아줘" → { target: 'active' }, "유튜브 탭 닫아줘" → { query: '유튜브', host: 'youtube.com' }. 닫으라는 말이 아니면 null
+export function readClose(text) {
+  if (!/닫/.test(text ?? '') || !/탭|페이지/.test(text) || TIDY_RE.test(text)) return null;
+  if (ACTIVE_RE.test(text)) return { target: 'active' };
+  const query = text.replace(/\s*(?:탭|페이지)\s*(?:을|를|들|들을|은|는)?\s*(?:다|모두|전부|좀)?\s*닫[\s\S]*$/, '').replace(/\s+/g, ' ').trim().slice(0, MAX_QUERY);
+  if (!query) return null;
+  const site = findSite(query);
+  return { query, host: site ? new URL(site).hostname.replace(/^www\./, '') : '' };
+}
 const DEFAULT_MINUTES = 60;
 const MAX_MINUTES = 30 * 24 * 60;
 const MAX_QUERY = 60;
@@ -17,7 +33,7 @@ function readMinutes(text) {
 
 // 라우터가 채운 args. 비었으면 문장에서 읽는다. → { action, query, minutes }
 export function readTabArgs(text, args = {}) {
-  const action = ACTIONS.includes(args.action) ? args.action : /중복|같은\s*(?:주소|탭|페이지)|겹치는/.test(text) ? 'dedupe' : /안\s*(?:본|쓴|쓰는|보는)|오래|방치|묵은/.test(text) ? 'idle' : 'find';
+  const action = ACTIONS.includes(args.action) ? args.action : /중복|같은\s*(?:주소|탭|페이지)|겹치는/.test(text) ? 'dedupe' : /안\s*(?:본|쓴|쓰는|보는)|오래|방치|묵은/.test(text) ? 'idle' : readClose(text) ? 'close' : 'find';
   const picked = typeof args.query === 'string' ? args.query.trim().slice(0, MAX_QUERY) : '';
   const query = picked || text.replace(/\s*(?:탭|창)?\s*(?:을|를)?\s*(?:찾아|어디|열려\s*있는|켜진)[\s\S]*$/, '').trim().slice(0, MAX_QUERY);
   const asked = Number(args.minutes);
@@ -65,6 +81,37 @@ export async function closeTabs(tabs, current) {
   const closing = tabs.filter((t) => open.has(t.id) && t.id !== current?.id);
   if (closing.length) await chrome.tabs.remove(closing.map((t) => t.id));
   return closing.map((t) => t.url);
+}
+
+const hostOf = (url) => {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return '';
+  }
+};
+
+// F46 닫을 탭 고르기 → { tabs, why: 닫지 않은 까닭 }. current: 지금 탭(없으면 null)
+export async function tabsToClose({ target, query = '', host = '' }, current) {
+  if (target === 'active') {
+    if (!current) return { tabs: [], why: '지금 보는 웹페이지 탭을 찾지 못했어요.' };
+    if (current.pinned || current.audible) {
+      return { tabs: [], why: `${current.pinned ? '고정한' : '소리 나는'} 탭이라 닫지 않았어요. 탭 이름으로 말하면 닫아요. (예: 유튜브 탭 닫아줘)` };
+    }
+    return { tabs: [current] };
+  }
+  const q = flat(query);
+  if (!q) return { tabs: [], why: '닫을 탭의 이름을 함께 말해 주세요. 예: 유튜브 탭 닫아줘' };
+  const tabs = (await allTabs()).filter((t) => flat(t.title).includes(q) || flat(t.url).includes(q) || (host && hostOf(t.url) === host));
+  return { tabs, why: tabs.length ? '' : `'${query}' 탭을 찾지 못했어요.` };
+}
+
+// 고른 탭을 닫고 [{ title, url }]를 돌려준다(되돌리기는 restoreTabs에 주소를 준다). 그사이 닫힌 탭은 건너뛴다.
+export async function closeChosen(tabs) {
+  const open = new Set((await chrome.tabs.query({})).map((t) => t.id));
+  const closing = tabs.filter((t) => open.has(t.id));
+  if (closing.length) await chrome.tabs.remove(closing.map((t) => t.id));
+  return closing.map((t) => ({ title: t.title || t.url, url: t.url }));
 }
 
 // 방금 닫은 탭을 최근 닫은 목록(sessions)에서 찾아 다시 연다. → 다시 연 수

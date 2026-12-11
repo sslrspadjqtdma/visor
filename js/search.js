@@ -1,7 +1,8 @@
 // F7 통합 검색 바: 입력창 하나에 AI CMD / GOOGLE 모드.
 import { get, updateSettings } from './storage.js';
 import { showResponse, hideResponse } from './response.js';
-import { runCommand, runAction } from './actions.js';
+import { canSearchSite, runCommand, runAction } from './actions.js';
+import { readClose } from './tab-tidy.js';
 import { searchWeb } from './sites.js';
 import { isMemo } from './memo.js';
 import { isScan } from './scan.js';
@@ -290,6 +291,15 @@ async function submit(e) {
     input.select();
     unchoose();
     return runAi((signal, onSkill) => runAction(direct, query, signal, onSkill), { query });
+  }
+
+  // F46 "이 탭 닫아줘"·"유튜브 탭 닫아줘"는 tab, "유튜브에서 쫀득 검색해줘"·"쫀득 검색해줘"는 open으로 라우터 없이(AI 0회).
+  // 사이트가 내장 목록·쇼핑몰·즐겨찾기에 없으면("회사에서 쓸 노트북 찾아줘") 라우터에 맡긴다.
+  const quick = !chosen ? (readClose(query) ? 'tab' : (await canSearchSite(query)) ? 'open' : '') : '';
+  if (quick) {
+    input.select();
+    unchoose();
+    return runAi((signal, onSkill) => runAction(quick, query, signal, onSkill), { query });
   }
 
   // F36 "스캔"이 들어가면 라우터 없이 지금 화면을 찍어 스캔한다. "캡처한 거 스캔"도 스캔이다.

@@ -252,6 +252,7 @@ async function brief(env) {
 }
 
 // F46 폰에서는 사이트를 열 수 없으므로 PC 작업 대기열로 보낸다(queue.js). AI는 이름을 못 찾았을 때 공식 주소 추정 1번만.
-const open = async (env, text) => reply(await openFromText(env, text, { force: true }));
+// args: 라우터가 읽은 { site, query } ("유튜브에서 쫀득 검색해줘" → 유튜브 검색 결과). 검색어가 없으면 사이트 첫 화면.
+const open = async (env, text, args) => reply(await openFromText(env, text, { force: true, args }));
 
 const RUN = { schedule, memo, open, ask, wiki, weather, fx, remind, brief };

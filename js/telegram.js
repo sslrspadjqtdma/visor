@@ -88,6 +88,18 @@ export async function sendToPhone(text, { summary = false } = {}) {
   if (summary) await logOutbox({ kind: 'summary', title: text.split(/\r?\n/).find((l) => l.trim())?.trim().slice(0, 300) ?? '요약', body: text });
 }
 
+// F46 버튼이 달린 짧은 답장. buttons: [{ text, callback_data }] 한 줄. 누르면 Workers 웹훅이 받는다(callback_query).
+export async function sendToPhoneButtons(text, buttons) {
+  const { token, chatId } = (await get('settings')).telegram;
+  if (!token || !chatId) throw new TelegramError(0, '아직 폰과 연결하지 않았어요. 설정의 휴대폰 연동에서 연결하세요.');
+  await call(token, 'sendMessage', {
+    chat_id: chatId,
+    text: text.slice(0, MAX_MESSAGE),
+    link_preview_options: { is_disabled: true },
+    reply_markup: { inline_keyboard: [buttons] },
+  });
+}
+
 // 그사이 연결을 끊거나 봇을 바꿨으면 고치지 않는다. 고친 뒤의 연결 정보를 돌려주고, 바뀌었으면 null.
 async function patch(token, change) {
   const { telegram } = await update('settings', (s) =>
