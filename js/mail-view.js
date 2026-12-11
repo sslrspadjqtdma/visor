@@ -17,8 +17,8 @@ async function showMissed() {
 }
 
 // [알림] 버튼: before 앞에 넣는다. 다시 열면 이 화면의 스택에 띄운다.
-export function initAlerts(before) {
-  initAlertInbox(before, (card) => showCardHere(card, undefined, { log: false }));
+export function initAlerts(before, parts) {
+  return initAlertInbox(before, (card) => showCardHere(card, undefined, { log: false }), parts);
 }
 
 export function initMailCard() {

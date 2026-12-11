@@ -25,7 +25,7 @@ const NAMES = ['HUD', '단어장', '세션', '메모장']; // 오른쪽으로 �
 
 // 빈 배경이 아닌 곳. 여기서 누르면 끌어도 넘기지 않는다(클릭·글자 선택 그대로). 글자는 onText가 따로 본다.
 const NOT_BACKGROUND =
-  '.panel, .bar, .gbar, button, a, input, textarea, select, label, img, video, [contenteditable], [draggable="true"], dialog, [role="dialog"]';
+  '.panel, .bar, .orbit-panel, button, a, input, textarea, select, label, img, video, [contenteditable], [draggable="true"], dialog, [role="dialog"]';
 
 const root = document.documentElement;
 const stage = document.querySelector('#stage');

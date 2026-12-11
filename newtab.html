@@ -45,16 +45,28 @@
           <span class="vital-name">안 읽은 메일</span>
           <span class="vital-value"><b id="vital-mail">–</b></span>
         </div>
-        <div class="dial">
-          <svg class="gear" viewBox="0 0 100 100" aria-hidden="true">
-            <circle cx="50" cy="50" r="44" stroke-width="8" pathLength="48" stroke-dasharray="1 1" />
-            <circle cx="50" cy="50" r="39" stroke-width="2" />
-          </svg>
-          <svg id="vital-pie" class="pie" viewBox="0 0 100 100" aria-hidden="true">
-            <circle class="track" cx="50" cy="50" r="31" />
-            <circle class="fill" cx="50" cy="50" r="31" pathLength="100" />
-          </svg>
-          <b id="vital-rate">–</b>
+        <!-- 톱니 다이얼 둘레의 버튼 6개(js/google-bar.js). 버튼은 60° 간격으로 고정, 다이얼만 돈다. 1440px 미만이면 다이얼 아래 한 줄 -->
+        <div class="vital-orbit">
+          <svg class="orbit-lines" viewBox="0 0 100 100" aria-hidden="true"></svg>
+          <div class="dial">
+            <svg class="gear" viewBox="0 0 100 100" aria-hidden="true">
+              <circle cx="50" cy="50" r="44" stroke-width="8" pathLength="48" stroke-dasharray="1 1" />
+              <circle cx="50" cy="50" r="39" stroke-width="2" />
+            </svg>
+            <svg id="vital-pie" class="pie" viewBox="0 0 100 100" aria-hidden="true">
+              <circle class="track" cx="50" cy="50" r="31" />
+              <circle class="fill" cx="50" cy="50" r="31" pathLength="100" />
+            </svg>
+            <b id="vital-rate">–</b>
+          </div>
+          <nav id="google-bar" class="orbit-buttons" aria-label="구글 바">
+            <span class="orbit-item" style="--i: 0"><a id="gbar-gmail" class="orbit-button" href="https://mail.google.com/" aria-label="Gmail"><img class="orbit-favicon" alt="" width="20" height="20" /></a><span class="orbit-name">Gmail</span></span>
+            <span class="orbit-item" style="--i: 1"><a id="gbar-images" class="orbit-button" href="https://images.google.com/" aria-label="Google 이미지"><img class="orbit-favicon" alt="" width="20" height="20" /></a><span class="orbit-name">이미지</span></span>
+            <span class="orbit-item" style="--i: 2"><button id="gbar-apps" type="button" class="orbit-button" aria-label="구글 앱" aria-haspopup="true" aria-expanded="false" aria-controls="gbar-apps-panel"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><circle cx="5" cy="5" r="2"/><circle cx="12" cy="5" r="2"/><circle cx="19" cy="5" r="2"/><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="12" cy="19" r="2"/><circle cx="19" cy="19" r="2"/></g></svg></button><span class="orbit-name">앱</span></span>
+            <span class="orbit-item" style="--i: 3"><button id="gbar-account" type="button" class="orbit-button" aria-haspopup="true" aria-expanded="false" aria-controls="gbar-account-panel" aria-label="Google 계정"><span class="gbar-avatar"></span></button><span class="orbit-name">계정</span></span>
+            <span class="orbit-item" style="--i: 4"><button id="alert-button" type="button" class="orbit-button alert-button" aria-label="알림함" aria-haspopup="true" aria-expanded="false" aria-controls="alert-panel"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0"/></svg><span class="alert-badge" hidden></span></button><span class="orbit-name">알림</span></span>
+            <span class="orbit-item" style="--i: 5"><button id="settings-button" type="button" class="orbit-button" aria-label="설정" title="설정"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3.2"/><path stroke-linecap="round" d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.8 1.8M16.7 16.7l1.8 1.8M5.5 18.5l1.8-1.8M16.7 7.3l1.8-1.8"/></g></svg></button><span class="orbit-name">설정</span></span>
+          </nav>
         </div>
         <div class="vital">
           <span class="vital-name">할 일 완료</span>
@@ -62,6 +74,31 @@
         </div>
       </div>
     </section>
+    <!-- 궤도 버튼이 여는 패널: SYSTEM VITALS 오른쪽에 펼친다(js/google-bar.js). 하나만 열린다 -->
+    <div id="gbar-apps-panel" class="orbit-panel gapp-panel" role="dialog" aria-label="구글 앱" hidden>
+      <div class="gapp-head">
+        <strong>내 즐겨찾기</strong>
+        <button type="button" class="gapp-pencil icon-button" aria-pressed="false" title="빼기·더하기·끌어서 순서 바꾸기">편집</button>
+      </div>
+      <ul class="gapp-grid gapp-favorites"></ul>
+      <form class="gapp-form" autocomplete="off" hidden>
+        <input name="name" maxlength="40" placeholder="이름" aria-label="추가할 이름" />
+        <input name="url" spellcheck="false" placeholder="https://" aria-label="추가할 주소" />
+        <button type="submit">추가</button>
+      </form>
+      <p class="gapp-note error-text" role="status" hidden></p>
+      <div class="gapp-head"><strong>구글 앱 더 보기</strong></div>
+      <ul class="gapp-grid gapp-rest"></ul>
+    </div>
+    <div id="gbar-account-panel" class="orbit-panel gbar-card" role="dialog" aria-label="Google 계정" hidden>
+      <span class="gbar-avatar big"></span>
+      <strong class="gbar-name"></strong>
+      <span class="gbar-email"></span>
+      <div class="gbar-links"></div>
+      <p class="hint">사진과 이름은 설정 &gt; 기본 &gt; 구글 계정 카드에서 바꿉니다.</p>
+      <div class="gbar-policy"></div>
+    </div>
+    <div id="alert-panel" class="orbit-panel alert-inbox" role="dialog" aria-label="알림함" hidden></div>
 
     <main class="core">
       <button id="core-button" type="button" aria-label="아침 브리핑" aria-describedby="date">
@@ -216,41 +253,6 @@
       </div>
     </section>
 
-    <!-- 화면 맨 위 얇은 줄의 구글 바(js/google-bar.js). 카드 밖에 있어 넘기는 동안 움직이지 않는다. [알림]은 initAlerts가 [설정] 앞에 넣는다 -->
-    <nav id="google-bar" class="gbar" aria-label="구글 바">
-      <a id="gbar-gmail" class="gbar-button" href="https://mail.google.com/">Gmail</a>
-      <a id="gbar-images" class="gbar-button" href="https://images.google.com/">이미지</a>
-      <div class="gbar-pop">
-        <button id="gbar-apps" type="button" class="gbar-button" aria-haspopup="true" aria-expanded="false" aria-controls="gbar-apps-panel">앱</button>
-        <div id="gbar-apps-panel" class="gbar-panel gapp-panel" role="dialog" aria-label="구글 앱" hidden>
-          <div class="gapp-head">
-            <strong>내 즐겨찾기</strong>
-            <button type="button" class="gapp-pencil icon-button" aria-pressed="false" title="빼기·더하기·끌어서 순서 바꾸기">편집</button>
-          </div>
-          <ul class="gapp-grid gapp-favorites"></ul>
-          <form class="gapp-form" autocomplete="off" hidden>
-            <input name="name" maxlength="40" placeholder="이름" aria-label="추가할 이름" />
-            <input name="url" spellcheck="false" placeholder="https://" aria-label="추가할 주소" />
-            <button type="submit">추가</button>
-          </form>
-          <p class="gapp-note error-text" role="status" hidden></p>
-          <div class="gapp-head"><strong>구글 앱 더 보기</strong></div>
-          <ul class="gapp-grid gapp-rest"></ul>
-        </div>
-      </div>
-      <div class="gbar-pop">
-        <button id="gbar-account" type="button" class="gbar-avatar-button" aria-haspopup="true" aria-expanded="false" aria-controls="gbar-account-panel" aria-label="Google 계정"><span class="gbar-avatar"></span></button>
-        <div id="gbar-account-panel" class="gbar-panel gbar-card" role="dialog" aria-label="Google 계정" hidden>
-          <span class="gbar-avatar big"></span>
-          <strong class="gbar-name"></strong>
-          <span class="gbar-email"></span>
-          <div class="gbar-links"></div>
-          <p class="hint">사진과 이름은 설정 &gt; 기본 &gt; 구글 계정 카드에서 바꿉니다.</p>
-          <div class="gbar-policy"></div>
-        </div>
-      </div>
-      <button id="settings-button" type="button" class="gbar-button" aria-label="설정" title="설정">설정</button>
-    </nav>
     <nav id="page-dots" aria-label="세로 페이지">
       <button type="button" data-page="hud" aria-label="HUD" title="HUD (Alt+↑)" aria-current="true"></button>
       <button type="button" data-page="inbox" aria-label="INBOX" title="INBOX (Alt+↓)" aria-current="false"></button>
