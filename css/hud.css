@@ -3062,3 +3062,13 @@ a.gapp:hover {
 .hud #search-form:focus-within {
   box-shadow: 0 0 24px rgb(var(--cyan-rgb) / 50%);
 }
+
+/* COMMAND DECK [브리핑]의 "지금: …"은 마우스를 올리거나 키보드로 고를 때만 보인다(자리는 그대로 둬 글자 위치가 안 흔들린다) */
+.hud .deck-now {
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.hud .deck-main:is(:hover, :focus-visible) .deck-now {
+  opacity: 1;
+}
