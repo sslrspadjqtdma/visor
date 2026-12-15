@@ -4,7 +4,7 @@
 // AI를 쓰는 명령(스캔·요약·가격)은 ai-guard 규칙을 그대로 따른다. 비밀번호 칸에 입력 중이면 캡처하지 않는다.
 import { canCapture, fileName, hideFloat, keepForScan, toJpeg } from './capture.js';
 import { printPdf } from './pdf.js';
-import { drawQrOffscreen } from './speech.js';
+import { drawQrOffscreen, speak } from './speech.js';
 import { TYPE_LABELS, cleanQuery, findScan, readPage, saveScan, scanImage, scanWiki } from './scan.js';
 import { wikiSentences } from './scan-core.js';
 import { pageCard, queryCard, readQuery, readTab } from './price.js';
@@ -19,7 +19,9 @@ import { sendFile, sendLink } from './send-phone.js';
 import { sendToPhone, sendToPhoneButtons } from './telegram.js';
 import { listSessions, openSession, sameName, timeLabel } from './sessions.js';
 import { watchDownloads } from './download-watch.js';
-import { sessionName } from './pc-cmd.js';
+import { TO_PC, sessionName } from './pc-cmd.js';
+import { runPhoneCommand } from './phone.js';
+import { get } from './storage.js';
 
 const MAX_TEXT = 15000; // 요약할 본문(background.js와 같은 한도)
 const MAX_LIST = 10;
@@ -147,7 +149,7 @@ async function scan(text, place, signal) {
     const read = await readTab(tab.id).catch(() => null);
     const brand = p.brand || read?.brand || '';
     const page = { url: tab.url, model: '', member: 0, unit: null, currency: 'KRW', ...read, name: p.name, brand, categories: [...(p.categories ?? []), ...(read?.categories ?? [])], price: p.price || read?.price || 0 };
-    await sendPrice(await pageCard(page, { incognito: tab.incognito, signal, noAi: true, query: cleanQuery(p.name, brand) }), '스캔');
+    await sendPrice(await pageCard(page, { incognito: tab.incognito, signal, noAi: true, query: cleanQuery(p.name, brand) }), '스캔', { toPc: TO_PC.test(text) });
     return sendShot();
   }
   const cached = await findScan(shot.hash, shot.url);
@@ -160,7 +162,10 @@ async function scan(text, place, signal) {
   const head = found.unknown ? '누구인지 알 수 없어요.' : shown ? `${label}: ${both}` : `${label} · 이름을 알 수 없어요.`;
   const lines = [`스캔: ${tab.title || tab.url}`, head, ...(!found.unknown && shown && !found.sure ? ['확실하지 않아요.'] : []), found.summary].filter(Boolean);
   if (found.type === 'product' && shown) {
-    lines.push('', ...(await shopLinks(await queryCard(shown, found.category))));
+    const card = await queryCard(shown, found.category);
+    // "컴퓨터에 판매 링크 띄워줘": 판매 링크는 PC에 카드와 탭으로, 폰에는 요약만
+    if (TO_PC.test(text)) lines.push('', await showOnPc(card));
+    else lines.push('', ...(await shopLinks(card)));
   } else if (!found.unknown && shown) {
     const page = await scanWiki(found.name, found.nameEn, signal);
     const summary = page ? wikiSentences(page.extract) : '';
@@ -206,10 +211,25 @@ async function summary(text, place, signal) {
 }
 
 // ── 가격 비교 ── actions.js price와 같은 카드. PC HUD에도 띄우고 폰에는 글과 쇼핑몰 링크
-async function sendPrice(card, what = '가격 비교') {
+// toPc("컴퓨터에 판매 링크 띄워줘"): 첫 판매 링크를 PC 새 탭으로도 열고, 폰에는 링크 없이 요약만
+async function sendPrice(card, what = '가격 비교', { toPc = false } = {}) {
   await showCard(card, { id: `pc-cmd:${card.key}`, title: 'PRICE CHECK', message: card.heading });
-  const links = await shopLinks(card);
+  const links = toPc ? [await openFirstLink(card)] : await shopLinks(card);
   await sendToPhone([`${what}: ${card.heading}`, ...card.lines, ...(links.length ? ['', ...links] : [])].join('\n'), { summary: true });
+}
+
+// 판매 링크 카드의 첫 쇼핑몰 검색을 PC 새 탭으로 연다. → 폰에 보낼 한 줄
+async function openFirstLink(card) {
+  const [first] = await shopLinks(card);
+  const url = first?.slice(first.indexOf(': ') + 2);
+  if (!url) return 'PC에 판매 링크 카드를 띄웠어요.';
+  await chrome.tabs.create({ url, active: true });
+  return `PC에 판매 링크 카드를 띄우고 ${first.slice(0, first.indexOf(': '))} 검색을 열었어요.`;
+}
+
+async function showOnPc(card) {
+  await showCard(card, { id: `pc-cmd:${card.key}`, title: 'SCAN · 판매 링크', message: card.heading });
+  return openFirstLink(card);
 }
 
 async function price(text, place, signal) {
@@ -382,7 +402,30 @@ async function dlwatch() {
   );
 }
 
-const RUN = { capture, scan, pdf, qr, summary, price, session, mute, tabs, page, media, tablist, sessionOpen, status, dlwatch };
+// ── 이 페이지 읽기 ── 폰 "지금 보고 있는 페이지 읽어줘": PC에서 지금 탭 본문을 소리 내어 읽는다(AI 0회)
+const MAX_READ = 20000;
+
+async function read(text, place) {
+  const tab = needTab(place);
+  const [{ result: body } = {}] = await chrome.scripting.executeScript({ target: { tabId: tab.id, frameIds: [0] }, func: readBody, args: [MAX_READ] }).catch(() => []);
+  if (!body || body.length < 50) throw fail('이 페이지에서 읽을 본문을 찾지 못했어요.');
+  const { voiceName } = await get('settings');
+  speak(`${tab.title || ''}. ${body}`, voiceName).catch(() => {});
+  await sendToPhone(`PC에서 읽고 있어요: ${tab.title || tab.url}`);
+}
+
+// ── 그 밖의 CMD 명령 ── 봇이 Workers에서 못 하는 명령(지출·AI 한도·저장 목록·방문 기록·닫은 탭 되살리기·다운로드·탭 그룹·좌우 나란히,
+// 그 밖의 라우터 명령)을 PC의 AI CMD와 같은 판별(js/cmd-route.js)·라우터(js/phone.js)로 처리하고 결과를 폰으로 보낸다.
+// PC 탭이 있어야 하는 스킬(탭·스캔·가격·보내기·세션·음소거·읽기)은 이 파일의 같은 처리로 한다.
+async function hud(text, place, signal, job) {
+  let result = null;
+  const pcRun = async (kind) => (result = (await RUN[kind]?.(text, place, signal, job)) ?? null);
+  const reply = await runPhoneCommand(text, Date.now(), banReason, { pcRun });
+  if (reply) await sendToPhone(reply, { summary: true });
+  return result;
+}
+
+const RUN = { capture, scan, pdf, qr, summary, price, session, mute, tabs, page, media, tablist, sessionOpen, status, dlwatch, read, hud };
 
 // job: { id, payload: { text, kind } } → 닫을 탭이 있으면 { close: { tabs, why } }. 실패하면 이유를 폰에 보낸다.
 export async function runPcCommand(job) {

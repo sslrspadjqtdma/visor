@@ -7,6 +7,8 @@ import { getShops, handles, shopUrl } from '../../js/shops.js';
 import { generate } from './gemini.js';
 import { sendTelegram, telegramFile } from './telegram.js';
 import { signalPcs } from './live.js';
+import { enqueueOpen } from './queue.js';
+import { TO_PC } from '../../js/pc-cmd.js';
 
 const MAX_SIDE = 1280; // 사진은 긴 변이 이 이하인 것 중 가장 큰 크기로 스캔한다
 const MAX_FILE = 20 * 1024 * 1024; // 텔레그램 봇이 받을 수 있는 크기
@@ -124,6 +126,12 @@ export async function receivePhoto(env, message) {
   const id = await record(env, { kind: 'scan', fileId: photo.file_id, name, size: photo.file_size ?? 0, scan });
   if (!scan) return sendTelegram(env, '사진을 알아보지 못했어요. PC가 켜지면 VISOR 카드로 보여 드릴게요.');
   const { text, buttons } = scanReply(scan, id);
+  // "이 상품 스캔해서 컴퓨터에 판매링크 띄워줘": 판매 링크(상품이 아니면 위키백과)를 PC에 열고, 폰에는 요약만
+  const link = TO_PC.test(caption) ? scanLink(scan) : null;
+  if (link) {
+    const opened = await enqueueOpen(env, { ...link, said: caption, label: '판매 링크를' });
+    return sendTelegram(env, [...scanHead({ ...scan, nameEn: scan.name_en }), scan.summary, '', opened].filter(Boolean).join('\n'));
+  }
   return sendTelegram(env, text, buttons);
 }
 

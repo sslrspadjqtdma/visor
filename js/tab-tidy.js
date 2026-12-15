@@ -5,12 +5,13 @@
 import { findSite } from './site-list.js';
 
 const ACTIONS = ['find', 'dedupe', 'idle', 'close'];
+const REOPEN_RE = /다시|되살|복원|살려|되돌/; // '방금 닫은 탭 다시 열어줘'는 닫기가 아니다(reopen)
 const TIDY_RE = /중복|같은\s*(?:주소|탭|페이지)|겹치는|안\s*(?:본|쓴|쓰는|보는)|오래|방치|묵은/;
 const ACTIVE_RE = /(?:^|\s)(?:지금|현재|이)\s*(?:보고\s*있는|보는|열린|켜진|열려\s*있는)?\s*(?:탭|페이지|창)|보고\s*있는\s*(?:탭|페이지)/;
 
 // "이 탭 닫아줘" → { target: 'active' }, "유튜브 탭 닫아줘" → { query: '유튜브', host: 'youtube.com' }. 닫으라는 말이 아니면 null
 export function readClose(text) {
-  if (!/닫/.test(text ?? '') || !/탭|페이지/.test(text) || TIDY_RE.test(text)) return null;
+  if (!/닫/.test(text ?? '') || !/탭|페이지/.test(text) || TIDY_RE.test(text) || REOPEN_RE.test(text)) return null;
   if (ACTIVE_RE.test(text)) return { target: 'active' };
   const query = text.replace(/\s*(?:탭|페이지)\s*(?:을|를|들|들을|은|는)?\s*(?:다|모두|전부|좀)?\s*닫[\s\S]*$/, '').replace(/\s+/g, ' ').trim().slice(0, MAX_QUERY);
   if (!query) return null;

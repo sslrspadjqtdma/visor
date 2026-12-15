@@ -1,9 +1,9 @@
 // F29 빠른 메모: 글을 그대로 Vault에 type memo로 저장한다. AI를 쓰지 않는다. 화면을 쓰지 않아 새 탭·폰·V 버튼이 함께 쓴다.
 import { editDoc, listDocs, saveDoc } from './vault.js';
 import { dateKey } from './utils.js';
+import { MEMO_PREFIX as PREFIX } from './cmd-route.js';
 
 const MAX_TEXT = 15000;
-const PREFIX = /^메모\s*[:：]\s*/;
 const ASK = /\s*메모(?:로|에)?\s*(?:좀\s*)?(?:해|남겨|적어|저장해|추가해)(?:\s*(?:줘|주세요|줄래|둬|놔))?요?\s*[.!?~]*$/; // '~ 메모해줘'
 
 // '메모:'로 시작하면 라우터를 거치지 않고 저장한다.
