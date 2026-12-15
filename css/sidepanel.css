@@ -32,6 +32,19 @@ html:has(> .mini) {
   backdrop-filter: var(--glass-blur);
 }
 
+/* 알림함: 버튼이 아니라 제목 줄(패널 전체 폭)에 붙여, 좌우 여백 안쪽에서 패널 폭을 넘지 않게 연다. 넘치면 안에서 스크롤 */
+.mini .alert-wrap {
+  position: static;
+}
+
+.mini .alert-inbox {
+  right: 12px;
+  left: 12px;
+  width: auto;
+  max-width: none;
+  max-height: calc(100vh - 80px);
+}
+
 /* ── 떠 있는 창 ── 뒤의 페이지가 비치는 유리. 흐림과 바깥 테두리는 content/float.css가 그린다 */
 :root.float,
 .float body {
