@@ -300,7 +300,14 @@ async function submit(e) {
 
 export async function initSearch(options = {}) {
   aiOnly = Boolean(options.aiOnly);
-  form.addEventListener('submit', submit);
+  // 결과 카드를 띄우기 전(빠른 길 판별·설정 읽기)에 난 오류도 Enter가 무반응으로 끝나지 않게 카드와 콘솔에 남긴다.
+  form.addEventListener('submit', (e) =>
+    submit(e).catch((error) => {
+      console.error('[VISOR] 명령 처리 실패:', error);
+      flashError();
+      showResponse(`명령을 처리하지 못했어요. ${error?.message ?? ''}`.trim(), { error: true });
+    }),
+  );
   initList();
   if (aiOnly) {
     mode = 'AI';
