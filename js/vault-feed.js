@@ -15,6 +15,7 @@ let recent = 5; // 보여 줄 문서 수
 let known = null; // 이미 본 파일 이름. 처음 불러온 문서에는 타자 효과를 주지 않는다
 let latest = null; // 방금 실행한 결과 { skill, title, summary, file, reopen }
 const fresh = new Map(); // 새로 온 결과 → 타자 효과를 끝낼 시각
+let fitting = false; // 새 탭: 줄 수를 패널 높이에 맞춘다
 
 const markFresh = (key) => fresh.set(key, Date.now() + FRESH_MS);
 
@@ -79,7 +80,8 @@ function docRow(doc) {
 }
 
 function render() {
-  const rows = docs.slice(0, recent).map(docRow);
+  const extra = latest && !latest.file ? 1 : 0; // 저장 안 한 방금 결과가 한 줄을 쓴다
+  const rows = docs.slice(0, Math.max(1, recent - extra)).map(docRow);
   // 저장한 결과는 아래 목록에 있으므로 따로 보여 주지 않는다.
   if (latest && !latest.file) {
     const { skill, title, summary, reopen } = latest;
@@ -94,6 +96,7 @@ async function load() {
   if (known) for (const doc of docs) if (!known.has(doc.file)) markFresh(doc.file);
   known = new Set(docs.map((doc) => doc.file));
   render();
+  if (fitting) fitRows(); // 그려진 줄 높이로 다시 맞춘다
 }
 
 // 방금 실행한 결과를 맨 위에 둔다. 돌려받은 함수에 저장한 파일 이름을 주면 그 문서와 합친다.
@@ -107,8 +110,20 @@ export function setLatest(result) {
   };
 }
 
+// 새 탭: 보여 줄 줄 수를 패널 높이에 맞춰 늘려 아래 빈 자리를 채운다(줄 높이는 그려진 첫 줄, 없으면 32px).
+function fitRows() {
+  const scroll = box.parentElement;
+  const row = box.querySelector('li:not(.empty)')?.offsetHeight || 32;
+  const next = Math.max(3, Math.floor(scroll.clientHeight / row));
+  if (next === recent) return;
+  recent = next;
+  render();
+}
+
 export function initVaultFeed(options = {}) {
   recent = options.recent ?? recent;
+  fitting = !options.recent;
+  if (fitting) new ResizeObserver(fitRows).observe(box.parentElement);
   onChange('vault', load);
   onReading(() => {
     for (const button of box.querySelectorAll('.read')) button.textContent = readLabel(button.dataset.key);
