@@ -1,0 +1,112 @@
+// 자연어 명령 점검: tests/commands.md의 예문을 진입점 3곳(새 탭 AI CMD·미니 HUD cmd·텔레그램 봇)의 코드 판별에 넣고 통과·실패 표를 낸다.
+// Gemini는 부르지 않는다. router:스킬은 그 스킬이 라우터 목록과 실행 목록(ACTIONS)에 있는지 본다.
+// 끝에 봇 "지금 보고 있는 탭 링크"를 가짜 D1·가짜 실시간 연결로 PC 켜짐/꺼짐 두 번 돌려 답장을 본다.
+// 실행: node tests/commands.mjs   (실패가 있으면 종료 코드 1)
+import { readFileSync } from 'node:fs';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import path from 'node:path';
+import { registerHooks } from 'node:module';
+
+// Workers 모듈(live.js)이 쓰는 'cloudflare:workers'는 노드에 없어 빈 클래스로 바꾼다.
+registerHooks({
+  resolve: (spec, ctx, next) => (spec === 'cloudflare:workers' ? { url: 'data:text/javascript,export class DurableObject {}', shortCircuit: true } : next(spec, ctx)),
+});
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const load = (file) => import(pathToFileURL(path.join(root, file)).href);
+const { readIntent, hudRoute, botRoute } = await load('js/cmd-route.js');
+const { splitSiteSearch, siteSearch } = await load('js/site-list.js');
+const { getShops } = await load('js/shops.js');
+
+// 라우터가 고를 수 있는 스킬(js/router.js SKILLS)과 실행할 수 있는 스킬(js/actions.js ACTIONS의 이름)
+const source = (file) => readFileSync(path.join(root, file), 'utf8');
+const routerSkills = new Set(JSON.parse(source('js/router.js').match(/const SKILLS = (\[[^\]]*\])/)[1].replace(/'/g, '"')));
+const actionsBlock = source('js/actions.js').match(/const ACTIONS = \{([\s\S]*?)\n\};/)[1];
+const actionNames = new Set([...actionsBlock.matchAll(/^\s{2}([a-zA-Z]+)\s*[,:]/gm)].map((m) => m[1]));
+const SPECIAL = new Set(['pdf', 'capture', 'list']); // search.js가 ACTIONS 없이 직접 하는 것
+
+// 새 탭·미니: 사이트 검색은 search.js처럼 그 사이트를 아는지(내장 목록·쇼핑몰, 즐겨찾기는 비어 있다고 본다) 한 번 더 본다.
+function hudLabel(text, mini) {
+  const route = hudRoute(readIntent(text), { mini });
+  if (route?.skill === 'open' && !siteSearch(splitSiteSearch(text), { shops: getShops({}), sites: [] })) return 'router';
+  return route?.skill ?? 'router';
+}
+
+function botLabel(text) {
+  const intent = readIntent(text);
+  const route = botRoute(intent);
+  if (route === 'cmd') return `cmd:${intent.cmd}`;
+  if (route === 'daily') return `daily:${intent.sub}`;
+  return route;
+}
+
+// 기대 'router:스킬'은 실제 'router'이면서 그 스킬이 라우터·실행 목록에 다 있어야 통과
+function check(expected, actual) {
+  if (expected.startsWith('router:')) {
+    const skill = expected.slice(7);
+    if (actual !== 'router') return false;
+    return routerSkills.has(skill) && actionNames.has(skill);
+  }
+  if (expected !== actual) return false;
+  return ['router', 'open'].includes(actual) || SPECIAL.has(actual) || actionNames.has(actual) || actual.includes(':') || ['calc', 'close'].includes(actual);
+}
+
+const rows = source('tests/commands.md')
+  .split('\n')
+  .filter((line) => /^\|/.test(line) && !/^\|\s*(?:기능|---)/.test(line))
+  .map((line) => line.split('|').slice(1, -1).map((c) => c.trim()))
+  .filter((cells) => cells.length === 5);
+
+const results = [];
+for (const [feature, text, newtab, mini, bot] of rows) {
+  const got = { newtab: hudLabel(text, false), mini: hudLabel(text, true), bot: botLabel(text) };
+  const ok = check(newtab, got.newtab) && check(mini, got.mini) && check(bot, got.bot);
+  results.push({ ok, feature, text, want: `${newtab} / ${mini} / ${bot}`, got: `${got.newtab} / ${got.mini} / ${got.bot}` });
+}
+
+// HUD가 코드로 고르는 스킬이 실행 목록에 빠짐없이 있는지(병합 때 ACTIONS 항목이 빠지면 여기서 잡는다)
+const missing = ['daily', 'tab', 'quota', 'memo', 'scan', 'qr', 'mute', 'price', 'send', 'calc', 'fx', 'open', ...routerSkills].filter((s) => !actionNames.has(s));
+results.push({ ok: !missing.length, feature: '실행 목록', text: '라우터·코드 판별 스킬이 ACTIONS에 있음', want: '빠진 것 없음', got: missing.join(', ') || '빠진 것 없음' });
+
+// 봇 "지금 보고 있는 탭 링크": PC가 켜져 있으면 cmd page 작업, 꺼져 있으면 바로 안내(작업 넣지 않음)
+const { cmdFromText } = await load('visor-worker/src/queue.js');
+globalThis.fetch = async () => {
+  throw new Error('네트워크 없음(시험)');
+};
+const jobs = [];
+let live = 1;
+const env = {
+  DB: {
+    prepare(sql) {
+      const stmt = { args: [], bind: (...a) => ((stmt.args = a), stmt) };
+      stmt.all = async () => (/FROM pcs/.test(sql) ? { results: [{ id: 'pc-home-0001', name: '집PC', allow: '{}', last_sync: Date.now() }] } : { results: [] });
+      stmt.run = async () => ({});
+      stmt.first = async () => (/INSERT INTO queue/.test(sql) ? (jobs.push(stmt.args), { id: jobs.length }) : null);
+      return stmt;
+    },
+  },
+  LIVE_HUB: {
+    idFromName: () => 'live',
+    get: () => ({ fetch: async (url) => Response.json(String(url).endsWith('/count') ? { count: live } : { sent: live }) }),
+  },
+};
+for (const text of ['지금 보고 있는 탭 링크', '현재 탭 링크', '보고 있는 거 링크']) {
+  for (const on of [1, 0]) {
+    live = on;
+    const before = jobs.length;
+    const reply = await cmdFromText(env, text);
+    const queued = jobs.length > before && JSON.parse(jobs.at(-1)[1] ?? '{}').kind === 'page';
+    const ok = on ? queued && /집PC에서/.test(reply) : !queued && /PC가 켜져 있을 때만/.test(reply);
+    results.push({ ok, feature: `봇 지금 탭 링크(PC ${on ? '켜짐' : '꺼짐'})`, text, want: on ? 'page 작업 + "집PC에서 …"' : '작업 없음 + 켜져 있을 때만 안내', got: `${queued ? 'page 작업' : '작업 없음'} + "${reply}"` });
+  }
+}
+
+const pad = (s, n) => {
+  const w = [...String(s)].reduce((sum, ch) => sum + (/[ㄱ-힣]/.test(ch) ? 2 : 1), 0);
+  return String(s) + ' '.repeat(Math.max(0, n - w));
+};
+console.log(`${pad('결과', 6)}${pad('기능', 26)}${pad('예문', 36)}${pad('기대(새 탭 / 미니 / 봇)', 44)}실제`);
+for (const r of results) console.log(`${pad(r.ok ? '통과' : '실패', 6)}${pad(r.feature, 26)}${pad(r.text, 36)}${pad(r.want, 44)}${r.got}`);
+const failed = results.filter((r) => !r.ok).length;
+console.log(`\n${results.length}개 중 통과 ${results.length - failed}, 실패 ${failed}`);
+process.exitCode = failed ? 1 : 0;

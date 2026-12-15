@@ -32,6 +32,7 @@ import { sendPageLink } from './send-phone.js';
 import { shopLinks } from './phone-button.js';
 import { lastResult, sendToPhone } from './telegram.js';
 import { hideResponse, showResponse } from './response.js';
+import { download, group, history, quota, read, reopen, split } from './browser-cmd.js';
 import { runDailyHud } from './daily-hud.js';
 import { el, normalizeUrl } from './utils.js';
 
@@ -570,6 +571,14 @@ const ACTIONS = {
   plan: routine('plan'),
   close: routine('close'),
   weekly: routine('weekly'),
+  // 브라우저 명령(js/browser-cmd.js)
+  history,
+  reopen,
+  download,
+  read,
+  split,
+  group,
+  quota, // "AI 한도 얼마나 남았어"는 search.js가 라우터 없이 바로 부른다(AI 0회)
   daily: (text) => runDailyHud(text), // 일상 명령(js/daily.js). search.js가 라우터 없이 바로 부른다(AI 0회)
 };
 

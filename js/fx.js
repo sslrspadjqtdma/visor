@@ -61,7 +61,7 @@ const WORDS = [
   ['USD', /달러|\$|USD/i], ['JPY', /엔화|엔|¥|JPY/i], ['EUR', /유로|€|EUR/i], ['CNY', /위안|CNY/i], ['GBP', /파운드|£|GBP/i],
   ['CHF', /스위스\s*프랑/], ['THB', /바트/], ['PHP', /필리핀\s*페소/], ['KRW', /원화|원|₩|KRW/i],
 ];
-const ASKS = /환율|환전|얼마|몇|바꾸|바꿔|[화러엔로안드원]로\s*[.?!]*$/;
+const ASKS = /환율|환전|얼마|몇|바꾸|바꿔|[화러엔로안드원으]로\s*[.?!]*$/;
 
 // '3만 5천' → 35000
 function readNumber(text) {
