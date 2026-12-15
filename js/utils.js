@@ -125,3 +125,28 @@ export async function saveFile(filename, blob) {
     URL.revokeObjectURL(url);
   }
 }
+
+// 버튼 아래로 펼치는 작은 메뉴·말풍선을 패널(없으면 화면) 안에 맞춘다.
+// 아래로 넘치면 버튼 위로(.flip-up), 오른쪽으로 넘치면 오른쪽 끝에 붙이고(.flip-end), 그래도 넓으면 패널 폭으로 줄여 줄바꿈한다.
+export function fitPopup(popup, anchor = popup.parentElement) {
+  popup.classList.remove('flip-up', 'flip-end');
+  popup.style.maxWidth = '';
+  const panel = anchor.closest('.panel')?.getBoundingClientRect();
+  const view = {
+    top: Math.max(panel?.top ?? 0, 0),
+    bottom: Math.min(panel?.bottom ?? innerHeight, innerHeight),
+    left: Math.max(panel?.left ?? 0, 0),
+    right: Math.min(panel?.right ?? innerWidth, innerWidth),
+  };
+  let box = popup.getBoundingClientRect();
+  if (box.bottom > view.bottom) {
+    popup.classList.add('flip-up');
+    const up = popup.getBoundingClientRect();
+    // 위로도 패널을 넘으면, 화면 안에 들어가는 쪽(둘 다 들면 위)으로 둔다
+    if (up.top < view.top && (up.top < 0 || box.bottom <= innerHeight)) popup.classList.remove('flip-up');
+    box = popup.getBoundingClientRect();
+  }
+  if (box.width > view.right - view.left) popup.style.maxWidth = `${view.right - view.left}px`;
+  box = popup.getBoundingClientRect();
+  if (box.right > view.right) popup.classList.add('flip-end');
+}
