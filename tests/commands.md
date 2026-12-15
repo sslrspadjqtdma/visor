@@ -39,7 +39,8 @@
 | 브라우저 | 방금 닫은 탭 다시 열어줘 | router:reopen | router:reopen | open |
 | 브라우저 | 다운로드 폴더 열어줘 | router:download | router:download | open |
 | 브라우저 | 이 페이지 읽어줘 | router:read | router:read | open |
-| 브라우저 | 유튜브랑 노션 탭 좌우로 나란히 놔줘 | router:split | router:split | open |
+| 브라우저 | 유튜브랑 노션 탭 좌우로 나란히 놔줘 | split | split | hud |
+| 브라우저 | 유튜브랑 쿠팡 나란히 나눠 | split | split | hud |
 | 브라우저 | 쇼핑 탭들 그룹으로 묶어줘 | router:group | router:group | open |
 | 폰→PC 지금 탭 링크 | 지금 보고 있는 탭 링크 | send | send | cmd:page |
 | 폰→PC 지금 탭 링크 | 현재 탭 링크 | send | send | cmd:page |
@@ -82,6 +83,7 @@
 | 사이트 검색 | 유튜브에서 쫀득 검색해줘 | open | open | open |
 | 사이트 검색 | 네이버에서 날씨 찾아줘 | open | open | open |
 | 사이트 검색 | 쿠팡에서 에어팟 검색 | open | open | open |
+| 사이트 검색 | 폰에서 네이버 열고 삼성 검색해줘 | open | open | open |
 | 메모 | 메모: 우유 사기 | memo | memo | router |
 | 메모 | 메모: 스캔 방법 정리 | memo | memo | router |
 | 메모 | 우유 사기 메모해줘 | router:memo | router:memo | open |

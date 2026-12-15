@@ -121,6 +121,8 @@ async function quickReply(intent, text, { signal, sentAt, pcRun }) {
       return SKILLS.quota();
     case 'list':
       return listText(intent.list);
+    case 'split':
+      return SKILLS.split(text, signal, sentAt, intent.split); // 이름은 문장에서 코드로(AI 추정 없음)
     case 'pc':
       return pcRun ? onPc(pcRun, intent.cmd) : undefined;
     default:
