@@ -2374,9 +2374,12 @@ dialog form {
   right: 0;
   z-index: 50;
   width: min(340px, 90vw);
+  max-width: calc(100vw - 16px);
   max-height: 60vh;
   padding: 10px 12px;
+  overflow-x: hidden;
   overflow-y: auto;
+  overflow-wrap: anywhere;
   border: 1px solid var(--cyan);
   border-radius: 6px;
   background: rgb(var(--bg-rgb) / 96%);
@@ -2385,6 +2388,8 @@ dialog form {
 }
 .alert-top {
   display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
   justify-content: space-between;
   align-items: center;
   margin-bottom: 6px;
@@ -2396,16 +2401,15 @@ dialog form {
 }
 .alert-inbox li {
   padding: 8px 0;
+  min-width: 0;
   border-top: 1px solid rgb(var(--cyan-rgb) / 20%);
 }
 .alert-inbox li.unread .alert-title strong {
   color: var(--cyan);
 }
 .alert-text {
-  overflow: hidden;
   font-size: 13px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
 }
 .alert-actions {
   display: flex;

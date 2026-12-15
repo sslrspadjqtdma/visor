@@ -68,9 +68,11 @@ function place(panel, button) {
   if (!hud || panel.hidden) return;
   const box = hud.getBoundingClientRect();
   const vitals = document.querySelector('.vitals').getBoundingClientRect();
-  const left = vitals.right - box.left + PANEL_GAP;
+  // 폭은 HUD 좌우 여백 안쪽을 넘지 않고, 오른쪽 자리가 모자라면 왼쪽으로 당겨 HUD 안에 맞춘다.
+  const width = Math.min(PANEL_WIDTH, box.width - PANEL_GAP * 2);
+  const left = Math.max(PANEL_GAP, Math.min(vitals.right - box.left + PANEL_GAP, box.width - PANEL_GAP - width));
   panel.style.left = `${left}px`;
-  panel.style.width = `${Math.max(240, Math.min(PANEL_WIDTH, box.width - left - PANEL_GAP))}px`;
+  panel.style.width = `${width}px`;
   panel.style.maxHeight = `${box.height - PANEL_GAP * 2}px`;
   const want = button.getBoundingClientRect().top - box.top - 20;
   panel.style.top = `${Math.max(PANEL_GAP, Math.min(want, box.height - panel.offsetHeight - PANEL_GAP))}px`;
