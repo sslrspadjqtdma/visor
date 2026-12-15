@@ -149,7 +149,7 @@ function render() {
   const parts = groups.today.length
     ? [section('오늘', groups.today, now), ...todo, ...upcoming]
     : [...upcoming, ...todo]; // 오늘 일정이 없으면 다가오는 일정을 위로
-  if (isEmpty) parts.push(el('p', { className: 'empty', textContent: form ? '일정이 없습니다. 아래에서 추가하세요.' : '일정 추가는 위 입력칸에 말해 주세요' }));
+  if (isEmpty) parts.push(el('p', { className: 'empty', textContent: form ? '일정이 없습니다. 위에서 추가하세요.' : '일정 추가는 위 입력칸에 말해 주세요' }));
   if (groups.later.length) parts.push(folded('그 이후', groups.later, now, laterOpen, (open) => (laterOpen = open)));
   if (groups.past.length && !hidePast) parts.push(folded('지난 일정', groups.past, now, pastOpen, (open) => (pastOpen = open)));
   feed.replaceChildren(...parts);

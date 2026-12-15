@@ -2818,3 +2818,247 @@ a.gapp:hover {
     opacity: 0;
   }
 }
+
+/* ── 새 탭 다듬기: 간격은 8px 단위, 글자 크기 3단계(제목·본문·보조), 모서리·테두리 하나로.
+   색·글로우·코너 프레임·애니메이션·패널 자리는 위 규칙 그대로 두고 여기서 덮어쓴다 ── */
+.hud {
+  --space: 8px;
+  --fs-title: 15px;
+  --fs-body: 14px;
+  --fs-aux: 12px;
+  --radius: 4px;
+  --border: 1px;
+  --control-h: 40px;
+  --row-h: 32px;
+}
+
+.hud > .panel {
+  padding: calc(var(--space) * 2);
+}
+
+.hud h2 {
+  font-family: var(--font-hud);
+  font-size: var(--fs-title);
+}
+
+.hud > .panel > h2,
+.hud > .panel > .panel-head {
+  min-height: calc(var(--space) * 3);
+  margin-bottom: var(--space);
+}
+
+/* 본문은 Pretendard 하나. 제목·코어 시계·다이얼 숫자만 Orbitron, VAULT FEED 시간·태그만 고정폭 */
+.hud :is(.vault, .vital-value, .feed-item .when, .deck-no, .deck-en, .badge-name) {
+  font-family: var(--font);
+}
+
+.hud :is(.vital-text, .vital-value, .feed-item, .feed-open, #feed-form input, #search-input, .shortcut a span, .deck-name) {
+  font-size: var(--fs-body);
+}
+
+.hud :is(.vital-name, .vital-value small, .diff, #vital-warning, #vital-set-limit, .hint, .empty, .deck-no, .deck-en, .deck-now, .feed-item .when, #feed h3, #feed summary, #feed h4, .badge-name, .badge .hint, .feed-label) {
+  font-size: var(--fs-aux);
+}
+
+.hud .vital-value b {
+  font-size: var(--fs-title);
+}
+
+@media (max-width: 1300px) {
+  .hud {
+    --fs-title: 13px;
+  }
+}
+
+/* 버튼·입력창: 모서리·테두리 하나로 */
+.hud :is(input, button:not(.orbit-button), select, textarea, .shortcut, #search-form, .deck-menu, .badge.done) {
+  border-width: var(--border);
+  border-radius: var(--radius);
+}
+
+/* 행 높이 */
+.hud :is(.vitals-body, #feed, .vault-scroll, #deck, #shortcuts) {
+  margin-top: 0;
+}
+
+.hud .vitals-body {
+  gap: var(--space);
+}
+
+.hud .vital {
+  min-height: calc(var(--space) * 3);
+  align-items: center;
+}
+
+.hud .feed-item {
+  align-items: center;
+  min-height: var(--row-h);
+  padding: 0 var(--space);
+}
+
+.hud #feed h3,
+.hud #feed summary {
+  padding: var(--space) 0 0;
+}
+
+/* SYSTEM VITALS: 할 일 완료를 오빗 바로 아래에 붙이고, 남는 자리는 맨 아래로 */
+.hud .vital-orbit {
+  margin: var(--space) auto 0;
+}
+
+.hud .vital-orbit + .vital {
+  margin-bottom: auto;
+}
+
+/* PRIORITY FEED: 입력부는 제목 바로 아래, 빈 상태 문구는 남은 자리 가운데 */
+.hud #feed-form {
+  gap: var(--space);
+  margin-bottom: var(--space);
+}
+
+.hud #feed-form :is(input, button) {
+  height: var(--control-h);
+  padding-block: 0;
+}
+
+.hud #feed {
+  margin: 0;
+}
+
+.hud #rhythm {
+  gap: var(--space);
+  margin-top: var(--space);
+}
+
+.hud #feed:has(> .empty) {
+  justify-content: center;
+  gap: var(--space);
+}
+
+.hud #feed > .empty {
+  order: 1;
+  text-align: center;
+}
+
+.hud #feed:has(> .empty)::after {
+  flex: none;
+}
+
+/* SHORTCUTS: 비었으면 + 타일 옆에 짧은 안내 */
+.hud #shortcuts {
+  gap: var(--space);
+}
+
+.shortcut-empty {
+  grid-column: span 3;
+  align-self: center;
+  margin: 0;
+}
+
+/* VAULT FEED: 시간·태그(고정폭, 같은 폭 배지) + 굵은 제목 + 흐린 설명, 한 줄 말줄임 */
+.hud .vault-scroll {
+  min-height: calc(var(--row-h) * 5);
+}
+
+.hud #vault-feed li {
+  min-height: var(--row-h);
+}
+
+.hud .feed-open {
+  gap: var(--space);
+  align-items: center;
+  padding: 0 var(--space);
+}
+
+.feed-label {
+  display: inline-flex;
+  flex: none;
+  gap: var(--space);
+  align-items: center;
+}
+
+.feed-when,
+.feed-tag {
+  font-family: var(--font-term);
+}
+
+.feed-when {
+  min-width: 5ch;
+  color: var(--muted);
+}
+
+.feed-tag {
+  width: 7ch;
+  overflow: hidden;
+  border: var(--border, 1px) solid var(--frame);
+  border-radius: var(--radius, 4px);
+  color: var(--cyan);
+  line-height: 18px;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hud .feed-open .title {
+  font-weight: 600;
+}
+
+.hud .feed-open .hint {
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.hud #vault-feed .icon-button {
+  opacity: 0.45;
+  transition: opacity 0.15s;
+}
+
+.hud #vault-feed .icon-button:is(:hover, :focus-visible) {
+  opacity: 1;
+  color: var(--text);
+}
+
+/* COMMAND DECK: 9개 버튼 높이와 글자 줄을 맞추고, 번호·보조 문구는 흐리게 */
+.hud #deck {
+  gap: var(--space);
+}
+
+.hud .deck-main {
+  grid-template-rows: 24px 16px 16px;
+  align-content: start;
+  height: calc(var(--space) * 8);
+  min-height: 0;
+  padding: var(--space) 4px 0;
+}
+
+.hud .deck-name {
+  align-self: center;
+}
+
+.hud .deck-no,
+.hud .deck-en {
+  opacity: 0.6;
+}
+
+.hud .deck-no {
+  top: 4px;
+  left: var(--space);
+}
+
+/* 상단 검색 바: 다른 입력창 높이에 맞추고, 글로우는 포커스 때만 */
+.hud #search-form {
+  height: var(--control-h);
+  box-shadow: none;
+}
+
+.hud #search-form > * {
+  padding: 0 calc(var(--space) * 2);
+}
+
+.hud #search-form > #mode-button {
+  font-size: var(--fs-title);
+}
+
+.hud #search-form:focus-within {
+  box-shadow: 0 0 24px rgb(var(--cyan-rgb) / 50%);
+}

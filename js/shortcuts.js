@@ -96,6 +96,7 @@ function render() {
       }),
     );
   }
+  if (!items.length) nodes.push(el('p', { className: 'shortcut-empty hint', textContent: '+를 눌러 자주 가는 사이트를 추가하세요.' }));
   grid.replaceChildren(...nodes);
   document.querySelector('#shortcut-count').textContent = `${items.length}/${MAX}`;
 }
