@@ -27,12 +27,13 @@ function typed(text) {
   });
 }
 
-function row({ key, label, title, summary, onOpen, speech, doc }) {
+// when: 날짜(MM-DD)나 '방금', tag: 스킬 이름(scan·file·memo…). 둘 다 고정폭이고 tag는 같은 폭 배지로 그린다.
+function row({ key, when, tag, title, summary, onOpen, speech, doc }) {
   const isFresh = fresh.get(key) > Date.now();
   const open = el(
     'button',
-    { type: 'button', className: 'feed-open', onclick: onOpen, 'aria-label': `${label} ${title}. ${summary}` },
-    el('span', { className: 'feed-label', textContent: label }),
+    { type: 'button', className: 'feed-open', onclick: onOpen, 'aria-label': `${when} ${tag} ${title}. ${summary}` },
+    el('span', { className: 'feed-label' }, el('span', { className: 'feed-when', textContent: when }), el('span', { className: 'feed-tag', textContent: tag })),
     el('span', { className: 'title' }, ...(isFresh ? typed(title) : [title])),
     el('span', { className: 'hint', textContent: summary }),
   );
@@ -67,7 +68,8 @@ function docRow(doc) {
   const isLatest = latest?.file === doc.file;
   return row({
     key: doc.file,
-    label: isLatest ? `방금 ${doc.type}` : `${doc.created.slice(5, 10)} ${doc.type}`,
+    when: isLatest ? '방금' : doc.created.slice(5, 10),
+    tag: doc.type,
     title: doc.title,
     summary: doc.summary,
     onOpen: isLatest ? latest.reopen : () => openDoc(doc),
@@ -81,7 +83,7 @@ function render() {
   // 저장한 결과는 아래 목록에 있으므로 따로 보여 주지 않는다.
   if (latest && !latest.file) {
     const { skill, title, summary, reopen } = latest;
-    rows.unshift(row({ key: 'latest', label: `방금 ${skill}`, title, summary, onOpen: reopen }));
+    rows.unshift(row({ key: 'latest', when: '방금', tag: skill, title, summary, onOpen: reopen }));
   }
   if (!rows.length) rows.push(el('li', { className: 'empty', textContent: '스킬을 실행하면 결과가 여기에 모여요.' }));
   box.replaceChildren(...rows);
