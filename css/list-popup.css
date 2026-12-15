@@ -12,6 +12,12 @@
   backdrop-filter: var(--glass-blur);
 }
 
+/* 새 탭: 검색 바가 맨 위라 목록은 아래로 펼친다 */
+.bar #list-popup {
+  top: calc(100% + 12px);
+  bottom: auto;
+}
+
 .list-chips {
   display: flex;
   flex-wrap: wrap;

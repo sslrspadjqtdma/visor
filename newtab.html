@@ -4,6 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>새 탭 · VISOR</title>
+    <script src="js/newtab-focus.js"></script>
     <script src="js/holo.js"></script>
     <link rel="stylesheet" href="css/hud.css" />
     <link rel="stylesheet" href="css/session.css" />
@@ -162,7 +163,7 @@
       <div id="shortcuts"></div>
     </section>
 
-    <footer class="bar">
+    <div class="bar" role="search">
       <section id="response" aria-live="polite" hidden>
         <div id="response-text"></div>
         <button id="response-read" class="glow" type="button" hidden>▶ 읽기</button>
@@ -173,7 +174,7 @@
         <button id="mode-button" class="glow" type="button" title="모드 전환 (Tab)">GOOGLE</button>
         <input id="search-input" aria-label="검색어 또는 명령" placeholder="검색어 입력 · Tab으로 전환" autofocus />
       </form>
-    </footer>
+    </div>
     </div>
 
     <!-- 뒷면: 세션 (F25) -->

@@ -288,13 +288,13 @@ h2,
   text-shadow: none;
 }
 
-/* 새 탭: 3단 + 하단 바 */
+/* 새 탭: 3단, 검색 바는 가운데 칸 맨 위(시계 위) */
 .hud {
   display: grid;
   grid-template:
+    'vitals bar feed' auto
     'vitals core feed' minmax(0, 1fr)
-    'deck vault shortcuts' auto
-    'bar bar bar' auto / clamp(220px, 19vw, 380px) minmax(0, 1fr) clamp(340px, 26vw, 460px);
+    'deck vault shortcuts' auto / clamp(220px, 19vw, 380px) minmax(0, 1fr) clamp(340px, 26vw, 460px);
   gap: 20px;
   height: 100vh;
   padding: 20px;
@@ -316,7 +316,7 @@ h2,
   grid-area: deck;
 }
 
-/* 메뉴를 펼친 동안 아래 검색 바·옆 패널 위에 그린다 */
+/* 메뉴를 펼친 동안 옆 패널 위에 그린다 */
 .hud > .deck:has(.deck-menu:not([hidden])) {
   z-index: 26;
 }
@@ -1054,12 +1054,15 @@ h2,
   }
 }
 
-/* 하단 바 + 응답 카드 */
+/* 상단 검색 바(화면 폭의 45%) + 응답 카드(바 아래로 펼침) */
 .bar {
   position: relative;
+  z-index: 20;
   display: flex;
   grid-area: bar;
+  justify-self: center;
   gap: 10px;
+  width: min(100%, 45vw);
 }
 
 #vault-button {
@@ -1113,12 +1116,12 @@ h2,
 
 #response {
   position: absolute;
-  bottom: calc(100% + 12px);
+  top: calc(100% + 12px);
   left: 50%;
   display: flex;
   gap: 12px;
   align-items: flex-start;
-  width: min(760px, 100%);
+  width: min(760px, 55vw);
   transform: translateX(-50%);
   padding: 14px 16px;
 }
@@ -2135,7 +2138,7 @@ dialog form {
 
     & > .bar {
       --order: 5;
-      --from-y: 200%;
+      --from-y: -200%;
     }
   }
 

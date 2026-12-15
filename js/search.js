@@ -357,6 +357,14 @@ export async function initSearch(options = {}) {
     toggleMode();
   });
   document.addEventListener('keydown', (e) => e.key === 'Escape' && !e.isComposing && unchoose());
+  // / 키: 입력 중이 아니면 검색 바로 커서를 옮긴다(새 탭 자동 포커스가 안 될 때).
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== '/' || e.ctrlKey || e.altKey || e.metaKey || e.isComposing) return;
+    if (e.target.closest?.('input, textarea, select, [contenteditable]') || document.querySelector('dialog[open]')) return;
+    e.preventDefault();
+    input.focus();
+  });
   mode = (await get('settings')).lastMode;
   renderMode();
+  if (document.activeElement === document.body) input.focus(); // 새 탭: 바로 입력할 수 있게
 }
