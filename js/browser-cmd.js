@@ -4,7 +4,7 @@
 import { get } from './storage.js';
 import { viewedTab } from './sessions.js';
 import { findTabs } from './tab-tidy.js';
-import { findSite } from './site-list.js';
+import { siteHost } from './site-list.js';
 import { recentTabs } from './tab-history.js';
 import { callStats, isSpent } from './vitals-data.js';
 import { el } from './utils.js';
@@ -27,18 +27,8 @@ const hostOf = (url) => {
 const picked = (text, value) => (typeof value === 'string' && value.trim() && flat(text).includes(flat(value)) ? value.trim().slice(0, 60) : '');
 const when = (at) => new Date(at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
-// "유튜브"처럼 한글 사이트 이름이면 내장 목록의 주소(youtube.com)로도 찾는다(js/site-list.js).
-const siteHost = (name) => {
-  const url = findSite(name);
-  return url ? hostOf(url) : '';
-};
-async function tabsNamed(name) {
-  const host = siteHost(name);
-  const byName = await findTabs(name);
-  if (!host) return byName;
-  const byHost = (await chrome.tabs.query({})).filter((t) => isWeb(t.url) && hostOf(t.url).endsWith(host) && !byName.some((b) => b.id === t.id));
-  return [...byName, ...byHost].sort((a, b) => (b.lastAccessed ?? 0) - (a.lastAccessed ?? 0));
-}
+// "유튜브"처럼 사이트 목록 이름·별칭이면 그 호스트(youtube.com)의 탭, 아니면 제목·주소로 찾는다(js/tab-tidy.js findTabs).
+const tabsNamed = (name) => findTabs(name);
 
 // 한 줄: 제목(누르면 연다)과 작은 글씨
 // 서비스 워커(폰 명령을 PC에서 처리, js/phone.js)에는 화면이 없어 카드 대신 글로 만든다.
@@ -224,6 +214,19 @@ async function place(tab, bounds) {
   return chrome.windows.update(tab.windowId, { ...bounds, focused: true });
 }
 
+// 화면 크기: 페이지면 screen, 서비스 워커(폰 명령)면 맨 앞 창을 최대화해 본 크기
+async function screenArea() {
+  if (typeof window !== 'undefined' && window.screen) return window.screen;
+  let win = await chrome.windows.getLastFocused();
+  if (win.state !== 'maximized') {
+    await chrome.windows.update(win.id, { state: 'maximized' });
+    await new Promise((r) => setTimeout(r, 300)); // 최대화가 끝난 크기를 읽는다
+    win = await chrome.windows.get(win.id);
+  }
+  const { left, top, width, height } = win;
+  return { availLeft: left, availTop: top, availWidth: width, availHeight: height };
+}
+
 export async function split(text, signal, args) {
   const named = async (value) => {
     const name = picked(text, value);
@@ -237,7 +240,7 @@ export async function split(text, signal, args) {
   right ??= await otherTab([left.id]);
   if (!right || right.id === left.id) return fail('나란히 놓을 다른 탭이 없어요. 두 탭의 이름을 함께 말해 주세요. 예: 유튜브랑 노션 나란히 놔줘');
   signal.throwIfAborted();
-  const { availLeft = 0, availTop = 0, availWidth, availHeight } = window.screen;
+  const { availLeft = 0, availTop = 0, availWidth, availHeight } = await screenArea();
   const half = Math.floor(availWidth / 2);
   await place(left, { left: availLeft, top: availTop, width: half, height: availHeight });
   await place(right, { left: availLeft + half, top: availTop, width: availWidth - half, height: availHeight });

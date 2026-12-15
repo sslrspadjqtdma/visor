@@ -42,6 +42,12 @@ export function findSite(name) {
   return SITES.find((s) => s.names.some((n) => flat(n) === q))?.url ?? '';
 }
 
+// 이름 → 호스트(www. 뺌). "유튜브" → 'youtube.com'. 없으면 ''
+export function siteHost(name) {
+  const url = findSite(name);
+  return url ? new URL(url).hostname.replace(/^www\./, '') : '';
+}
+
 // 내장 목록에 있는 사이트 주소인지(호스트가 같으면)
 export function isKnownSite(href) {
   try {
@@ -56,8 +62,10 @@ export function isKnownSite(href) {
 // ── 사이트+검색어 ──
 
 const VERB = '(?:검색|찾아|찾기|틀어|재생|보여)';
+// "폰에서 네이버 열고 삼성 검색해줘": 앞의 기기 말("폰에서·PC에서")은 사이트가 아니다
+const DEVICE = /^\s*(?:폰|핸드폰|휴대폰|스마트폰|pc|피시|컴퓨터|노트북)\s*(?:에서|으로|로)\s+/i;
 // "유튜브에서 쫀득 검색해줘", "네이버 들어가서 날씨 찾아줘", "유튜브 들어가서 아이유 틀어줘", "네이버 지도에서 강남역 맛집 찾아줘"
-const SITE_SEARCH = new RegExp(`^\\s*(.+?)\\s*(?:에\\s*)?(?:들어가서|들어가|가서|에서)\\s+(.+?)\\s*(?:을|를)?\\s*${VERB}\\S*\\s*[.!~]*\\s*$`);
+const SITE_SEARCH = new RegExp(`^\\s*(.+?)\\s*(?:에\\s*)?(?:들어가서|들어가|가서|열고|열어서|켜고|켜서|에서)\\s+(.+?)\\s*(?:을|를)?\\s*${VERB}\\S*\\s*[.!~]*\\s*$`);
 // "쫀득 검색해줘": 사이트 없이 검색이라고만 하면 구글
 const PLAIN_SEARCH = /^\s*(.+?)\s*(?:을|를)?\s*검색\S*\s*[.!~]*\s*$/;
 const MAX_QUERY = 100;
@@ -65,10 +73,11 @@ const MAX_QUERY = 100;
 const cleanQuery = (q) => q.replace(/^["'“‘]|["'”’]$/g, '').replace(/\s+/g, ' ').trim().slice(0, MAX_QUERY);
 
 // 문장 → { site, query }. 사이트 없이 "검색해줘"면 site ''. 해당하지 않으면 null. 문장을 통째로 검색어로 쓰지 않는다.
-export function splitSiteSearch(text) {
-  const m = SITE_SEARCH.exec(text ?? '');
+export function splitSiteSearch(input) {
+  const text = String(input ?? '').replace(DEVICE, '');
+  const m = SITE_SEARCH.exec(text);
   if (m && cleanQuery(m[2])) return { site: m[1].trim(), query: cleanQuery(m[2]) };
-  const p = PLAIN_SEARCH.exec(text ?? '');
+  const p = PLAIN_SEARCH.exec(text);
   if (p && cleanQuery(p[1])) return { site: '', query: cleanQuery(p[1]) };
   return null;
 }

@@ -3,7 +3,7 @@
 // 화면·저장소를 쓰지 않아 Workers(visor-worker/src/index.js)와 노드 시험(tests/commands.mjs)에서도 쓴다.
 import { HUD_ONLY, readDaily } from './daily.js';
 import { readTodo } from './todo-cmd.js';
-import { readClose } from './tab-tidy.js';
+import { readClose, readSplit } from './tab-tidy.js';
 import { readPcCommand } from './pc-cmd.js';
 import { calcSkill } from './calc.js';
 import { listKind } from './list-kind.js';
@@ -24,7 +24,7 @@ export const MEMO_PREFIX = /^메모\s*[:：]\s*/; // '메모: …'는 AI 없이 
 export const isQuota = (text) => /(?:ai|에이아이|제미나이|gemini).*(?:한도|사용량|몇\s*번|남았|남은)|(?:남은|무료)\s*한도/i.test(text);
 
 // → { kind, ... } | null(라우터로). 위에서부터 먼저 맞는 것.
-// kind: memo · todo{todo}(js/todo-cmd.js) · daily{sub} · close{close} · quota · memo · pc{cmd}(js/pc-cmd.js) · calc · fx · list{list} · siteSearch{site}
+// kind: memo · todo{todo}(js/todo-cmd.js) · daily{sub} · close{close} · split{split}(좌우 나란히, js/tab-tidy.js) · quota · memo · pc{cmd}(js/pc-cmd.js) · calc · fx · list{list} · siteSearch{site}
 export function readIntent(text) {
   const t = String(text ?? '').trim();
   if (!t) return null;
@@ -35,6 +35,8 @@ export function readIntent(text) {
   if (daily) return { kind: 'daily', sub: daily.kind };
   const close = readClose(t);
   if (close) return { kind: 'close', close };
+  const split = readSplit(t);
+  if (split) return { kind: 'split', split };
   if (isQuota(t)) return { kind: 'quota' };
   const cmd = readPcCommand(t);
   if (cmd) return { kind: 'pc', cmd };
@@ -77,6 +79,7 @@ export function hudRoute(intent, { chosen = '' } = {}) {
   if (kind === 'daily' || kind === 'calc' || kind === 'fx' || kind === 'todo') return free ? { skill: kind } : null;
   if (kind === 'close') return !chosen ? { skill: 'tab' } : null;
   if (kind === 'quota') return !chosen ? { skill: 'quota' } : null;
+  if (kind === 'split') return free ? { skill: 'split', args: intent.split } : null;
   if (kind === 'list') return !chosen || chosen === 'vault' ? { skill: 'list', args: { kind: intent.list } } : null;
   if (kind === 'siteSearch') return !chosen ? { skill: 'open' } : null;
   return null;
@@ -92,7 +95,7 @@ export function botRoute(intent) {
   if (kind === 'daily') return 'daily'; // 지출도 Workers가 D1 expenses로 처리한다(PC와 /sync로 공유)
   if (kind === 'todo' || kind === 'calc' || kind === 'close') return kind;
   if (kind === 'pc') return 'cmd';
-  if (kind === 'quota' || kind === 'list') return 'hud';
+  if (kind === 'quota' || kind === 'list' || kind === 'split') return 'hud';
   if (kind === 'siteSearch') return 'open';
   return 'router';
 }

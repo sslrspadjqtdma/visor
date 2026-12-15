@@ -44,6 +44,7 @@ function botLabel(text) {
 const SAME = {
   daily: (b) => /^daily:/.test(b),
   todo: (b) => b === 'todo',
+  split: (b) => b === 'hud',
   scan: (b) => b === 'cmd:scan',
   capture: (b) => b === 'cmd:capture',
   qr: (b) => b === 'cmd:qr',
@@ -123,6 +124,43 @@ for (const text of ['지금 보고 있는 탭 링크', '현재 탭 링크', '보
     const ok = on ? queued && /집PC에서/.test(reply) : !queued && /PC가 켜져 있을 때만/.test(reply);
     results.push({ ok, feature: `봇 지금 탭 링크(PC ${on ? '켜짐' : '꺼짐'})`, text, want: on ? 'page 작업 + "집PC에서 …"' : '작업 없음 + 켜져 있을 때만 안내', got: `${queued ? 'page 작업' : '작업 없음'} + "${reply}"` });
   }
+}
+
+// 좌우 나란히: 탭 이름은 문장에서 코드로(사이트 목록 이름이면 그 호스트, 아니면 제목·주소). AI가 지은 이름('구글')을 쓰지 않는다.
+const { readSplit, findTabs, readTabArgs } = await load('js/tab-tidy.js');
+const openTabs = [
+  { id: 1, title: '쿠팡! 로켓배송', url: 'https://www.coupang.com/', lastAccessed: 3 },
+  { id: 2, title: '고양이 - YouTube', url: 'https://www.youtube.com/watch?v=1', lastAccessed: 2 },
+  { id: 3, title: '유튜브 보는 법 - Google 검색', url: 'https://www.google.com/search?q=유튜브', lastAccessed: 5 },
+  { id: 4, title: '회의록 - Notion', url: 'https://www.notion.so/abc', lastAccessed: 1 },
+];
+globalThis.chrome = { tabs: { query: async () => openTabs } };
+for (const [text, left, right] of [
+  ['유튜브랑 쿠팡 나란히 나눠', '유튜브', '쿠팡'],
+  ['유튜브랑 노션 탭 좌우로 나란히 놔줘', '유튜브', '노션'],
+  ['왼쪽에 지메일 오른쪽에 노션 띄워줘', '지메일', '노션'],
+  ['이 탭이랑 직전 탭 좌우로 나란히', '', ''],
+]) {
+  const got = readSplit(text);
+  results.push({ ok: got?.left === left && got?.right === right, feature: '나란히 탭 이름', text, want: `${left || '지금'} | ${right || '직전'}`, got: got ? `${got.left || '지금'} | ${got.right || '직전'}` : 'null' });
+}
+for (const [name, want] of [['유튜브', [2]], ['쿠팡', [1]], ['노션', [4]], ['회의록', [4]]]) {
+  const got = (await findTabs(name)).map((t) => t.id);
+  results.push({ ok: JSON.stringify(got) === JSON.stringify(want), feature: '탭 이름 찾기', text: name, want: `탭 ${want}`, got: `탭 ${got.join(',') || '없음'}` });
+}
+const guessed = readTabArgs('유튜브랑 쿠팡 나란히 나눠', { query: '구글' }).query;
+results.push({ ok: guessed !== '구글', feature: '라우터가 지은 탭 이름', text: '유튜브랑 쿠팡 나란히 나눠', want: "'구글' 안 씀", got: guessed });
+
+// 봇 사이트 검색 답장: "열고/들어가서/에서" 앞은 사이트, 뒤는 검색어
+const { openFromText } = await load('visor-worker/src/queue.js');
+live = 1;
+for (const [text, want] of [
+  ['폰에서 네이버 열고 삼성 검색해줘', /네이버에서 '삼성' 검색/],
+  ['네이버 들어가서 삼성 검색해줘', /네이버에서 '삼성' 검색/],
+  ['유튜브에서 쫀득 검색해줘', /유튜브에서 '쫀득' 검색/],
+]) {
+  const reply = String((await openFromText(env, text).catch((e) => `오류: ${e.message}`)) ?? '');
+  results.push({ ok: want.test(reply), feature: '봇 사이트 검색 답장', text, want: String(want), got: reply.slice(0, 50) });
 }
 
 // 봇 hud 작업(PC의 AI CMD와 같은 처리): PC가 켜져 있으면 바로, 꺼져 있으면 켜지면 처리
