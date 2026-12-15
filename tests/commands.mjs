@@ -14,7 +14,7 @@ registerHooks({
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const load = (file) => import(pathToFileURL(path.join(root, file)).href);
-const { readIntent, hudRoute, botRoute } = await load('js/cmd-route.js');
+const { readIntent, hudRoute, botRoute, BOT_EXAMPLES } = await load('js/cmd-route.js');
 const { splitSiteSearch, siteSearch } = await load('js/site-list.js');
 const { getShops } = await load('js/shops.js');
 
@@ -170,6 +170,13 @@ for (const [text, want] of [
   results.push({ ok: want.test(reply.replace(/\n/g, ' ')), feature: '봇 일상 명령 답', text, want: String(want), got: reply.split('\n')[0].slice(0, 60) });
 }
 results.push({ ok: added.some((a) => a.includes('remind')), feature: '봇 타이머', text: '라면 타이머 3분', want: 'D1 remind 일정', got: added.length ? `D1 ${added.length}건` : '없음' });
+
+// 봇 /start 예문은 모두 코드 판별로 바로 되는 명령이어야 한다(라우터·AI로 넘어가지 않게)
+for (const example of BOT_EXAMPLES) {
+  const text = example.replace(/\s*\(.*\)$/, '');
+  const got = /^메모\s*[:：]/.test(text) ? 'memo' : botLabel(text);
+  results.push({ ok: !['router', 'open'].includes(got) || /검색/.test(text), feature: '봇 /start 예문', text, want: '코드 판별', got });
+}
 
 const pad = (s, n) => {
   const w = [...String(s)].reduce((sum, ch) => sum + (/[ㄱ-힣]/.test(ch) ? 2 : 1), 0);
