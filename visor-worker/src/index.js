@@ -102,7 +102,7 @@ async function telegram(request, env, ctx) {
         };
         const quick = await QUICK[route]?.();
         if (quick) {
-          if (route === 'todo') ctx.waitUntil(signalPcs(env)); // PRIORITY FEED에 바로 보이게
+          if (route === 'todo' || route === 'daily') ctx.waitUntil(signalPcs(env)); // 할 일·지출이 PC에 바로 보이게
           return await sendTelegram(env, quick);
         }
         const result = await runCommand(env, text.slice(0, MAX_TEXT));

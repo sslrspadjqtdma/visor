@@ -1,5 +1,5 @@
 // 일상 명령 (새 탭 AI CMD·미니 HUD): js/daily.js의 처리를 로컬 저장소로 실행하고 결과 카드로 보여 준다. AI 0회.
-// 지출은 storage 'expenses'(Workers 연동 중이면 D1과 동기화), 타이머는 F22 리마인더로 울리고 카드에서 남은 시간을 센다.
+// 지출은 storage 'expenses'(Workers 연동 중이면 /sync로 D1 expenses와 주고받아 폰 봇과 같은 목록), 타이머는 F22 리마인더로 울리고 카드에서 남은 시간을 센다.
 // 비밀번호는 카드에만 보여 주고 [복사]만 둔다. 저장·폰 전송·피드·읽기·콘솔 기록을 하지 않는다(private).
 import { get, update } from './storage.js';
 import { cancelReminders } from './reminders.js';

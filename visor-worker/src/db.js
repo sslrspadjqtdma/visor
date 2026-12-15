@@ -79,3 +79,19 @@ export async function searchMemos(env, words, limit = 5) {
 export async function countMemos(env) {
   return (await env.DB.prepare('SELECT COUNT(*) AS n FROM memos WHERE deleted = 0').first())?.n ?? 0;
 }
+
+// 지출: 폰(봇)에서 기록하면 PC가 /sync로 받는다(js/workers-sync.js). updated_at·synced_at은 같은 지금 시각(ms).
+export async function addExpense(env, { id, title, amount, date }) {
+  const now = Date.now();
+  await env.DB.prepare("INSERT INTO expenses (uid, title, amount, date, deleted, source, updated_at, synced_at) VALUES (?, ?, ?, ?, 0, 'phone', ?, ?)")
+    .bind(id, title, amount, date, now, now)
+    .run();
+  return { id, title, amount, date };
+}
+
+export async function listExpenses(env, from, to) {
+  const { results } = await env.DB.prepare('SELECT uid AS id, title, amount, date FROM expenses WHERE deleted = 0 AND date BETWEEN ? AND ? ORDER BY date')
+    .bind(from, to)
+    .all();
+  return results;
+}

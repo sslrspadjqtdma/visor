@@ -42,7 +42,7 @@ function botLabel(text) {
 
 // PC와 폰이 같은 일을 하는지: PC 스킬 → 폰에서 같은 결과를 내는 길
 const SAME = {
-  daily: (b) => /^daily:/.test(b) || b === 'hud',
+  daily: (b) => /^daily:/.test(b),
   todo: (b) => b === 'todo',
   scan: (b) => b === 'cmd:scan',
   capture: (b) => b === 'cmd:capture',
@@ -135,17 +135,24 @@ for (const on of [1, 0]) {
   results.push({ ok, feature: `봇 hud 작업(PC ${on ? '켜짐' : '꺼짐'})`, text: '지출 점심 9000원', want: on ? 'hud 작업 + 바로 처리' : 'hud 작업 + 켜지면 처리', got: `${queued ? 'hud 작업' : '작업 없음'} + "${reply}"` });
 }
 
-// 봇 일상 명령(Workers): 공휴일·D-day(D1 일정)·택배·타이머(D1 remind)·HUD 전용 안내
+// 봇 일상 명령(Workers): 공휴일·D-day(D1 일정)·택배·타이머(D1 remind)·지출(D1 expenses)·HUD 전용 안내
 const { dailyReply } = await load('visor-worker/src/daily.js');
 const now = new Date('2026-12-15T10:00:00+09:00');
 const added = [];
+const spent = [{ id: 'pc-1', title: '커피', amount: 4500, date: '2026-12-14' }]; // PC에서 기록해 /sync로 올라온 지출
 const dailyEnv = {
   DB: {
     prepare(sql) {
       const stmt = { args: [], bind: (...a) => ((stmt.args = a), stmt) };
-      stmt.all = async () => ({ results: /FROM schedules/.test(sql) ? [{ id: 1, title: '졸업식', date: '2027-02-20', time: null }] : [] });
+      stmt.all = async () => ({
+        results: /FROM schedules/.test(sql) ? [{ id: 1, title: '졸업식', date: '2027-02-20', time: null }] : /FROM expenses/.test(sql) ? spent.filter((e) => e.date >= stmt.args[0] && e.date <= stmt.args[1]) : [],
+      });
       stmt.first = async () => null;
-      stmt.run = async () => (/INSERT INTO schedules/.test(sql) && added.push(stmt.args), { meta: { last_row_id: added.length } });
+      stmt.run = async () => {
+        if (/INSERT INTO schedules/.test(sql)) added.push(stmt.args);
+        if (/INSERT INTO expenses/.test(sql)) spent.push({ id: stmt.args[0], title: stmt.args[1], amount: stmt.args[2], date: stmt.args[3] });
+        return { meta: { last_row_id: added.length } };
+      };
       return stmt;
     },
   },
@@ -155,6 +162,8 @@ for (const [text, want] of [
   ['졸업식까지 며칠', /졸업식.*D-67/],
   ['CJ 택배 송장번호 123456789012 조회', /trace\.cjlogistics\.com.*123456789012/],
   ['라면 타이머 3분', /라면 타이머 3분/],
+  ['지출 점심 9000원', /점심 9,?000원 지출을 기록/],
+  ['이번 달 얼마 썼어', /13,?500원 썼어요.*2건/],
   ['비밀번호 만들어줘 16자리', /HUD에서만/],
 ]) {
   const reply = (await dailyReply(dailyEnv, text, now).catch((e) => `오류: ${e.message}`)) ?? '';
