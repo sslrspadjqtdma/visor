@@ -3072,3 +3072,18 @@ a.gapp:hover {
 .hud .deck-main:is(:hover, :focus-visible) .deck-now {
   opacity: 1;
 }
+
+/* 버튼에서 펼치는 작은 메뉴·말풍선(js/utils.js fitPopup): 패널 아래로 넘치면 버튼 위로, 오른쪽으로 넘치면 오른쪽 끝에 붙인다 */
+.flip-up {
+  top: auto !important;
+  bottom: calc(100% + 4px) !important;
+}
+
+.flip-end {
+  right: 0 !important;
+  left: auto !important;
+}
+
+.deck-menu[style*='max-width'] button {
+  white-space: normal;
+}

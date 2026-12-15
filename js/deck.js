@@ -8,7 +8,7 @@ import { pickAndSend } from './send-phone-ui.js';
 import { currentTab } from './sessions.js';
 import { save as saveSession } from './session-view.js';
 import { showFace } from './card-flip.js';
-import { el } from './utils.js';
+import { el, fitPopup } from './utils.js';
 
 const ROUTINES = { brief: '아침 브리핑', plan: '오늘 계획', close: '하루 마감' };
 
@@ -102,6 +102,7 @@ function showMenu(entry, { focus = false } = {}) {
   closeMenu();
   if (was) return;
   entry.list.hidden = false;
+  fitPopup(entry.list, entry.cell); // 아래 줄(7~9)은 위로, 오른쪽 끝은 안쪽으로
   entry.toggle.setAttribute('aria-expanded', 'true');
   openMenu = entry;
   if (focus) entry.list.querySelector('button')?.focus();
