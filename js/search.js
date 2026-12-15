@@ -359,4 +359,5 @@ export async function initSearch(options = {}) {
   document.addEventListener('keydown', (e) => e.key === 'Escape' && !e.isComposing && unchoose());
   mode = (await get('settings')).lastMode;
   renderMode();
+  if (document.activeElement === document.body) input.focus(); // 새 탭: 바로 입력할 수 있게
 }
