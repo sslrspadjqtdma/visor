@@ -41,9 +41,14 @@ async function tabsNamed(name) {
 }
 
 // 한 줄: 제목(누르면 연다)과 작은 글씨
+// 서비스 워커(폰 명령을 PC에서 처리, js/phone.js)에는 화면이 없어 카드 대신 글로 만든다.
+const plain = () => typeof document === 'undefined';
 const linkRow = (title, url, hint) =>
-  el('li', {}, el('a', { href: url, target: '_blank', rel: 'noopener noreferrer', textContent: title || url, title: url }), el('span', { className: 'hint', textContent: ` · ${hint}` }));
-const listCard = (heading, rows, extra = []) => el('div', {}, el('div', { textContent: heading }), el('ul', { className: 'evidence' }, ...rows), ...extra);
+  plain()
+    ? `- ${title || url} · ${hint}\n  ${url}`
+    : el('li', {}, el('a', { href: url, target: '_blank', rel: 'noopener noreferrer', textContent: title || url, title: url }), el('span', { className: 'hint', textContent: ` · ${hint}` }));
+const listCard = (heading, rows, extra = []) =>
+  plain() ? [heading, ...rows].join('\n') : el('div', {}, el('div', { textContent: heading }), el('ul', { className: 'evidence' }, ...rows), ...extra);
 
 // ── 방문 기록 ── args { query, start, end }: start일 전부터 end일 전까지(0=오늘). 말하지 않았으면 문장에서 읽고, 없으면 최근 30일.
 const DATE_WORDS = /오늘|어제|그저께|그제|지난\s*주|이번\s*주|지난\s*달|한\s*달|일주일|\d+\s*일\s*(?:전|동안)|최근\s*\d+\s*일/g;
@@ -127,6 +132,7 @@ const sizeText = (bytes) => (bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1)}
 const openFile = (id) => Promise.resolve().then(() => chrome.downloads.open(id));
 
 function downloadRow(item) {
+  if (plain()) return `- ${fileName(item.filename)} · ${when(item.startTime)} · ${sizeText(item.fileSize || item.totalBytes || 0)}`;
   const open = el('button', { type: 'button', textContent: '열기' });
   const folder = el('button', { type: 'button', textContent: '폴더' });
   open.addEventListener('click', () => openFile(item.id).catch((e) => (open.textContent = `열지 못함: ${e.message}`)));

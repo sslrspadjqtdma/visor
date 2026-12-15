@@ -269,7 +269,7 @@ async function submit(e) {
   // 코드 판별(js/cmd-route.js): 텔레그램 봇과 같은 순서로 먼저 고르고, 맞으면 라우터·Gemini 없이 그 스킬을 실행한다.
   // '메모:'·일상 명령·탭 닫기·AI 한도·PC 명령(스캔·스샷·QR·PDF·음소거·탭 정리·가격 비교·지금 탭 링크)·계산·환율·저장 목록·사이트 검색.
   // "회사에서 쓸 노트북 찾아줘"처럼 사이트를 모르는 검색과 그 밖의 문장은 라우터에 맡긴다.
-  const fast = hudRoute(readIntent(query), { chosen, mini: aiOnly });
+  const fast = hudRoute(readIntent(query), { chosen });
   const routed = fast?.skill === 'open' && !(await canSearchSite(query)) ? null : fast;
   if (routed?.skill === 'pdf') {
     input.select();

@@ -278,8 +278,8 @@ export async function closeFromText(env, message) {
 
 // ── 폰→PC 명령 ── cmd {text, kind}: PC가 AI CMD와 같은 처리기로 실행하고 결과(사진·PDF·글)를 폰으로 보낸다(js/pc-run.js).
 // PC가 /live로 연결돼 있지 않으면 캡처류(instant)는 넣지 않고 바로 거절, 나머지는 켜지면 처리한다(7일 만료).
-export async function cmdFromText(env, message) {
-  const kind = readPcCommand(message);
+// kind를 주면(봇의 hud: PC의 AI CMD와 같은 처리) 문장으로 고르지 않는다.
+export async function cmdFromText(env, message, kind = readPcCommand(message)) {
   if (!kind) return null;
   const { instant } = PC_COMMANDS[kind];
   const phrase = pcPhrase(kind, message);

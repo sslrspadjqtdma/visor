@@ -2,12 +2,13 @@
 // GET·POST /sync: 확장프로그램과 일정·메모 주고받기. /scan·/notify는 다음 단계에서 넣는다.
 import { addDays, spokenTime } from '../../js/when.js';
 import { dateKey, seoulTime } from '../../js/utils.js';
-import { dueCandidates, markNotified } from './db.js';
-import { openLive, signalPcs } from './live.js';
+import { addSchedule, dueCandidates, markNotified } from './db.js';
+import { livePcs, openLive, signalPcs } from './live.js';
 import { closeFromText, cmdFromText, enqueueOpen, expireQueue, followUp, openFromText } from './queue.js';
 import { inboxScan, receiveDocument, receivePhoto, scanLink } from './inbox.js';
 import { runCommand } from './skills.js';
 import { dailyReply } from './daily.js';
+import { readTodo, todoReply } from '../../js/todo-cmd.js';
 import { botRoute, readIntent } from '../../js/cmd-route.js';
 import { readCalc } from '../../js/calc.js';
 import { sync } from './sync.js';
@@ -20,6 +21,14 @@ export { LiveHub } from './live.js';
 import { answerCallback, sendTelegram } from './telegram.js';
 
 const MAX_TEXT = 2000;
+
+// "오늘 할일 추가해줘 우유 사기": D1 일정으로 넣으면 PC가 /sync로 받아 PRIORITY FEED에 보인다(시간이 없으면 할 일).
+async function todoFromText(env, text) {
+  const item = readTodo(text);
+  if (!item) return null;
+  await addSchedule(env, { kind: 'schedule', ...item });
+  return todoReply(item);
+}
 
 // 숫자+연산·단위·퍼센트(js/calc.js): "3+4*2" → "3 + 4 × 2 = 11"
 function calcReply(text) {
@@ -81,19 +90,21 @@ async function telegram(request, env, ctx) {
         // "PC에 ~ 띄워놔"·링크·"유튜브에서 쫀득 검색해줘"는 PC 작업 대기열로. 그 밖은 Workers 라우터로.
         const said = text.slice(0, MAX_TEXT);
         const route = botRoute(readIntent(said));
-        const quick =
-          route === 'daily'
-            ? await dailyReply(env, said)
-            : route === 'calc'
-              ? calcReply(said)
-              : route === 'close'
-                ? await closeFromText(env, said)
-                : route === 'cmd'
-                  ? await cmdFromText(env, said)
-                  : route === 'open'
-                    ? await openFromText(env, said)
-                    : null;
-        if (quick) return await sendTelegram(env, quick);
+        const QUICK = {
+          daily: () => dailyReply(env, said),
+          todo: () => todoFromText(env, said),
+          calc: () => calcReply(said),
+          close: () => closeFromText(env, said),
+          cmd: () => cmdFromText(env, said),
+          hud: () => cmdFromText(env, said, 'hud'),
+          // 사이트를 여는 말이 아니면, PC가 켜져 있을 때는 PC의 AI CMD와 같은 라우터로(같은 결과), 꺼져 있으면 Workers 라우터로
+          open: async () => (await openFromText(env, said)) ?? ((await livePcs(env)) > 0 ? cmdFromText(env, said, 'hud') : null),
+        };
+        const quick = await QUICK[route]?.();
+        if (quick) {
+          if (route === 'todo') ctx.waitUntil(signalPcs(env)); // PRIORITY FEED에 바로 보이게
+          return await sendTelegram(env, quick);
+        }
         const result = await runCommand(env, text.slice(0, MAX_TEXT));
         ctx.waitUntil(signalPcs(env)); // 일정·메모가 생겼을 수 있으니 PC가 바로 /sync하게 한다
         const links = result.buttons.filter((b) => b.url).map((b) => `${b.label}: ${b.url}`);

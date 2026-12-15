@@ -9,7 +9,8 @@ import { el } from './utils.js';
 
 const flat = (v) => String(v ?? '').toLowerCase().replace(/[\s·._-]+/g, '');
 
-const io = {
+// 로컬 저장소로 하는 일상 명령. 폰 명령을 PC에서 처리할 때(js/phone.js)도 쓴다.
+export const dailyIo = {
   addExpense: async (item) => (await update('expenses', (list) => [...list, item]), item),
   listExpenses: async (from, to) => (await get('expenses')).filter((e) => e.date >= from && e.date <= to),
   // 오늘부터 가장 가까운, 제목에 그 말이 든 일정
@@ -98,7 +99,7 @@ export async function runDailyHud(text) {
     const lines2 = [`${source.from}: 공백 포함 ${all.toLocaleString('ko-KR')}자, 공백 제외 ${noSpace.toLocaleString('ko-KR')}자`, `단어 ${words}개, 줄 ${lines}개`];
     return { message: lines2.join('\n'), speech: lines2[0], private: true }; // 글 내용은 피드에 남기지 않는다
   }
-  const result = await runDaily(text, io);
+  const result = await runDaily(text, dailyIo);
   if (result.timer) {
     const { id } = result.timer;
     return {

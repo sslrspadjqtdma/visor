@@ -7,3 +7,4 @@ description: 열린 탭들을 크롬 탭 그룹으로 묶거나, 탭 그룹을 �
 
 - group: 모든 창에서 제목·주소에 query가 든 탭(고정한 탭 빼고)을 첫 탭의 창으로 모아 한 그룹으로 묶고, 이름은 name 또는 query, 색은 그 창에서 안 쓴 색. 카드에 [그룹 풀기].
 - collapse·expand: query가 있으면 이름이 맞는 그룹, 없으면 모든 그룹을 접거나 편다. ungroup: 그 그룹의 탭을 풀어 놓는다.
+- 폰(텔레그램): PC가 /live로 켜져 있으면 Workers가 문장을 hud 작업으로 PC에 넘기고, PC가 새 탭 AI CMD와 같은 판별(js/cmd-route.js)·라우터(js/phone.js)로 처리해 결과를 글로 보낸다(목록은 카드 대신 줄글). PC가 꺼져 있으면 Workers 라우터로 간다.

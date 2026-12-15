@@ -19,9 +19,14 @@ export const PC_COMMANDS = {
   page: { phrase: '보던 페이지 링크를 보낼게요', instant: true },
   media: { phrase: (t) => (/멈춰|멈추|멈춤|정지|스톱/.test(t) ? '소리 나는 탭을 멈출게요' : '멈춘 탭을 다시 틀게요'), instant: true },
   sessionOpen: { phrase: (t) => `${sessionName(t) ? `'${sessionName(t)}' ` : ''}세션을 열게요`, instant: true },
+  // 봇이 Workers에서 못 하는 CMD 명령(지출·AI 한도·저장 목록·방문 기록 등)을 PC의 AI CMD와 같은 처리로(js/pc-run.js hud). 문장으로 고르지 않는다
+  hud: { phrase: '처리해서 결과를 보낼게요', instant: false },
 };
 
 const PAGE = /(?:지금|현재|이)\s*(?:보고\s*있는\s*|보는\s*|열린\s*)?(?:탭|페이지|화면|글|기사|사이트|창|상품)|이거|이것/;
+
+// "이 상품 스캔해서 컴퓨터에 판매링크 띄워줘": 결과(판매 링크)를 PC 화면에 띄워 달라는 말. 폰에는 요약만 보낸다.
+export const TO_PC = /(?:컴퓨터|pc|피시|노트북|데스크톱|데스크탑)\s*(?:에|에서|로|화면에)?\s*(?:\S+\s*){0,3}?(?:띄워|열어|보여)/i;
 
 // 위에서부터 먼저 맞는 것. "캡처해서 스캔해줘"는 scan, "이 페이지 PDF로 저장"은 session이 아니라 pdf.
 const RULES = [

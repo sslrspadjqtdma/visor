@@ -21,7 +21,8 @@ import { getShops } from './shops.js';
 import { isSameProduct, pageCard, queryCard, readQuery, readTab, tabCard } from './price.js';
 import { showCardHere } from './mail-view.js';
 import { fillForm } from './schedule.js';
-import { changeTime } from './schedule-data.js';
+import { addItem, changeTime } from './schedule-data.js';
+import { readTodo, todoReply } from './todo-cmd.js';
 import { flipTime } from './when.js';
 import { ROUTINES } from './routines.js';
 import { get, onChange } from './storage.js';
@@ -547,7 +548,40 @@ const routine = (name) => async (text, signal) => {
   return { ...result, message };
 };
 
+// "오늘 할일 추가해줘 우유 사기": 라우터 없이 PRIORITY FEED에 넣는다(시간이 없으면 할 일). Workers 연동 중이면 D1로 동기화된다.
+async function todo(text) {
+  const item = readTodo(text);
+  if (!item) return { message: '넣을 일을 함께 말해 주세요. 예: 오늘 할일 추가해줘 우유 사기', error: true };
+  const id = await addItem(item);
+  return { message: id ? todoReply(item) : `'${item.title}'은(는) 이미 넣어 둔 일이에요.` };
+}
+
+// "지금 보고 있는 페이지 요약해줘": 지금 탭(새 탭 HUD면 직전에 본 웹페이지 탭) 본문을 summarize 스킬로 3줄+키워드.
+// 폰 명령(js/pc-run.js summary)과 같은 결과. AI 이용을 막은 사이트는 하지 않는다.
+function pageBody(max) {
+  const root = document.querySelector('article') ?? document.querySelector('main') ?? document.body;
+  return (root?.innerText ?? '').replace(/\n{3,}/g, '\n\n').trim().slice(0, max);
+}
+
+async function summary(text, signal) {
+  const tab = await viewedTab();
+  if (!tab || !/^(https?|file):/i.test(tab.url ?? '')) return { message: '요약할 웹페이지 탭이 없어요. 웹페이지를 보다가 다시 말해 주세요.', error: true };
+  const reason = await banReason(tab.url);
+  if (reason) return { message: `AI 이용을 막은 사이트라 요약하지 않았어요. (${reason})`, error: true };
+  const [{ result: body } = {}] = await chrome.scripting.executeScript({ target: { tabId: tab.id, frameIds: [0] }, func: pageBody, args: [15000] }).catch(() => []);
+  if (!body || body.length < 50) return { message: '이 페이지에서 요약할 글을 찾지 못했어요.', error: true };
+  const data = await runSkill('summarize', body, { json: true, signal });
+  signal.throwIfAborted();
+  const lines = (Array.isArray(data?.lines) ? data.lines : []).filter((l) => typeof l === 'string' && l.trim()).slice(0, 3);
+  if (!lines.length) return { message: '요약을 만들지 못했어요. 다시 시도해 주세요.', error: true };
+  const keywords = (Array.isArray(data?.keywords) ? data.keywords : []).filter((k) => typeof k === 'string').slice(0, 3);
+  const message = [`요약: ${tab.title || tab.url}`, ...lines.map((l) => `- ${l.trim()}`), keywords.length ? `키워드: ${keywords.join(', ')}` : ''].filter(Boolean).join('\n');
+  return { message, speech: lines.join(' ') };
+}
+
 const ACTIONS = {
+  todo,
+  summary,
   ask,
   wiki,
   recall: recallMine,
