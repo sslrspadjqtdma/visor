@@ -20,9 +20,9 @@
 | 할일·일정 | 오늘 할일 추가해줘 우유 사기 | todo | todo | todo |
 | 할일·일정 | 내일 일정 추가해줘 치과 오후 3시 | todo | todo | todo |
 | 할일·일정 | 할일 추가: 빨래 | todo | todo | todo |
-| 지출 | 지출 점심 9000원 | daily | daily | hud |
-| 지출 | 지출 커피 4,500원 | daily | daily | hud |
-| 지출 | 이번 달 얼마 썼어 | daily | daily | hud |
+| 지출 | 지출 점심 9000원 | daily | daily | daily:expenseAdd |
+| 지출 | 지출 커피 4,500원 | daily | daily | daily:expenseAdd |
+| 지출 | 이번 달 얼마 썼어 | daily | daily | daily:expenseSum |
 | D-day·공휴일 | 크리스마스까지 며칠 | daily | daily | daily:dday |
 | D-day·공휴일 | 2027-01-01까지 며칠 남았어 | daily | daily | daily:dday |
 | D-day·공휴일 | 다음 공휴일 언제야 | daily | daily | daily:holiday |

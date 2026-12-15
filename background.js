@@ -152,7 +152,7 @@ chrome.alarms.onAlarm.addListener((alarm) => {
   syncNow();
 });
 
-// 로컬에서 일정·메모를 고치면 잠시 뒤 올린다(올릴 것이 있을 때만).
+// 로컬에서 일정·메모·지출을 고치면 잠시 뒤 올린다(올릴 것이 있을 때만).
 let syncTimer = 0;
 const syncSoon = () => {
   clearTimeout(syncTimer);
@@ -160,6 +160,7 @@ const syncSoon = () => {
 };
 onChange('schedules', syncSoon);
 onChange('vault', syncSoon);
+onChange('expenses', syncSoon);
 onChange('settings', (s, old) => {
   syncWorkersAlarm(s);
   live();

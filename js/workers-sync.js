@@ -1,4 +1,4 @@
-// F41 Workers 동기화 (서비스 워커): 일정·메모를 Workers(D1)와 주고받는다.
+// F41 Workers 동기화 (서비스 워커): 일정·메모·지출을 Workers(D1)와 주고받는다.
 // 로컬에 먼저 저장하고(schedule-data.js·memo.js는 그대로), 여기서 바뀐 것을 찾아 올린 뒤 Workers의 변경을 받는다.
 // 같은 항목은 나중에 고친 쪽(updatedAt)을 남기고, 지운 항목은 deleted로 알린다. 리마인더·Vault의 다른 문서는 주고받지 않는다.
 import { get, update } from './storage.js';
@@ -15,17 +15,19 @@ const OVERLAP_MS = 2000; // 같은 순간에 받은 변경을 놓치지 않게 s
 // 주고받는 모양. 이것이 바뀌면 고친 것으로 본다.
 const scheduleData = (i) => ({ id: i.id, title: i.title, date: i.date, time: i.time ?? null, done: Boolean(i.done) });
 const memoData = (d) => ({ id: d.syncId, text: memoText(d), url: d.source ?? '' });
+const expenseData = (e) => ({ id: e.id, title: e.title, amount: e.amount, date: e.date });
 const shape = (data) => JSON.stringify(data);
 
-// 지금 로컬 일정·메모 → Map { 's:id' | 'm:id': data }. syncId가 없는 메모에는 붙인다.
+// 지금 로컬 일정·메모·지출 → Map { 's:id' | 'm:id' | 'e:id': data }. syncId가 없는 메모에는 붙인다.
 async function localItems() {
   await update('vault', (list) =>
     list.some((d) => d.type === 'memo' && !d.syncId) ? list.map((d) => (d.type === 'memo' && !d.syncId ? { ...d, syncId: crypto.randomUUID() } : d)) : list,
   );
-  const [schedules, vault] = await Promise.all([get('schedules'), get('vault')]);
+  const [schedules, vault, expenses] = await Promise.all([get('schedules'), get('vault'), get('expenses')]);
   const items = new Map();
   for (const i of schedules) items.set(`s:${i.id}`, scheduleData(i));
   for (const d of vault) if (d.type === 'memo') items.set(`m:${d.syncId}`, { ...memoData(d), created: d.created });
+  for (const e of expenses ?? []) if (e?.id) items.set(`e:${e.id}`, expenseData(e));
   return items;
 }
 
@@ -55,7 +57,7 @@ async function collect() {
 }
 
 // Workers에서 받은 변경을 로컬에 넣는다. 받은 뒤 로컬에서 또 고친 항목은 건드리지 않는다(다음에 올린다).
-async function applyRemote({ schedules = [], memos = [] }, known) {
+async function applyRemote({ schedules = [], memos = [], expenses = [] }, known) {
   const touched = new Set();
   const localNow = await localItems();
   const untouched = (key) => !localNow.has(key) || known[key] === shape(comparable(localNow.get(key)));
@@ -71,6 +73,22 @@ async function applyRemote({ schedules = [], memos = [] }, known) {
         else {
           const item = { ...old, id: r.id, title: r.title, date: r.date, time: r.time ?? null, done: r.done, doneAt: r.done ? (old?.doneAt ?? dateKey()) : null };
           next = old ? next.map((i) => (i.id === r.id ? item : i)) : [...next, item];
+        }
+      }
+      return next;
+    });
+  }
+
+  const spent = expenses.filter((r) => untouched(`e:${r.id}`));
+  if (spent.length) {
+    await update('expenses', (list) => {
+      let next = list;
+      for (const r of spent) {
+        touched.add(`e:${r.id}`);
+        if (r.deleted) next = next.filter((e) => e.id !== r.id);
+        else {
+          const item = { id: r.id, title: r.title, amount: r.amount, date: r.date };
+          next = next.some((e) => e.id === r.id) ? next.map((e) => (e.id === r.id ? item : e)) : [...next, item];
         }
       }
       return next;
@@ -157,6 +175,7 @@ export async function syncWorkers({ onlyChanged = false } = {}) {
         since,
         schedules: Object.values(pick('s:')),
         memos: Object.values(pick('m:')),
+        expenses: Object.values(pick('e:')), // 지출(폰 봇과 같은 목록)
         inboxDone, // F44·F45 처리한 폰 사진·파일. Workers가 done으로 표시한다
         pc, // F46 이 PC 등록(이름·즐겨찾기·신뢰한 사이트)
         queueDone, // F46 처리한 PC 작업

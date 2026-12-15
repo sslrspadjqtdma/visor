@@ -78,7 +78,7 @@ export function hudRoute(intent, { chosen = '' } = {}) {
 export function botRoute(intent) {
   if (!intent) return 'open';
   const { kind } = intent;
-  if (kind === 'daily') return /^expense/.test(intent.sub) ? 'hud' : 'daily'; // 지출은 PC 저장소에 있다
+  if (kind === 'daily') return 'daily'; // 지출도 Workers가 D1 expenses로 처리한다(PC와 /sync로 공유)
   if (kind === 'todo' || kind === 'calc' || kind === 'close') return kind;
   if (kind === 'pc') return 'cmd';
   if (kind === 'quota' || kind === 'list') return 'hud';
