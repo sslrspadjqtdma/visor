@@ -11,7 +11,7 @@ import { muteTabs, readMute } from './mute.js';
 import { docText } from './telegram.js';
 import { ROUTINES } from './routines.js';
 import { download, group, history, quota, reopen, split } from './browser-cmd.js';
-import { readIntent } from './cmd-route.js';
+import { BOT_EXAMPLES, readIntent } from './cmd-route.js';
 import { HUD_ONLY, runDaily } from './daily.js';
 import { dailyIo } from './daily-hud.js';
 import { readCalc } from './calc.js';
@@ -25,13 +25,7 @@ const MAX_DOCS = 10;
 
 export const HELP = [
   '이렇게 보내 보세요.',
-  '- 내일 3시 회의 추가',
-  '- 오늘 일정 알려줘',
-  '- 내일 비 와?',
-  '- 오늘 뉴스 알려줘',
-  '- 30분 뒤 물 마시라고 알려줘',
-  '- 지난주 계획 보여줘',
-  '- 메모: 우유 사기',
+  ...BOT_EXAMPLES.map((e) => `- ${e}`),
   'PC의 크롬이 켜져 있을 때 1분 안에 답해요. 꺼져 있으면 켰을 때 처리해요(24시간 안).',
 ].join('\n');
 

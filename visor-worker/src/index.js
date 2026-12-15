@@ -1,5 +1,5 @@
 // F41 VISOR Workers 허브: POST /telegram(웹훅), Cron 매분 일정 알림.
-// GET·POST /sync: 확장프로그램과 일정·메모 주고받기. /scan·/notify는 다음 단계에서 넣는다.
+// GET·POST /sync: 확장프로그램과 일정·메모·지출 주고받기. /scan·/notify는 다음 단계에서 넣는다.
 import { addDays, spokenTime } from '../../js/when.js';
 import { dateKey, seoulTime } from '../../js/utils.js';
 import { addSchedule, dueCandidates, markNotified } from './db.js';
@@ -9,7 +9,7 @@ import { inboxScan, receiveDocument, receivePhoto, scanLink } from './inbox.js';
 import { runCommand } from './skills.js';
 import { dailyReply } from './daily.js';
 import { readTodo, todoReply } from '../../js/todo-cmd.js';
-import { botRoute, readIntent } from '../../js/cmd-route.js';
+import { BOT_EXAMPLES, botRoute, readIntent } from '../../js/cmd-route.js';
 import { readCalc } from '../../js/calc.js';
 import { sync } from './sync.js';
 import { expireBox, hideItems, listBox, markSaved, recordOutbox } from './box.js';
@@ -21,6 +21,12 @@ export { LiveHub } from './live.js';
 import { answerCallback, sendTelegram } from './telegram.js';
 
 const MAX_TEXT = 2000;
+// /start·/help 안내: 지금 되는 명령 예문(js/cmd-route.js BOT_EXAMPLES). PC가 있어야 하는 명령은 PC가 켜져 있을 때 처리한다.
+const START_TEXT = [
+  '연결됐어요. 이렇게 보내 보세요.',
+  ...BOT_EXAMPLES.map((e) => `- ${e}`),
+  '캡처·탭 목록·스캔 판매링크는 PC의 크롬이 켜져 있을 때 처리해요.',
+].join('\n');
 
 // "오늘 할일 추가해줘 우유 사기": D1 일정으로 넣으면 PC가 /sync로 받아 PRIORITY FEED에 보인다(시간이 없으면 할 일).
 async function todoFromText(env, text) {
@@ -83,7 +89,7 @@ async function telegram(request, env, ctx) {
         return sendTelegram(env, '사진·파일을 기록하지 못했어요. 잠시 후 다시 보내 주세요.');
       }
       if (!text) return sendTelegram(env, '글 명령, 사진, 파일(20MB까지)을 받을 수 있어요.');
-      if (text === '/start') return sendTelegram(env, '연결됐어요. 일정·메모·질문을 글로 보내 주세요.');
+      if (/^\/(start|help)(\s|@|$)/.test(text)) return sendTelegram(env, START_TEXT);
       try {
         // 코드 판별(js/cmd-route.js): 새 탭 AI CMD·미니 HUD와 같은 순서로 고른다. 맞으면 라우터·Gemini 없이.
         // 일상 명령은 바로 답하고, 계산은 바로 풀고, 탭 닫기·폰→PC 명령(캡처·스캔·PDF·QR·지금 탭 요약·지금 탭 링크·음소거·탭 정리 등)·

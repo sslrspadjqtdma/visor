@@ -9,6 +9,17 @@ import { calcSkill } from './calc.js';
 import { listKind } from './list-kind.js';
 import { splitSiteSearch } from './site-list.js';
 
+// 봇 /start·/help 예문: 지금 코드 판별로 바로 되는 명령만(tests/commands.mjs가 하나씩 확인한다). PC 확장(js/phone.js)과 Workers가 같이 쓴다.
+export const BOT_EXAMPLES = [
+  '지금 탭 캡처해줘',
+  'PC 탭 목록',
+  '지출 점심 9000원',
+  '유튜브에서 고양이 영상 검색해줘',
+  '내일 일정 추가해줘 치과 오후 3시',
+  '메모: 우유 사기',
+  '이 상품 스캔해서 컴퓨터에 판매링크 띄워줘 (사진과 함께)',
+];
+
 export const MEMO_PREFIX = /^메모\s*[:：]\s*/; // '메모: …'는 AI 없이 바로 저장한다
 export const isQuota = (text) => /(?:ai|에이아이|제미나이|gemini).*(?:한도|사용량|몇\s*번|남았|남은)|(?:남은|무료)\s*한도/i.test(text);
 
